@@ -1,5 +1,7 @@
 # Stepdown Rule Analyzer
 
+[![Test](https://github.com/graffhyrum/stepdown-rule/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/graffhyrum/stepdown-rule/actions/workflows/test.yml?query=branch%3Amain)
+
 A TypeScript AST analyzer and fixer that enforces the stepdown rule: callers appear above callees, so high-level logic sits at the top of a file and low-level details at the bottom. It also catches nested function declarations that appear before logic inside a function body.
 
 Built for TypeScript developers and teams who want consistent, top-down function organization without manual reordering. Ships as a CLI and a programmatic API. Runs on standalone binaries (~98 MiB, Bun runtime embedded); no runtime install required.
