@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="96" viewBox="0 0 480 96" role="img" aria-labelledby="title">
+  <title id="title">stepdown-rule</title>
+  <rect width="480" height="96" rx="20" fill="#30363d"/>
+  <rect x="1" y="1" width="478" height="94" rx="19" fill="#0d1117"/>
+  <rect x="28" y="34" width="4" height="28" rx="2" fill="#3178c6"/>
+  <text x="240" y="48" fill="#f0f6fc" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="32" font-weight="600" text-anchor="middle" dominant-baseline="central">stepdown-rule</text>
+</svg>
