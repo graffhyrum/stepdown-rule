@@ -56,3 +56,6 @@ telemetry-id
 *.db
 # br doctor per-run artifacts
 .doctor/
+
+# local quality-gate timings
+.vet-metrics.jsonl
