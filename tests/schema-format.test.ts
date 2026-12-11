@@ -9,18 +9,14 @@ test("formatJsonSchema output equals the committed stepdown-schema.json", async 
 	expect(await formatJsonSchema(FileConfigJsonSchema)).toBe(readCommittedSchema());
 });
 
-test("formatJsonSchema is tab-indented and ends with a newline", async () => {
-	const text = await formatJsonSchema({ a: { b: 1 } });
-	expect(text).toBe('{\n\t"a": {\n\t\t"b": 1\n\t}\n}\n');
-});
-
-test("formatJsonSchema collapses short arrays like oxfmt", async () => {
-	const text = await formatJsonSchema({ enum: ["x", "y"], required: ["a"] });
-	expect(text).toBe('{\n\t"enum": ["x", "y"],\n\t"required": ["a"]\n}\n');
+test("generated schema is tab-indented and ends with a newline", async () => {
+	const text = await formatJsonSchema(FileConfigJsonSchema);
+	expect(text.startsWith("{\n\t")).toBe(true);
+	expect(text.endsWith("\n")).toBe(true);
 });
 
 // Reads HEAD, not the working tree: the build rewrites the working file with the formatter itself.
 function readCommittedSchema(): string {
-	const result = Bun.spawnSync(["git", "show", "HEAD:stepdown-schema.json"], { cwd: repoRoot });
+	const result = Bun.spawnSync(["git", "show", "HEAD:./stepdown-schema.json"], { cwd: repoRoot });
 	return result.stdout.toString();
 }

@@ -1,0 +1,14 @@
+[test]
+coverage = true
+coverageReporter = ["text", "lcov"]
+coverageDir = "coverage"
+coverageThreshold = 0.95
+coverageSkipTestFiles = true
+coveragePathIgnorePatterns = [
+	"**/*.test.ts",
+	"tests/**",
+	".cursor/**",
+	"scripts/**",
+	"node_modules/**",
+	"dist/**",
+]

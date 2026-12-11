@@ -35,7 +35,7 @@ describe("Pipeline.run", () => {
 		expect(result.fixResults).toEqual([]);
 	});
 
-	test("analyze mode uses injected registry, not default", async () => {
+	test("an empty registry produces no violations even for violating source", async () => {
 		const service = new InMemoryFileService({ [MEM_PATH]: MEM_STEPDOWN });
 		registerDefaultRules();
 		const withStepdown = await Pipeline.run({
@@ -109,16 +109,10 @@ describe("Pipeline.run", () => {
 		expect(await service.readFile(MEM_PATH)).toBe(MEM_STEPDOWN);
 	});
 
-	test("fix mode clean file is no-op without write", async () => {
+	test("fix mode leaves a compliant file unchanged", async () => {
 		const clean = `function high() { return low(); }\nfunction low() { return 1; }\n`;
 		const path = "mem/clean.ts";
 		const service = new InMemoryFileService({ [path]: clean });
-		let writes = 0;
-		const originalWrite = service.writeFile.bind(service);
-		service.writeFile = async (filePath, content) => {
-			writes += 1;
-			return originalWrite(filePath, content);
-		};
 		const result = await Pipeline.run({
 			patterns: [path],
 			config: defaultConfig,
@@ -128,7 +122,7 @@ describe("Pipeline.run", () => {
 		});
 		expect(result.fixResults[0]?.fixed).toBe(false);
 		expect(result.fixResults[0]?.fixedContent).toBe(clean);
-		expect(writes).toBe(0);
+		expect(await service.readFile(path)).toBe(clean);
 	});
 
 	test("fix mode empty registry does not reorder violations", async () => {

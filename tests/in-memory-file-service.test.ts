@@ -88,7 +88,7 @@ describe("InMemoryFileService", () => {
 		expect(reanalyzed.analysisResults[0]?.violations).toEqual([]);
 	});
 
-	test("analyzeFiles + fixFiles facades accept IFileService", async () => {
+	test("a violation supplied as in-memory source is detected then fixed", async () => {
 		const service = new InMemoryFileService({ [MEM_PATH]: MEM_STEPDOWN });
 		const registry = defaultRulesRegistry();
 

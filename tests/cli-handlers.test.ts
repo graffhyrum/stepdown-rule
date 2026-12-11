@@ -6,7 +6,7 @@ import { withCapturedIo } from "./cli-harness";
 
 test("handleUnexpectedError sets INTERNAL exit for human", async () => {
 	const { exitCode, stderr } = await withCapturedIo(() => {
-		handleUnexpectedError(new Error("boom"), false);
+		handleUnexpectedError(new Error("boom"), createReporter("human"));
 	});
 	expect(exitCode).toBe(ExitInternal);
 	expect(stderr).toMatch(/INTERNAL_ERROR|boom/);

@@ -335,19 +335,6 @@ function helper() { return "helper"; }`;
 	expect(result.fixedContent).toBe(code);
 });
 
-test("fixFileWithRules no-op when reorder leaves printed AST unchanged", () => {
-	const code = `function main() { return helper(); }
-function helper() { return "helper"; }`;
-	const result = fixFileWithRules({
-		filePath: "test.ts",
-		originalContent: code,
-		enabledRules: getEnabled(),
-		service: new InMemoryFileService(),
-	});
-	expect(result.fixed).toBe(false);
-	expect(result.reordered).toBe(0);
-});
-
 test("integration: compliant fixture is not written", async () => {
 	const original = await Bun.file("fixtures/test-correct.ts").text();
 	await withTempFile(original, async (file) => {

@@ -1,190 +1,203 @@
-# stepdown-rule
+<div align="center">
 
-`stepdown-rule` checks TypeScript files for the stepdown rule. If one function calls another, the caller must appear above the callee. Inside a function body, other statements must appear before a nested function declaration.
+```
+███████╗████████╗███████╗██████╗  ██████╗ ██████╗ ███████╗███████╗████████╗
+██╔════╝╚══██╔══╝██╔════╝██╔══██╗██╔═══██╗██╔══██╗██╔════╝██╔════╝╚══██╔══╝
+███████╗   ██║   █████╗  ██████╔╝██║   ██║██████╔╝█████╗  █████╗     ██║
+╚════██║   ██║   ██╔══╝  ██╔══██╗██║   ██║██╔══██╗██╔══╝  ██╔══╝     ██║
+███████║   ██║   ███████╗██║  ██║╚██████╔╝██║  ██║███████╗███████╗   ██║
+╚══════╝   ╚═╝   ╚══════╝╚═╝  ╚═╝ ╚═════╝ ╚═╝  ╚═╝╚══════╝╚══════╝   ╚═╝    RULE
+```
 
-You run the command to list each violation. `stepdown-rule fix` reorders the functions. The package name is `@stepdown/analyzer`.
+[![Bun 1.4.5](https://img.shields.io/badge/Bun-1.4.5-f9f1e1?logo=bun)](https://bun.sh)
+![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
+![Private](https://img.shields.io/badge/private-workspace-lightgrey)
 
-[![Test](https://github.com/graffhyrum/stepdown-rule/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/graffhyrum/stepdown-rule/actions/workflows/test.yml?query=branch%3Amain)
+**A TypeScript AST analyzer that checks — and can reorder — your code so callers sit above callees.**
 
-## Check a fixture from a checkout
+[Quick example](#run-it-on-a-fixture) · [The two rules](#the-two-rules) · [Fix](#fix) · [Agents](#agents) · [Library entry](#library-entry) · [FAQ](#faq)
 
-You need [Bun](https://bun.sh). The [test workflow](.github/workflows/test.yml) installs Bun 1.4.3.
+</div>
 
-Clone the repository, install dependencies, and analyze a file that breaks the rule:
+## TL;DR
 
-```shell
-git clone https://github.com/graffhyrum/stepdown-rule.git
-cd stepdown-rule
+**The problem.** The stepdown rule says a function should read top-down: high-level callers first, their helpers below. As a file grows, helpers drift above their callers and the file stops reading like a narrative. Manually keeping that order is tedious and easy to get wrong.
+
+**The solution.** `@graffhyrum/stepdown-rule` parses TypeScript files, detects two classes of ordering violation, and can rewrite files so callers come first. It is published to npm and exposes both a CLI and a library entry.
+
+**Why use stepdown-rule?**
+
+| Feature | What you get |
+| --- | --- |
+| Two registered rules | `stepdown` for top-level call order, `nested` for nested-function placement |
+| Check or fix | `analyze` reports violations; `fix` rewrites only files that have them |
+| Safe preview | `--dry-run` shows the rewrite before writing |
+| Multiple formats | Text by default, `--format json` (alias `--json`) for machines |
+| Agent contract | `agents` prints a JSON envelope with `ok` and `exitCode`, documented in [SKILL.md](SKILL.md) |
+| Library functions | `analyzeFiles` and `fixFiles` re-exported from `src/index.ts` |
+
+## Quick example
+
+You need [Bun](https://bun.sh) 1.4.5. From this directory, after `bun install` at the repository root:
+
+```bash
+bun run dev -- --help
+bun run dev -- fixtures/clean.ts
+bun run dev -- fixtures/stepdown-violation.ts
+bun run dev -- analyze fixtures/clean.ts --format json
+bun run dev -- agents analyze fixtures/clean.ts
+bun run dev -- help fix
+```
+
+`bun run dev` is `bun run src/cli.ts`. `--help` exits 0 and lists `analyze`, `fix`, `doctor`, `agents`, and `help`. `analyze` is the default command.
+
+`fixtures/clean.ts` already follows the rule: it prints `✓ 1 file analyzed, no violations` and exits 0. `fixtures/stepdown-violation.ts` has callers below callees and exits 1.
+
+## Design philosophy
+
+1. **Code should read like a narrative.** The high-level function comes first; supporting detail follows. That is the stepdown rule in one sentence.
+2. **Parse, don't guess.** Detection runs on a TypeScript AST, so comments and strings do not masquerade as functions. See [the rule pipeline note](docs/rule-pipeline-architecture.md).
+3. **Fix only what is broken.** `fix` rewrites only files with violations, so a clean file is never touched.
+4. **Preview before writing.** `--dry-run` shows the rewrite; you decide when to apply it.
+5. **Machine-readable contract.** The `agents` command returns a JSON envelope so an automated caller can branch on `ok` and `exitCode` — see [SKILL.md](SKILL.md).
+
+## Comparison with alternatives
+
+| Approach | What it does | Trade-off vs stepdown-rule |
+| --- | --- | --- |
+| ESLint custom rule | Can report ordering in source | Typically reports only; stepdown-rule also rewrites the file with `fix` |
+| Manual code review | Catches ordering when a human notices | Not repeatable; the analyzer runs in a gate on every change |
+| `dependency-cruiser` | Checks module-level dependency rules | Package-level, not function order within a file |
+| `stepdown-rule` | AST-based detection plus reorder | Opinionated about one convention; it is not a formatter or a general linter |
+
+## Installation
+
+From the `ts-quality` repository root:
+
+```bash
 bun install
-bun run dev -- fixtures/test-violations.ts
+cd packages/stepdown-rule
 ```
 
-`bun run dev` runs `src/cli.ts`. The command prints one block per violation. The summary line is `Found 4 violations in 1 files`. The process exits with status 1. Bun then prints `error: script "dev" exited with code 1`.
+The `bin` is `./src/cli.ts`. The package is published to npm as `@graffhyrum/stepdown-rule`; its license is MIT. Distribution is npm-only: no standalone platform binaries are compiled or shipped from this repo.
 
-Analyze a file that already follows the rule:
+## Quick start
 
-```shell
-bun run dev -- fixtures/test-correct.ts
+1. `bun run dev -- --help` to list the commands.
+2. `bun run dev -- fixtures/clean.ts` to see a passing analyze run.
+3. `bun run dev -- fixtures/stepdown-violation.ts` to see a failing one.
+4. `bun run dev -- --rules stepdown` or `--rules nested` to narrow the rules (`stepdown`, `nested`, or both).
+5. `bun run dev -- fix --dry-run <file>` to preview a rewrite, then drop `--dry-run` to apply it.
+6. `bun run dev -- agents analyze fixtures/clean.ts` to get the JSON envelope for an automated caller.
+
+## The two rules
+
+Two rules are registered in [src/register-default-rules.ts](src/register-default-rules.ts):
+
+| Rule | Fires when | Detector |
+| --- | --- | --- |
+| `stepdown` | A top-level caller whose callee is declared on an earlier line | [src/stepdown-violation-detector.ts](src/stepdown-violation-detector.ts) |
+| `nested` | A nested function appears before other logic in a body | [src/nested-violation-detector.ts](src/nested-violation-detector.ts) |
+
+`--rules` accepts `stepdown`, `nested`, or both. `-v` / `--verbose` includes circular-dependency warnings in the text report.
+
+```text
+source file ──► TypeScript AST ──► rule registry (stepdown | nested)
+                                        │
+                                        ├─► analyze ──► text | --format json
+                                        └─► fix ──► --dry-run preview | rewrite file
 ```
 
-The summary line is `✓ 1 file analyzed, no violations`. The process exits with status 0.
+## Command reference
 
-## Install a release binary
+| Command / flag | Effect |
+| --- | --- |
+| `analyze <patterns...>` | Default command; report violations |
+| `fix <patterns...>` | Rewrite only files with violations |
+| `fix --dry-run` | Preview the rewrite without writing |
+| `--rules <list>` | `stepdown`, `nested`, or both |
+| `--format json` / `--json` | JSON output |
+| `-v, --verbose` | Include circular-dependency warnings in text reports |
+| `doctor` | Environment diagnostics |
+| `agents <args...>` | Print a JSON envelope on stdout |
+| `help <command>` | Command help, e.g. `help fix` |
+| `--help` | Show flags; exits 0 |
 
-A [GitHub Release](https://github.com/graffhyrum/stepdown-rule/releases) binary includes the Bun runtime. The release workflow publishes Linux x64, Linux arm64, macOS x64, macOS arm64, and Windows x64. Each binary has a line in `SHA256SUMS`.
-
-Download the installer, read it, then run it.
-
-### On macOS or Linux
-
-```shell
-curl -fsSL -o install.sh https://github.com/graffhyrum/stepdown-rule/releases/latest/download/install.sh
-less install.sh   # review, then:
-bash install.sh
-```
-
-The script verifies `SHA256SUMS` and copies the binary. It prints `Installed` and the destination path, then runs `stepdown-rule --version`. When `stepdown-rule` is missing from `PATH`, the script prints an `export PATH` line.
-
-### On Windows
-
-```powershell
-Invoke-WebRequest -Uri https://github.com/graffhyrum/stepdown-rule/releases/latest/download/install.ps1 -OutFile install.ps1
-# review install.ps1, then:
-powershell -File .\install.ps1
-```
-
-`install.ps1` downloads `stepdown-rule-windows-x64.exe` and checks `SHA256SUMS`. The script stops when the processor architecture is ARM64.
-
-### Pin a release
-
-Set `VERSION` to a tag from the [releases page](https://github.com/graffhyrum/stepdown-rule/releases). Each of these commands installs the v0.4.5 assets:
-
-```shell
-VERSION=v0.4.5 bash install.sh
-```
-
-```powershell
-$env:VERSION = 'v0.4.5'; powershell -File .\install.ps1
-```
-
-### Run the installer as it downloads
-
-The commands above let you read the script before it runs. These commands run the script during the download:
-
-```shell
-curl -fsSL https://graffhyrum.github.io/stepdown-rule/install | bash
-```
-
-```powershell
-irm https://graffhyrum.github.io/stepdown-rule/install.ps1 | iex
-```
-
-GitHub Pages serves the [Unix installer](https://graffhyrum.github.io/stepdown-rule/install) and the [Windows installer](https://graffhyrum.github.io/stepdown-rule/install.ps1). [Install channels](docs/install-channels.md) describes the two publish paths.
-
-## Common commands
-
-These commands match `src/cli.ts` in this repository. A release binary matches the tag you installed.
-
-Quote every glob. The shell expands an unquoted `*`.
-
-A command with no pattern analyzes `src/**/*.ts`. The command expands a directory argument to `**/*.ts` under that directory. `fix` writes a file when that file has a violation and the fix reports a change. `--dry-run` prints a diff and leaves the file unchanged.
-
-```shell
-stepdown-rule
-stepdown-rule analyze "src/**/*.ts"
-stepdown-rule analyze src
-stepdown-rule fix "src/**/*.ts"
-stepdown-rule fix fixtures/test-violations.ts --dry-run
-stepdown-rule analyze --json
-stepdown-rule analyze --verbose
-stepdown-rule analyze --rules stepdown,nested
-stepdown-rule analyze --ignore "**/*.test.ts"
-```
-
-`stepdown-rule help analyze`, `stepdown-rule help fix`, and `stepdown-rule help agents` print the flags for those commands.
-
-In this repository, `stepdown-rule doctor` prints findings about the checkout. Before `bun run build`, it reports that `dist/cli.js` is missing. `stepdown-rule doctor --health` prints `healthy`.
-
-## Order callers above callees
-
-`main` calls `formatUser` and `loadUser`, so `main` appears first:
-
-```typescript
-function main(): string {
-	return formatUser(loadUser());
-}
-
-function formatUser(name: string): string {
-	return name.trim();
-}
-
-function loadUser(): string {
-	return "ada";
-}
-```
-
-The command reports no violations for this file and exits with status 0.
-
-## What the command reports
-
-The command runs two rules when you omit `--rules`:
-
-- The `stepdown` rule requires the caller to appear before the callee at module scope.
-- The `nested` rule requires a nested function declaration to appear after the other statements in that function body.
-
-`stepdown-rule fix` reorders functions in a file that has a violation. The summary counts circular dependencies. `fixtures/test-circular.ts` exits with status 0. The summary line is `Found 1 circular dependency in 1 files`.
-
-`--verbose` prints the names in the cycle. `--json` includes `circularDependencies` on each file.
-
-[Rule pipeline architecture](docs/rule-pipeline-architecture.md) describes the parse, analyze, and fix steps.
+When you omit patterns, the argument text says discovery uses `src/**/*.ts`.
 
 ## Configuration
 
-Add `.stepdownrc.json` in the directory where you run the command. The file's `ignore` field is an array of glob strings. The resolver always skips `**/node_modules/**`, `**/dist/**`, `**/coverage/**`, and `**/*.d.ts`.
+There is no separate config file; rules and format are flags. A scripted gate in `package.json`:
 
 ```json
 {
-	"$schema": "./stepdown-schema.json",
-	"ignore": ["**/*.test.ts", "**/*.spec.ts"]
+  "stepdown": "stepdown-rule \"src/**/*.ts\" \"scripts/**/*.ts\" \"config.ts\"",
+  "dev": "bun run src/cli.ts"
 }
 ```
 
-The schema file in this repository is `stepdown-schema.json`. Pass `--config` with a path to load a different file. When you pass `--ignore`, that list replaces `ignore` from the file. A file that sets `ignore` to a string exits with status 4.
+## Fix
 
-## Commands for agents
+`fix` rewrites only files that have violations. Do not point it at a fixture you need to keep. `--dry-run` previews the rewrite; the command help is `bun run dev -- help fix`.
 
-`stepdown-rule agents analyze` and `stepdown-rule agents fix` each print one JavaScript Object Notation (JSON) object on stdout. [SKILL.md](SKILL.md) lists the fields, the exit codes, and the other agent commands.
+## Agents
 
-```shell
-stepdown-rule agents analyze "src/**/*.ts"
-stepdown-rule agents fix "src/**/*.ts" --dry-run
-stepdown-rule agents schema rules
+`agents` prints a JSON envelope on stdout. The workflows, exit codes, and decision tree are in [SKILL.md](SKILL.md).
+
+```bash
+bun run dev -- agents analyze fixtures/clean.ts
 ```
 
-`stepdown-rule agents schema rules` prints each rule id and its description.
+That command exits 0. The envelope has `"ok": true` and `"exitCode": 0`.
 
-## Development
+## Library entry
 
-From a checkout, with Bun on `PATH`:
+[src/index.ts](src/index.ts) re-exports `analyzeFiles` and `fixFiles`. `package.json` sets `main` to `./dist/index.js`, which `bun run build` writes. In this checkout, import the functions from `src/index.ts` until you have built `dist/`.
 
-```shell
-bun install
-bun test
-bun run typecheck
-bun run lint
-bun run vet
+```ts
+import { analyzeFiles, fixFiles } from "./src/index.ts";
 ```
 
-`bun test` runs the tests. The test workflow runs that command. `bun run typecheck` runs `bun check -p tsconfig.check.json`. `bun run lint` runs `oxlint` and `oxfmt --check`.
+## Exit codes
 
-`bun run vet` runs `build`, then `typecheck`, then `fix`, then `custom-hooks`, then `test:coverage`. The `fix` script writes linter and formatter changes.
+`analyze` exits 0 when no violations are found and 1 when they are. `--help` exits 0. The `agents` envelope carries its own `exitCode` field; the meanings are in [SKILL.md](SKILL.md).
 
-`bun link` in this repository adds the `stepdown-rule` command on `PATH`. That command runs `src/cli.ts`. On Linux, `bun run build` writes `dist/index.js`, `dist/cli.js`, and the host binary `dist/stepdown-rule`. On Windows the host binary name ends in `.exe`.
+## Develop
 
-`bun run compile:release` writes the five release binaries and `SHA256SUMS` under `dist/release/`.
+`bun run vet` is `bun fastvet`. That script runs `build`, `typecheck`, `fix`, `custom-hooks`, and `test:coverage`. `fix` runs oxlint with `--fix` and oxfmt. `bun run dev` runs the CLI from source. How a file moves from parse to fix is in [the rule pipeline note](docs/rule-pipeline-architecture.md). Contributor notes are in [AGENTS.md](AGENTS.md).
 
-[AGENTS.md](AGENTS.md) records the contributor conventions. Report defects in [GitHub issues](https://github.com/graffhyrum/stepdown-rule/issues).
+## Troubleshooting
 
-## License
+| Symptom | Fix |
+| --- | --- |
+| `fixtures/stepdown-violation.ts` exits 1 | Expected — that fixture deliberately has callers below callees. Use `fixtures/clean.ts` for a passing example. |
+| `fix` changed a file you wanted to keep | `fix` rewrites only files with violations; restore the file and use `--dry-run` first next time. |
+| No files analyzed | When patterns are omitted, discovery uses `src/**/*.ts`; pass explicit patterns for other files. |
+| Verbose text has circular-dependency warnings | `-v` / `--verbose` adds them intentionally; drop the flag for a quieter report. |
+| Cannot import by package name | `main` points at `./dist/index.js`, which may not exist yet. Run `bun run build`, or import from `src/index.ts` in this checkout. |
 
-The license is [MIT](LICENSE).
+## Limitations
+
+- Published to the public npm registry as `@graffhyrum/stepdown-rule`.
+- Checks one convention — function ordering — and is not a general linter or formatter.
+- `fix` rewrites whole files; always preview with `--dry-run` first.
+- Only two rules are registered by default.
+- `dist/` must be built before importing by package name; import from `src/index.ts` in the checkout.
+
+## FAQ
+
+**What does `stepdown` check?** A top-level caller whose callee is declared on an earlier line.
+
+**What does `nested` check?** A nested function that appears before other logic in a body.
+
+**Does `analyze` modify files?** No. Use `fix` for rewrites, and `--dry-run` to preview them.
+
+**Which rules run by default?** Both. Use `--rules` to select `stepdown`, `nested`, or both.
+
+**What does the `agents` command return?** A JSON envelope on stdout with `"ok"` and `"exitCode"`. Workflows and the decision tree are in [SKILL.md](SKILL.md).
+
+**Can I use it as a library?** Yes. `analyzeFiles` and `fixFiles` are exported from `src/index.ts`; after `bun run build`, import by package name.
+
+## About Contributions
+
+Issues and pull requests are welcome.

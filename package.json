@@ -1,7 +1,7 @@
 {
-	"name": "@stepdown/analyzer",
-	"version": "0.4.6",
-	"private": true,
+	"$schema": "https://json.schemastore.org/package.json",
+	"name": "@graffhyrum/stepdown-rule",
+	"version": "0.6.0",
 	"description": "TypeScript AST analyzer that enforces the stepdown rule for function organization",
 	"keywords": [
 		"ast",
@@ -11,30 +11,41 @@
 		"stepdown-rule",
 		"typescript"
 	],
+	"homepage": "https://github.com/graffhyrum/stepdown-rule#readme",
+	"bugs": {
+		"url": "https://github.com/graffhyrum/stepdown-rule/issues"
+	},
 	"license": "MIT",
-	"author": "",
+	"author": "Joshua Pendragon",
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/graffhyrum/stepdown-rule.git"
+		"url": "git+https://github.com/graffhyrum/stepdown-rule.git"
 	},
 	"bin": {
 		"stepdown-rule": "./src/cli.ts"
 	},
 	"files": [
+		"src",
 		"dist",
 		"README.md",
-		"SKILL.md"
+		"CHANGELOG.md",
+		"SKILL.md",
+		"stepdown-schema.json",
+		"LICENSE",
+		"!**/*.test.ts"
 	],
 	"type": "module",
 	"main": "./dist/index.js",
 	"types": "./dist/index.d.ts",
+	"publishConfig": {
+		"access": "public",
+		"registry": "https://registry.npmjs.org"
+	},
 	"scripts": {
 		"build": "bun scripts/build.ts && bun run build:declaration",
 		"build:declaration": "tsc --emitDeclarationOnly --project tsconfig.types.json",
 		"postbuild": "bun run --shell bun remove-buildinfo",
 		"remove-buildinfo": "bun scripts/remove-buildinfo.ts",
-		"compile:release": "bun scripts/compile-release.ts",
-		"compile:bench": "bun scripts/compile-size-bench.ts",
 		"dev": "bun run src/cli.ts",
 		"test": "bun test",
 		"test:coverage": "AGENT=1 bun test --coverage ",
@@ -43,29 +54,26 @@
 		"fix": "bunx oxlint --fix . && bunx oxfmt --write .",
 		"custom-hooks": "rule-validator && bun run dist/cli.js fix",
 		"fastvet": "bun run build && bun typecheck && bun fix && bun run custom-hooks  && bun run test:coverage",
-		"vet": "bun fastvet",
-		"changeset": "changeset",
-		"version": "changeset version",
-		"release": "changeset tag && git push origin --follow-tags"
+		"vet": "bun fastvet"
 	},
 	"dependencies": {
-		"arktype": "^2.2.9",
-		"commander": "^15.0.0",
-		"glob": "^14.0.2",
-		"minimatch": "^11.0.1",
+		"arktype": "^2.2.10",
+		"commander": "^15.1.0",
+		"glob": "^14.0.7",
+		"minimatch": "^11.0.10",
 		"picocolors": "^1.1.1",
 		"typescript": "^6.0.3"
 	},
 	"devDependencies": {
-		"@changesets/cli": "^3.0.3",
-		"@graff/rule-validator": "github:graffhyrum/rule-validator#v1.1.0",
-		"@graffhyrum/crap4ts": "github:graffhyrum/crap4ts#v1.1.1",
-		"@types/bun": "^1.4.3",
-		"@types/node": "^26.6.5",
+		"@graffhyrum/crap4ts": "workspace:*",
+		"@graffhyrum/rule-validator": "workspace:*",
+		"@types/bun": "^1.4.5",
+		"@types/node": "^26.6.11",
 		"oxfmt": "^0.74.0",
-		"oxlint": "^1.89.0"
+		"oxlint": "^1.96.0"
 	},
 	"engines": {
-		"node": ">=18.0.0"
-	}
+		"bun": "^1.4.5"
+	},
+	"packageManager": "bun@1.4.5"
 }
