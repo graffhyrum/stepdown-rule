@@ -164,7 +164,7 @@ import { analyzeFiles, fixFiles } from "./src/index.ts";
 
 ## Develop
 
-`bun run vet` is `bun fastvet`. That script runs `build`, `typecheck`, `fix`, `custom-hooks`, and `test:coverage`. `fix` runs oxlint with `--fix` and oxfmt. `bun run dev` runs the CLI from source. How a file moves from parse to fix is in [the rule pipeline note](docs/rule-pipeline-architecture.md). Contributor notes are in [AGENTS.md](AGENTS.md).
+`bun run vet` runs the check-only 10-step gate: format, audit, typecheck, type-aware lint, coverage tests, this repo's stepdown CLI in analyze mode, rule-validator, crap4ts, deslop-please-ts, and mutate4ts. It does not rewrite source. `bun run dev` runs the CLI from source. How a file moves from parse to fix is in [the rule pipeline note](docs/rule-pipeline-architecture.md). Contributor notes are in [AGENTS.md](AGENTS.md).
 
 ## Troubleshooting
 

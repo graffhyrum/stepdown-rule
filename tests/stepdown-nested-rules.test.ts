@@ -1,9 +1,9 @@
 import { beforeAll, expect, test } from "bun:test";
-import { nestedRule } from "../src/nested-rule";
-import { registerDefaultRules } from "../src/register-default-rules";
-import { clear } from "../src/registry";
-import { stepdownRule } from "../src/stepdown-rule";
-import { getViolationFixture } from "../src/violation-coverage";
+import { nestedRule } from "../src/engine/rules/nested/rule";
+import { registerDefaultRules } from "../src/engine/rules/shared/register-default-rules";
+import { clear } from "../src/engine/registry";
+import { stepdownRule } from "../src/engine/rules/stepdown/rule";
+import { getViolationFixture } from "../src/engine/rules/shared/violation-coverage";
 import { fixCode, parseRuleContext, totalViolations } from "./helpers";
 
 beforeAll(() => {

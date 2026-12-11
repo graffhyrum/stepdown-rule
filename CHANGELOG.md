@@ -1,6 +1,13 @@
 # @graffhyrum/stepdown-rule
 
-## Unreleased
+## 1.0.0
+
+### Major Changes
+
+- Graduate the standalone `@graffhyrum/stepdown-rule` package to 1.0.0.
+- `bun run vet` is a check-only 10-step gate: `bun fmt`, `bun audit`, `bun check`, `bun lint --type-aware`, `AGENT=1 bun test --coverage`, this repo's `stepdown-rule` CLI in analyze mode, `rule-validator`, `crap4ts`, `deslop-please-ts`, and `mutate4ts`. The gate does not rewrite source.
+- npm publishes from `.github/workflows/publish.yml` on `v*` tags and `workflow_dispatch` with Trusted Publishing (OIDC). There is no `NPM_TOKEN` secret.
+- Changesets are configured for the public npm registry (`"access": "public"`).
 
 ### Patch Changes
 

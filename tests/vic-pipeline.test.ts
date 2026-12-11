@@ -1,7 +1,7 @@
 import { beforeAll, expect, test } from "bun:test";
-import { registerDefaultRules } from "../src/register-default-rules";
-import { clear, list } from "../src/registry";
-import { ACTIONABLE_VIOLATION_TYPES } from "../src/violation-coverage";
+import { registerDefaultRules } from "../src/engine/rules/shared/register-default-rules";
+import { clear, list } from "../src/engine/registry";
+import { ACTIONABLE_VIOLATION_TYPES } from "../src/engine/rules/shared/violation-coverage";
 
 beforeAll(() => {
 	clear();

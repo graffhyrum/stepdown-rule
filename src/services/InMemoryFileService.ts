@@ -1,3 +1,4 @@
+import { readOwned_src_services_types } from "./types";
 import { minimatch } from "minimatch";
 import { parseContent as parseContentCommon, toPosixPath } from "./file-service-common";
 import type { FileServiceOptions, IFileService, ParsedFile } from "./types";
@@ -13,7 +14,7 @@ export class InMemoryFileService implements IFileService {
 		for (const [path, content] of Object.entries(initial)) {
 			this.files.set(toPosixPath(path), content);
 		}
-		this.ignore = options.ignore ?? [];
+		this.ignore = readOwned_src_services_types(options, "ignore") ?? [];
 	}
 
 	async resolveFiles(patterns: string[]): Promise<string[]> {

@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { analyzeFiles } from "../src/analyzer";
-import { fixFiles } from "../src/fixer";
-import { Pipeline } from "../src/pipeline";
-import { registerDefaultRules } from "../src/register-default-rules";
-import { clear } from "../src/registry";
+import { analyzeFiles } from "../src/engine/pipeline";
+import { fixFiles } from "../src/engine/fixer";
+import { Pipeline } from "../src/engine/pipeline";
+import { registerDefaultRules } from "../src/engine/rules/shared/register-default-rules";
+import { clear } from "../src/engine/registry";
 import { InMemoryFileService } from "../src/services/InMemoryFileService";
 import {
 	defaultConfig,

@@ -1,3 +1,4 @@
+import { readOwned_src_services_types } from "./types";
 import { lstat } from "node:fs/promises";
 import { resolve, sep } from "node:path";
 import { glob } from "glob";
@@ -12,7 +13,7 @@ export class FileService implements IFileService {
 	private readonly ignore: string[];
 
 	constructor(options: FileServiceOptions = {}) {
-		this.ignore = options.ignore ?? [];
+		this.ignore = readOwned_src_services_types(options, "ignore") ?? [];
 	}
 
 	async resolveFiles(patterns: string[]): Promise<string[]> {

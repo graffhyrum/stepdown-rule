@@ -1,0 +1,4 @@
+#!/usr/bin/env bun
+import { main } from "../scripts/pre-commit.ts";
+
+process.exit(await main());

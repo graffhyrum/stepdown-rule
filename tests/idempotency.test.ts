@@ -1,10 +1,10 @@
 import { beforeAll, expect, test } from "bun:test";
 import { cpSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { analyzeFiles } from "../src/analyzer";
-import { fixFiles } from "../src/fixer";
-import { registerDefaultRules } from "../src/register-default-rules";
-import { clear } from "../src/registry";
+import { analyzeFiles } from "../src/engine/pipeline";
+import { fixFiles } from "../src/engine/fixer";
+import { registerDefaultRules } from "../src/engine/rules/shared/register-default-rules";
+import { clear } from "../src/engine/registry";
 import {
 	analyzeCode,
 	cleanupTempDir,

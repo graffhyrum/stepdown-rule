@@ -2,13 +2,13 @@ import { expect } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { analyzeWithRules, buildRuleContext } from "../src/analyzer";
-import { fixFileWithRules } from "../src/fixer";
-import { registerDefaultRules } from "../src/register-default-rules";
-import { createRegistry, getEnabled } from "../src/registry";
-import type { RuleContext } from "../src/rule-context";
+import { analyzeWithRules, buildRuleContext } from "../src/engine/analyzer";
+import { fixFileWithRules } from "../src/engine/fixer";
+import { registerDefaultRules } from "../src/engine/rules/shared/register-default-rules";
+import { createRegistry, getEnabled } from "../src/engine/registry";
+import type { RuleContext } from "../src/engine/rules/shared/rule-context";
 import { InMemoryFileService } from "../src/services/InMemoryFileService";
-import type { AnalysisResult, Config, FixResult } from "../src/types";
+import type { AnalysisResult, Config, FixResult } from "../src/engine/types";
 
 export const defaultConfig: Config = {
 	ignore: [],

@@ -5,10 +5,10 @@ import {
 	fixResultsIndicateFailure,
 	ruleDescription,
 	toAgentsFixResults,
-} from "../src/cli-output";
-import { ExitConfig, ExitInternal, ExitNoFiles, ExitUsage } from "../src/exit-codes";
-import { createHumanReporter } from "../src/reporter";
-import type { FixResult } from "../src";
+} from "../src/cli/io/output";
+import { ExitConfig, ExitInternal, ExitNoFiles, ExitUsage } from "../src/engine/rules/shared/exit-codes";
+import { createHumanReporter } from "../src/engine/rules/shared/reporter";
+import type { FixResult } from "../src/index";
 import { withCapturedIo } from "./cli-harness";
 
 function fixResult(partial: Partial<FixResult>): FixResult {

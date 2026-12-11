@@ -1,8 +1,8 @@
 import { beforeAll, expect, test } from "bun:test";
-import { analyzeFiles } from "../src/analyzer";
-import { fixFileWithRules, fixFiles } from "../src/fixer";
-import { registerDefaultRules } from "../src/register-default-rules";
-import { clear, getEnabled } from "../src/registry";
+import { analyzeFiles } from "../src/engine/pipeline";
+import { fixFileWithRules, fixFiles } from "../src/engine/fixer";
+import { registerDefaultRules } from "../src/engine/rules/shared/register-default-rules";
+import { clear, getEnabled } from "../src/engine/registry";
 import { InMemoryFileService } from "../src/services/InMemoryFileService";
 import { analyzeCode, fixCode, fixConfig, totalViolations, withTempFile } from "./helpers";
 

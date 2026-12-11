@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { handleUnexpectedError } from "../src/cli-handlers";
-import { ExitInternal } from "../src/exit-codes";
-import { createReporter } from "../src/reporter";
+import { handleUnexpectedError } from "../src/cli/handlers";
+import { ExitInternal } from "../src/engine/rules/shared/exit-codes";
+import { createReporter } from "../src/engine/rules/shared/reporter";
 import { withCapturedIo } from "./cli-harness";
 
 test("handleUnexpectedError sets INTERNAL exit for human", async () => {
@@ -10,6 +10,10 @@ test("handleUnexpectedError sets INTERNAL exit for human", async () => {
 	});
 	expect(exitCode).toBe(ExitInternal);
 	expect(stderr).toMatch(/INTERNAL_ERROR|boom/);
+});
+
+test("createReporter throws on an unknown format", () => {
+	expect(() => createReporter("yaml" as "human")).toThrow(/Unknown report format: yaml/);
 });
 
 test("handleUnexpectedError uses reporter early failure for agents", async () => {

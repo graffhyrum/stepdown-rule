@@ -35,6 +35,15 @@ tests/*-temp
 # IntelliJ based IDEs
 .idea
 
+# IDE and agent session leftovers
+.beads/
+.specstory/
+.kilocodemodes
+.kilocode/
+.sisyphus/
+.vscode/
+.cursorindexingignore
+
 # Finder (MacOS) folder config
 .DS_Store
 telemetry-id

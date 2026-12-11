@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { loadConfig } from "../src/config/loader";
+import { loadConfig } from "../src/services/config/loader";
 import { withTempFile } from "./helpers";
 
 test("loadConfig with no path returns empty ignore", async () => {

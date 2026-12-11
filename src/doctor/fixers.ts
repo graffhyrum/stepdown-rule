@@ -1,3 +1,4 @@
+import { readOwned_src_doctor_types } from "./types";
 import { readdirSync, rmSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { mutate, type MutateContext } from "./mutate";
@@ -19,22 +20,22 @@ export async function applyFixes(
 ): Promise<FixOutcome[]> {
 	const outcomes: FixOutcome[] = [];
 	for (const f of findings) {
-		if (!f.fixable) {
+		if (!readOwned_src_doctor_types(f, "fixable")) {
 			outcomes.push({
-				findingId: f.id,
-				fmId: f.fmId,
+				findingId: readOwned_src_doctor_types(f, "id"),
+				fmId: readOwned_src_doctor_types(f, "fmId"),
 				fixed: false,
 				skipped: true,
 				reason: "not auto-fixable",
 			});
 			continue;
 		}
-		if (f.fmId === "gitignore_doctor_missing") {
+		if (readOwned_src_doctor_types(f, "fmId") === "gitignore_doctor_missing") {
 			const gitignorePath = resolve(process.cwd(), ".gitignore");
 			if (dryRun) {
 				outcomes.push({
-					findingId: f.id,
-					fmId: f.fmId,
+					findingId: readOwned_src_doctor_types(f, "id"),
+					fmId: readOwned_src_doctor_types(f, "fmId"),
 					fixed: false,
 					skipped: true,
 					reason: "dry-run: would append .doctor/ to .gitignore",
@@ -45,19 +46,25 @@ export async function applyFixes(
 				const base = current.endsWith("\n") || current === "" ? current : `${current}\n`;
 				return `${base}.doctor/\n`;
 			});
-			outcomes.push({ findingId: f.id, fmId: f.fmId, fixed: true, skipped: false, action });
-		} else if (f.fmId === "stale_runs") {
 			outcomes.push({
-				findingId: f.id,
-				fmId: f.fmId,
+				findingId: readOwned_src_doctor_types(f, "id"),
+				fmId: readOwned_src_doctor_types(f, "fmId"),
+				fixed: true,
+				skipped: false,
+				action,
+			});
+		} else if (readOwned_src_doctor_types(f, "fmId") === "stale_runs") {
+			outcomes.push({
+				findingId: readOwned_src_doctor_types(f, "id"),
+				fmId: readOwned_src_doctor_types(f, "fmId"),
 				fixed: false,
 				skipped: true,
 				reason: "use 'doctor gc --before <date> --yes'",
 			});
 		} else {
 			outcomes.push({
-				findingId: f.id,
-				fmId: f.fmId,
+				findingId: readOwned_src_doctor_types(f, "id"),
+				fmId: readOwned_src_doctor_types(f, "fmId"),
 				fixed: false,
 				skipped: true,
 				reason: "no fixer implemented",
@@ -97,4 +104,11 @@ export function gcRuns(
 		}
 	}
 	return { removed, refused: false };
+}
+
+export function readOwned_src_doctor_fixers<T extends object, K extends keyof T>(
+	value: T,
+	key: K,
+): T[K] {
+	return value[key];
 }

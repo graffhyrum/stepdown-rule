@@ -1,7 +1,7 @@
 {
 	"$schema": "https://json.schemastore.org/package.json",
 	"name": "@graffhyrum/stepdown-rule",
-	"version": "0.6.0",
+	"version": "1.0.0",
 	"description": "TypeScript AST analyzer that enforces the stepdown rule for function organization",
 	"keywords": [
 		"ast",
@@ -44,17 +44,24 @@
 	"scripts": {
 		"build": "bun scripts/build.ts && bun run build:declaration",
 		"build:declaration": "tsc --emitDeclarationOnly --project tsconfig.types.json",
-		"postbuild": "bun run --shell bun remove-buildinfo",
-		"remove-buildinfo": "bun scripts/remove-buildinfo.ts",
+		"postbuild": "bun scripts/remove-buildinfo.ts",
 		"dev": "bun run src/cli.ts",
+		"prepare": "bun scripts/install-hooks.ts",
+		"prepublishOnly": "bun run build",
 		"test": "bun test",
-		"test:coverage": "AGENT=1 bun test --coverage ",
+		"test:coverage": "bun scripts/test-coverage.ts",
 		"typecheck": "bun check -p tsconfig.check.json",
-		"lint": "bunx oxlint . && bunx oxfmt --check .",
-		"fix": "bunx oxlint --fix . && bunx oxfmt --write .",
-		"custom-hooks": "rule-validator && bun run dist/cli.js fix",
-		"fastvet": "bun run build && bun typecheck && bun fix && bun run custom-hooks  && bun run test:coverage",
-		"vet": "bun fastvet"
+		"fmt": "bun fmt --no-script",
+		"lint": "oxlint",
+		"stepdown": "bun scripts/stepdown-check.ts",
+		"rule-validator": "rule-validator",
+		"crap4ts": "bun scripts/crap-gate.ts",
+		"deslop": "deslop-please-ts .",
+		"mutate4ts": "bun scripts/mutate-gate.ts",
+		"pre-commit": "bun scripts/pre-commit.ts",
+		"vet": "bun scripts/vet.ts",
+		"changeset": "changeset",
+		"version-packages": "changeset version"
 	},
 	"dependencies": {
 		"arktype": "^2.2.10",
@@ -65,15 +72,23 @@
 		"typescript": "^6.0.3"
 	},
 	"devDependencies": {
+		"@changesets/cli": "^3.1.0",
 		"@graffhyrum/crap4ts": "^2.2.0",
+		"@graffhyrum/deslop-please-ts": "^0.4.0",
+		"@graffhyrum/file-selector": "^0.2.0",
+		"@graffhyrum/mutate4ts": "^3.0.0",
 		"@graffhyrum/rule-validator": "^1.4.0",
 		"@types/bun": "^1.4.5",
 		"@types/node": "^26.6.11",
 		"oxfmt": "^0.74.0",
-		"oxlint": "^1.96.0"
+		"oxlint": "^1.96.0",
+		"oxlint-tsgolint": "^7.0.2008"
 	},
 	"engines": {
 		"bun": "^1.4.5"
 	},
-	"packageManager": "bun@1.4.5"
+	"packageManager": "bun@1.4.5",
+	"patchedDependencies": {
+		"@graffhyrum/deslop-please-ts@0.4.0": "patches/@graffhyrum%2Fdeslop-please-ts@0.4.0.patch"
+	}
 }

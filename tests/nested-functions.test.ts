@@ -1,7 +1,7 @@
 import { beforeAll, expect, test } from "bun:test";
-import { analyzeFiles } from "../src/analyzer";
-import { registerDefaultRules } from "../src/register-default-rules";
-import { clear } from "../src/registry";
+import { analyzeFiles } from "../src/engine/pipeline";
+import { registerDefaultRules } from "../src/engine/rules/shared/register-default-rules";
+import { clear } from "../src/engine/registry";
 import { analyzeCode, defaultConfig, fixCode, totalViolations } from "./helpers";
 
 beforeAll(() => {

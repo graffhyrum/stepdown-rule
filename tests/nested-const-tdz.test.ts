@@ -2,8 +2,8 @@ import { beforeAll, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { registerDefaultRules } from "../src/register-default-rules";
-import { clear } from "../src/registry";
+import { registerDefaultRules } from "../src/engine/rules/shared/register-default-rules";
+import { clear } from "../src/engine/registry";
 import { analyzeCode, defaultConfig, fixCode } from "./helpers";
 
 beforeAll(() => {

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { registerDefaultRules } from "../src/register-default-rules";
-import { clear, createRegistry, list as defaultList } from "../src/registry";
-import type { ViolationRule } from "../src/rule-context";
+import { registerDefaultRules } from "../src/engine/rules/shared/register-default-rules";
+import { clear, createRegistry, list as defaultList } from "../src/engine/registry";
+import type { ViolationRule } from "../src/engine/rules/shared/rule-context";
 
 beforeEach(() => {
 	clear();
