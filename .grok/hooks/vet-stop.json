@@ -1,12 +1,12 @@
 {
-	"description": "Blocking quality gate: run bun vet on agent turn completion. Failures block stop and feed failure output back to the agent.",
+	"description": "Blocking quality gate: run bun run vet --quiet on agent turn completion.",
 	"hooks": {
 		"Stop": [
 			{
 				"hooks": [
 					{
 						"type": "command",
-						"command": "bun .cursor/hooks/vet-stop.ts",
+						"command": "bun run vet --quiet",
 						"timeout": 600
 					}
 				]

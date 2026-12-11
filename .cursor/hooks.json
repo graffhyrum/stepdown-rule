@@ -3,8 +3,8 @@
 	"hooks": {
 		"stop": [
 			{
-				"command": "bun .cursor/hooks/vet-stop.ts",
-				"timeout": 300,
+				"command": "bun run vet --quiet",
+				"timeout": 600,
 				"loop_limit": 5
 			}
 		]

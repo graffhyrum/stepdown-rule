@@ -1,0 +1,7 @@
+#!/usr/bin/env bun
+const child = Bun.spawnSync([process.execPath, "scripts/pre-commit.ts"], {
+	stdout: "inherit",
+	stderr: "inherit",
+	stdin: "inherit",
+});
+process.exit(child.exitCode ?? 1);

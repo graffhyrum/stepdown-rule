@@ -8,21 +8,27 @@ on:
 
 permissions:
   id-token: write
-  contents: read
+  contents: write
 
 jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: "canary"
+          bun-version: canary
       - uses: actions/setup-node@v6
         with:
           node-version: "26"
           registry-url: "https://registry.npmjs.org"
           package-manager-cache: false
-      - run: bun install --frozen-lockfile
-      - run: bun run vet
+      - run: bun install --frozen-lockfile && bun run vet
       - run: npm publish --provenance --access public
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "${GITHUB_REF_NAME}" --generate-notes

@@ -38,6 +38,8 @@ bun run vet
 bun run pre-commit
 ```
 
+`bun run vet --help` prints the step list and exits 0. `bun run vet --quiet` runs the same steps and suppresses the per-step progress lines. The Cursor stop hook (`.cursor/hooks.json`) runs `bun run vet --quiet`.
+
 `bun run vet` runs these steps, in order, and stops on the first failure:
 
 1. `bun fmt`
@@ -51,14 +53,16 @@ bun run pre-commit
 9. `@graffhyrum/deslop-please-ts`
 10. `@graffhyrum/mutate4ts`
 
-`scripts/pre-commit.ts` is the pre-commit helper. It runs `@graffhyrum/file-selector` on the index and passes those paths to the file-scoped gates with `--files-from`. `githooks/pre-commit` is that script, invoked by Bun. `bun install` sets `core.hooksPath` to `githooks`.
+`scripts/pre-commit.ts` refuses a commit when `git status --porcelain=v1` shows a staged path that also has unstaged edits. It then runs `@graffhyrum/file-selector --staged`. An empty selection exits 0. Otherwise it checks the selected paths with `bun fmt --no-script --check`, `oxlint --type-aware`, this repo's stepdown CLI in analyze mode, and `rule-validator`. `.githooks/pre-commit` invokes `bun scripts/pre-commit.ts`. `scripts/setup-hooks.ts` sets `core.hooksPath` to `.githooks` when `.git` is present, and `prepare` runs it on `bun install`.
+
+`.githooks/pre-push` and `.githooks/pre-merge-commit` invoke `bun scripts/pre-push.ts` with the hook name. That script runs `bun run vet`. Each hook appends a JSONL row to `.vet-metrics.jsonl`, which is gitignored.
 
 ## Releases
 
 - Version bumps go through changesets (`.changeset/config.json`, `"access": "public"`). `bun run changeset` adds a changeset. `bun run version-packages` applies it.
 - The package version in `package.json` is the version `npm publish` ships. This line is 1.0.0.
-- `.github/workflows/ci.yml` runs `bun install --frozen-lockfile` and `bun run vet` on pushes to `main` and on pull requests.
-- `.github/workflows/publish.yml` runs on `v*` tags and `workflow_dispatch`. It runs `bun run vet`, then `npm publish --provenance --access public` with npm Trusted Publishing (OIDC). It does not use an `NPM_TOKEN` secret. `prepublishOnly` builds `dist/` before the tarball is packed.
+- Full-tree vet runs in the `pre-push` and `pre-merge-commit` hooks.
+- `.github/workflows/publish.yml` runs on `v*` tags and `workflow_dispatch`. It checks out with `persist-credentials: false`, installs Bun canary and Node 26, runs `bun install --frozen-lockfile && bun run vet`, then `npm publish --provenance --access public` with npm Trusted Publishing (OIDC). On `v*` tags it creates a GitHub Release with `gh release create`. `prepublishOnly` builds `dist/` before the tarball is packed.
 
 ## Architecture
 

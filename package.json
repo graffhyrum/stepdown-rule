@@ -46,7 +46,7 @@
 		"build:declaration": "tsc --emitDeclarationOnly --project tsconfig.types.json",
 		"postbuild": "bun scripts/remove-buildinfo.ts",
 		"dev": "bun run src/cli.ts",
-		"prepare": "bun scripts/install-hooks.ts",
+		"prepare": "bun scripts/setup-hooks.ts",
 		"prepublishOnly": "bun run build",
 		"test": "bun test",
 		"test:coverage": "bun scripts/test-coverage.ts",
