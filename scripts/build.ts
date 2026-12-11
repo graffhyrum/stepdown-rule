@@ -2,7 +2,7 @@ import {
 	AgentsAnalyzeEnvelopeJsonSchema,
 	AgentsFixEnvelopeJsonSchema,
 	FileConfigJsonSchema,
-} from "../src/config/schema";
+} from "../src/services/config/schema";
 import { formatJsonSchema } from "./format-json-schema";
 
 export async function emitSchemasAndBundles(): Promise<void> {
@@ -21,8 +21,8 @@ async function emitJsBundles(): Promise<void> {
 
 async function copyConfigSources(): Promise<void> {
 	const [schemaText, loaderText] = await Promise.all([
-		Bun.file("./src/config/schema.ts").text(),
-		Bun.file("./src/config/loader.ts").text(),
+		Bun.file("./src/services/config/schema.ts").text(),
+		Bun.file("./src/services/config/loader.ts").text(),
 	]);
 	await Promise.all([
 		Bun.write("./dist/config/schema.js", schemaText),

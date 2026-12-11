@@ -1,0 +1,20 @@
+diff --git a/test-file.ts b/test-file.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..5f5ba10231b452c8edef6f5a116406eff189d4ca
+--- /dev/null
++++ b/test-file.ts
+@@ -0,0 +1,14 @@
++// Single owner for "is this a test file?" recognition.
++// Every lint, gate, and tool that needs to skip or treat test files
++// MUST call this function instead of inlining its own suffix check.
++
++const TEST_SUFFIXES = [".test.ts", ".spec.ts"] as const;
++
++export function isTestFile(path: string): boolean {
++	const normalized = path.replace(/\\/g, "/");
++	const segments = normalized.split("/");
++	// Files under a __tests__ directory are test files regardless of name.
++	if (segments.includes("__tests__")) return true;
++	const base = segments.pop() ?? normalized;
++	return TEST_SUFFIXES.some((suffix) => base.endsWith(suffix));
++}

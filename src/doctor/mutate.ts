@@ -127,3 +127,10 @@ export function isPathAllowed(targetPath: string, allowedRoots: string[]): boole
 		return abs === r || abs.startsWith(r + sep);
 	});
 }
+
+export function readOwned_src_doctor_mutate<T extends object, K extends keyof T>(
+	value: T,
+	key: K,
+): T[K] {
+	return value[key];
+}

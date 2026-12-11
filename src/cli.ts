@@ -1,8 +1,8 @@
 #!/usr/bin/env bun
-import "./register-default-rules";
-import { createProgram } from "./cli-program";
-import { argvUsesContractFlags } from "./file-contract/contract-flags";
-import { ExitUsage } from "./exit-codes";
+import "./engine/rules/shared/register-default-rules";
+import { createProgram } from "./cli/program";
+import { argvUsesContractFlags } from "./file-contract/run/contract-flags";
+import { ExitUsage } from "./engine/rules/shared/exit-codes";
 
 const argv = process.argv;
 if (argv.some((arg) => arg === "doctor") && argvUsesContractFlags(argv)) {

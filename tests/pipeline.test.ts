@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { Pipeline } from "../src/pipeline";
-import { registerDefaultRules } from "../src/register-default-rules";
-import { clear, createRegistry } from "../src/registry";
+import { Pipeline } from "../src/engine/pipeline";
+import { registerDefaultRules } from "../src/engine/rules/shared/register-default-rules";
+import { clear, createRegistry } from "../src/engine/registry";
 import { InMemoryFileService } from "../src/services/InMemoryFileService";
 import {
 	defaultConfig,

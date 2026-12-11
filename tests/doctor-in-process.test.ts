@@ -14,9 +14,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { buildCapabilities, DOCTOR_CONTRACT_VERSION, SCHEMA_VERSION } from "../src/doctor/capabilities";
+import { buildCapabilities, DOCTOR_CONTRACT_VERSION, SCHEMA_VERSION } from "../src/doctor/support/capabilities";
 import { detectAll, type DetectContext } from "../src/doctor/detectors";
-import { robotDocs } from "../src/doctor/docs";
+import { robotDocs } from "../src/doctor/support/docs";
 import { applyFixes, gcRuns } from "../src/doctor/fixers";
 import { runDoctor } from "../src/doctor/handler";
 import {
@@ -29,7 +29,7 @@ import {
 	sha256File,
 	type MutateContext,
 } from "../src/doctor/mutate";
-import { computeRunId, createRun, listRuns, readActions } from "../src/doctor/run-store";
+import { computeRunId, createRun, listRuns, readActions } from "../src/doctor/support/run-store";
 import type { DoctorOptions, Finding } from "../src/doctor/types";
 
 const ORIGINAL_CWD = process.cwd();

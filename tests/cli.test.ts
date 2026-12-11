@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, expect, test } from "bun:test";
-import { registerDefaultRules } from "../src/register-default-rules";
-import { clear } from "../src/registry";
+import { registerDefaultRules } from "../src/engine/rules/shared/register-default-rules";
+import { clear } from "../src/engine/registry";
 import { runCli } from "./cli-harness";
 import { cleanupTempDir, createTempDir, withTempFile } from "./helpers";
 
@@ -53,9 +53,10 @@ test("json analyze serializes dependencyGraph as record", async () => {
 	}[];
 	expect(data[0]?.violations[0]?.file).toBe(STEP_DOWN_FIXTURE);
 	const graph = data[0]?.dependencyGraph;
-	expect(graph).toBeDefined();
-	expect(typeof graph).toBe("object");
-	expect(Array.isArray(Object.keys(graph ?? {}))).toBe(true);
+	if (graph == null) {
+		throw new Error("missing dependencyGraph");
+	}
+	expect(graph.createUser).toContain("hashPassword");
 });
 
 test("agents analyze emits envelope on stdout", async () => {

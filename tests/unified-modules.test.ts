@@ -7,20 +7,20 @@ import {
 	extractDependenciesFor,
 	extractFunctionName,
 	extractFunctionNames,
-} from "../src/ast-graph-builder";
+} from "../src/engine/graph/ast-graph-builder";
 import {
 	categorizeNodes,
 	findFirstNode,
 	findNodes,
 	reconstructStatements,
 	visitAllNodes,
-} from "../src/ast-node-visitors";
+} from "../src/engine/graph/ast-node-visitors";
 import {
 	detectCircularDependencies,
 	findAndRemoveLeafFunctions,
 	topologicalSort,
-} from "../src/graph-algorithms";
-import type { FunctionInfo } from "../src/types";
+} from "../src/engine/graph/algorithms";
+import type { FunctionInfo } from "../src/engine/types";
 
 const parseCode = (code: string) =>
 	ts.createSourceFile("test.ts", code, ts.ScriptTarget.Latest, true);
@@ -213,6 +213,34 @@ test("topologicalSort respects source order for independent functions", () => {
 	expect(sorted.indexOf("b")).toBeLessThan(sorted.indexOf("a"));
 });
 
+test("topologicalSort places a dependency ahead of an earlier caller", () => {
+	const deps = new Map<string, string[]>([
+		["b", ["a"]],
+		["a", []],
+	]);
+	const sourceOrder = new Map([
+		["b", 0],
+		["a", 1],
+	]);
+
+	expect(topologicalSort(deps, sourceOrder)).toEqual(["a", "b"]);
+});
+
+test("topologicalSort visits multiple dependencies in source order", () => {
+	const deps = new Map<string, string[]>([
+		["c", ["b", "a"]],
+		["a", []],
+		["b", []],
+	]);
+	const sourceOrder = new Map([
+		["c", 0],
+		["a", 1],
+		["b", 2],
+	]);
+
+	expect(topologicalSort(deps, sourceOrder)).toEqual(["a", "b", "c"]);
+});
+
 test("topologicalSort handles cycles by placing unvisited in source order at end", () => {
 	const deps = new Map([
 		["c", []], // c comes first in source order (no deps)
@@ -315,6 +343,16 @@ test("detectCircularDependencies does not report self-recursion", () => {
 	const cycles = detectCircularDependencies(callGraph, functionNames);
 
 	expect(cycles.length).toBe(0);
+});
+
+test("detectCircularDependencies reports a cycle without its acyclic prefix", () => {
+	const callGraph = new Map([
+		["d", [{ calledFunction: "a" }]],
+		["a", [{ calledFunction: "b" }]],
+		["b", [{ calledFunction: "a" }]],
+	]);
+
+	expect(detectCircularDependencies(callGraph, new Set(["d", "a", "b"]))).toEqual([["a", "b", "a"]]);
 });
 
 test("detectCircularDependencies ignores acyclic graphs", () => {

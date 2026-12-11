@@ -12,17 +12,17 @@ import {
 	readBaselineFile,
 	serializeBaseline,
 	writeBaselineIfChanged,
-} from "../src/file-contract/baseline";
-import { evaluateAgainstBaseline, exitCodeWithoutBaseline, type EvaluateOptions } from "../src/file-contract/evaluate";
-import { normalizeBaselineKey, UsageError } from "../src/file-contract/path-key";
-import { buildQualityReport, printQualityReport } from "../src/file-contract/quality-report";
-import { pathExists, readPathLines, readRenamePairs } from "../src/file-contract/read-inputs";
+} from "../src/file-contract/baseline/baseline";
+import { evaluateAgainstBaseline, exitCodeWithoutBaseline, type EvaluateOptions } from "../src/file-contract/report/evaluate";
+import { normalizeBaselineKey, UsageError } from "../src/file-contract/scan/path-key";
+import { buildQualityReport, printQualityReport } from "../src/file-contract/report/quality-report";
+import { pathExists, readPathLines, readRenamePairs } from "../src/file-contract/scan/read-inputs";
 import {
 	buildFileSelection,
 	discoverFullScanKeys,
 	resolveSelectionMode,
 	type TargetingInputs,
-} from "../src/file-contract/selection";
+} from "../src/file-contract/scan/selection";
 import {
 	BASELINE_VERSION,
 	type BaselineDocument,

@@ -1,6 +1,7 @@
+import { readOwned_src_doctor_types } from "./types";
 import { statSync } from "node:fs";
 import { resolve } from "node:path";
-import { loadConfig } from "../config/loader";
+import { loadConfig } from "../services/config/loader";
 import { FileService } from "../services/FileService";
 import type { Finding } from "./types";
 export interface DetectContext {
@@ -116,16 +117,14 @@ export async function detectAll(ctx: DetectContext): Promise<Finding[]> {
 			});
 		}
 	}
-	// 6. ts parse errors in input files
+	// 6. parse errors in input files
 	if (!ctx.quick) {
 		try {
 			const fs = new FileService();
 			const files = await fs.resolveFiles(ctx.patterns);
 			for (const f of files.slice(0, 50)) {
 				try {
-					const parsed = await fs.parseFile(f);
-					// basic check: sourceFile has parseDiagnostics? TS SourceFile doesn't expose easily; skip deep.
-					void parsed;
+					await fs.parseFile(f);
 				} catch (e) {
 					findings.push({
 						id: makeId("parse_error", findings.length),
@@ -169,7 +168,11 @@ export async function detectAll(ctx: DetectContext): Promise<Finding[]> {
 	// apply --only filter
 	if (ctx.only && ctx.only.length > 0) {
 		const only = ctx.only;
-		return findings.filter((f) => only.includes(f.subsystem) || only.includes(f.fmId));
+		return findings.filter(
+			(f) =>
+				only.includes(readOwned_src_doctor_types(f, "subsystem")) ||
+				only.includes(readOwned_src_doctor_types(f, "fmId")),
+		);
 	}
 	return findings;
 }
