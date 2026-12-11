@@ -249,13 +249,18 @@ describe("pre-push", () => {
 
 	it("records a thrown vet launch as exit 1", async () => {
 		const dir = await mkdtemp(join(tmpdir(), "pre-push-"));
+		let err = "";
 		const code = await runPrePush({
 			metricsPath: join(dir, "metrics.jsonl"),
+			stderr: (text) => {
+				err += text;
+			},
 			spawn: async () => {
 				throw new Error("vet missing");
 			},
 		});
 		expect(code).toBe(1);
+		expect(err).toContain("vet missing");
 		const row = await readMetric(join(dir, "metrics.jsonl"));
 		expect(row.hook).toBe("pre-push");
 		expect(row.exitCode).toBe(1);

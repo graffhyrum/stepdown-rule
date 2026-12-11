@@ -10,8 +10,9 @@ export async function main(options: GateOptions = {}): Promise<number> {
 	const spawn = options.spawn ?? spawnVet;
 	const metricsPath = options.metricsPath ?? METRICS_PATH;
 	const clock = options.clock ?? Date.now;
+	const writeErr = options.stderr ?? ((text: string) => process.stderr.write(text));
 	const started = clock();
-	const exitCode = await runVet(spawn);
+	const exitCode = await runVet(spawn, writeErr);
 	const finished = clock();
 	await appendMetric(metricsPath, {
 		timestamp: new Date(finished).toISOString(),
@@ -22,12 +23,15 @@ export async function main(options: GateOptions = {}): Promise<number> {
 	return exitCode;
 }
 
-async function runVet(spawn: (argv: readonly string[]) => Promise<number>): Promise<number> {
+async function runVet(
+	spawn: (argv: readonly string[]) => Promise<number>,
+	writeErr: (text: string) => void,
+): Promise<number> {
 	try {
 		return await spawn(["bun", "run", "vet"]);
 	} catch (error) {
 		const text = error instanceof Error ? error.message : String(error);
-		process.stderr.write(`pre-push: ${text}\n`);
+		writeErr(`pre-push: ${text}\n`);
 		return 1;
 	}
 }
@@ -55,4 +59,5 @@ type GateOptions = {
 	readonly spawn?: (argv: readonly string[]) => Promise<number>;
 	readonly metricsPath?: string;
 	readonly clock?: () => number;
+	readonly stderr?: (text: string) => void;
 };
