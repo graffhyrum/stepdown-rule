@@ -37,12 +37,15 @@ async function writeJsonSchemas(): Promise<void> {
 		formatJsonSchema(AgentsAnalyzeEnvelopeJsonSchema),
 		formatJsonSchema(AgentsFixEnvelopeJsonSchema),
 	]);
-	await Promise.all([
+	const writes = [
 		Bun.write("./dist/stepdown-schema.json", config),
-		Bun.write("./stepdown-schema.json", config),
 		Bun.write("./dist/agents-analyze-schema.json", analyze),
 		Bun.write("./dist/agents-fix-schema.json", fix),
-	]);
+	];
+	if (!process.argv.includes("--skip-root-schema")) {
+		writes.push(Bun.write("./stepdown-schema.json", config));
+	}
+	await Promise.all(writes);
 }
 
 await emitSchemasAndBundles();

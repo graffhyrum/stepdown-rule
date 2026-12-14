@@ -1,3 +1,4 @@
+import { statSync } from "node:fs";
 import { expect, test } from "bun:test";
 import { resolve } from "node:path";
 
@@ -15,8 +16,15 @@ const requiredPaths = [
 ];
 
 test("published tarball stays under 500 KB and does not bundle TypeScript", async () => {
-	const built = await spawn(repoRoot, ["bun", "run", "build"]);
+	const schemaPath = resolve(repoRoot, "stepdown-schema.json");
+	const schemaBefore = await Bun.file(schemaPath).text();
+	const schemaMtime = statSync(schemaPath).mtimeMs;
+	const built = await spawn(repoRoot, ["bun", "scripts/build.ts", "--skip-root-schema"]);
 	expect(built.exitCode, built.stderr).toBe(0);
+	const types = await spawn(repoRoot, ["bun", "run", "build:declaration"]);
+	expect(types.exitCode, types.stderr).toBe(0);
+	expect(await Bun.file(schemaPath).text()).toBe(schemaBefore);
+	expect(statSync(schemaPath).mtimeMs).toBe(schemaMtime);
 	const packed = await spawn(repoRoot, ["npm", "pack", "--dry-run", "--json"]);
 	expect(packed.exitCode, packed.stderr).toBe(0);
 	const report = parsePack(packed.stdout);
