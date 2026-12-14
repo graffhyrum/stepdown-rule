@@ -1,5 +1,11 @@
 # @graffhyrum/stepdown-rule
 
+## 1.0.1
+
+### Patch Changes
+
+- 7be3625: Stop bundling dependencies into dist; package size drops from 19 MB.
+
 ## 1.0.0
 
 ### Major Changes
