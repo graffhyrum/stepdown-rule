@@ -7,6 +7,7 @@ describe("package.json bin", () => {
 		expect(bin).toBeDefined();
 
 		for (const [name, target] of Object.entries(bin)) {
+			expect(target.startsWith("./") || target.startsWith("../"), name).toBe(false);
 			const path = target.replace(/^\.\//, "");
 			const result = Bun.spawnSync(["git", "ls-files", "--error-unmatch", path], {
 				stdout: "pipe",

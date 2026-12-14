@@ -72,7 +72,7 @@ bun install
 cd packages/stepdown-rule
 ```
 
-The `bin` is `./src/cli.ts`. The package is published to npm as `@graffhyrum/stepdown-rule`; its license is MIT. Distribution is npm-only: no standalone platform binaries are compiled or shipped from this repo.
+The `bin` is `src/cli.ts`. The package is published to npm as `@graffhyrum/stepdown-rule`; its license is MIT. Distribution is npm-only: no standalone platform binaries are compiled or shipped from this repo.
 
 ## Quick start
 

@@ -22,11 +22,13 @@
 		"url": "git+https://github.com/graffhyrum/stepdown-rule.git"
 	},
 	"bin": {
-		"stepdown-rule": "./src/cli.ts"
+		"stepdown-rule": "src/cli.ts"
 	},
 	"files": [
 		"src",
 		"dist",
+		"!dist/cli.js",
+		"!dist/config/**",
 		"README.md",
 		"CHANGELOG.md",
 		"SKILL.md",
