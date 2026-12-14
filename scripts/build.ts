@@ -16,6 +16,7 @@ async function emitJsBundles(): Promise<void> {
 		outdir: "./dist",
 		format: "esm",
 		target: "node",
+		packages: "external",
 	});
 }
 
