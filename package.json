@@ -78,7 +78,7 @@
 		"@graffhyrum/crap4ts": "^2.2.0",
 		"@graffhyrum/deslop-please-ts": "^0.4.0",
 		"@graffhyrum/file-selector": "^0.2.0",
-		"@graffhyrum/mutate4ts": "^3.0.0",
+		"@graffhyrum/mutate4ts": "^3.1.1",
 		"@graffhyrum/rule-validator": "^1.4.0",
 		"@types/bun": "^1.4.5",
 		"@types/node": "^26.6.11",
