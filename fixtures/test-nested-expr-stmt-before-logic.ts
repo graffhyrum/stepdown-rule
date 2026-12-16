@@ -1,6 +1,6 @@
 // ExpressionStatement-wrapped call: nested decl before logic inside callback
 // @ts-ignore
-const run = (name: string, fn: () => void) => fn();
+function run(name: string, fn: () => void) { return fn(); }
 run("suite", () => {
 	function helper() {
 		return 42;
