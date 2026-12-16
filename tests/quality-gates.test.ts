@@ -160,12 +160,59 @@ describe("pre-commit", () => {
 		expect(code).toBe(0);
 		const joined = calls.join("\n");
 		expect(joined).toContain("bun fmt --no-script --check --no-error-on-unmatched-pattern src/a.ts README.md");
-		expect(joined).toContain("bun lint --type-aware src/a.ts");
+		expect(joined).toContain(
+			"bun lint --type-aware --no-error-on-unmatched-pattern src/a.ts",
+		);
 		expect(joined).not.toContain("lint --type-aware src/a.ts README.md");
 		expect(joined).toContain("bun src/cli.ts analyze --files-from ");
 		expect(joined).toContain("rule-validator --files-from ");
 		const row = await readMetric(join(dir, "metrics.jsonl"));
 		expect(row).toMatchObject({ hook: "pre-commit", fileCount: 2, exitCode: 0, failedStep: null });
+		await rm(dir, { recursive: true, force: true });
+	});
+
+	it("exempts the violation fixture corpus from the stepdown gate", async () => {
+		const dir = await mkdtemp(join(tmpdir(), "pre-commit-"));
+		const calls: string[] = [];
+		let stepdownList = "";
+		const code = await runPreCommit({
+			metricsPath: join(dir, "metrics.jsonl"),
+			spawn: async (argv) => {
+				const line = argv.join(" ");
+				calls.push(line);
+				if (argv[0] === "git") return { exitCode: 0, stdout: "", stderr: "" };
+				if (argv[0] === "file-selector") {
+					return { exitCode: 0, stdout: "fixtures/bad.ts\nsrc/a.ts\n", stderr: "" };
+				}
+				if (line.includes("src/cli.ts analyze")) {
+					stepdownList = await Bun.file(argv[argv.length - 1] ?? "").text();
+				}
+				return { exitCode: 0, stdout: "", stderr: "" };
+			},
+		});
+		expect(code).toBe(0);
+		expect(stepdownList).toBe("src/a.ts\n");
+		expect(calls.join("\n")).toContain("rule-validator --files-from");
+		await rm(dir, { recursive: true, force: true });
+	});
+
+	it("skips the stepdown gate when only fixtures are staged", async () => {
+		const dir = await mkdtemp(join(tmpdir(), "pre-commit-"));
+		const calls: string[] = [];
+		const code = await runPreCommit({
+			metricsPath: join(dir, "metrics.jsonl"),
+			spawn: async (argv) => {
+				calls.push(argv.join(" "));
+				if (argv[0] === "git") return { exitCode: 0, stdout: "", stderr: "" };
+				if (argv[0] === "file-selector") {
+					return { exitCode: 0, stdout: "fixtures/bad.ts\n", stderr: "" };
+				}
+				return { exitCode: 0, stdout: "", stderr: "" };
+			},
+		});
+		expect(code).toBe(0);
+		expect(calls.join("\n")).not.toContain("src/cli.ts analyze");
+		expect(calls.join("\n")).toContain("rule-validator --files-from");
 		await rm(dir, { recursive: true, force: true });
 	});
 

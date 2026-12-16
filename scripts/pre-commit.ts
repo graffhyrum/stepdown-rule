@@ -77,7 +77,10 @@ async function runChecks(files: readonly string[], spawn: Spawn): Promise<Check>
 	if (fmt.exitCode !== 0) return { exitCode: fmt.exitCode, failedStep: "fmt" };
 	const sources = files.filter((file) => isSource(file));
 	if (sources.length === 0) return { exitCode: 0, failedStep: null };
-	const lint = await spawn(["bun", "lint", "--type-aware", ...sources], "inherit");
+	const lint = await spawn(
+		["bun", "lint", "--type-aware", "--no-error-on-unmatched-pattern", ...sources],
+		"inherit",
+	);
 	if (lint.exitCode !== 0) return { exitCode: lint.exitCode, failedStep: "lint" };
 	return runSourceGates(sources, spawn);
 }
@@ -85,16 +88,28 @@ async function runChecks(files: readonly string[], spawn: Spawn): Promise<Check>
 async function runSourceGates(files: readonly string[], spawn: Spawn): Promise<Check> {
 	const dir = await mkdtemp(join(tmpdir(), "stepdown-files-"));
 	try {
+		const stepdownFiles = files.filter((file) => !isViolationCorpus(file));
+		if (stepdownFiles.length > 0) {
+			const stepdownList = join(dir, "stepdown-files.txt");
+			await Bun.write(stepdownList, `${stepdownFiles.join("\n")}\n`);
+			const stepdown = await spawn(
+				["bun", "src/cli.ts", "analyze", "--files-from", stepdownList],
+				"inherit",
+			);
+			if (stepdown.exitCode !== 0) return { exitCode: stepdown.exitCode, failedStep: "stepdown" };
+		}
 		const list = join(dir, "files.txt");
 		await Bun.write(list, `${files.join("\n")}\n`);
-		const stepdown = await spawn(["bun", "src/cli.ts", "analyze", "--files-from", list], "inherit");
-		if (stepdown.exitCode !== 0) return { exitCode: stepdown.exitCode, failedStep: "stepdown" };
 		const rules = await spawn(["rule-validator", "--files-from", list], "inherit");
 		if (rules.exitCode !== 0) return { exitCode: rules.exitCode, failedStep: "rule-validator" };
 		return { exitCode: 0, failedStep: null };
 	} finally {
 		await rm(dir, { recursive: true, force: true });
 	}
+}
+
+function isViolationCorpus(file: string): boolean {
+	return file.startsWith("fixtures/");
 }
 
 export function stagedWithUnstagedEdits(porcelain: string): string[] {
