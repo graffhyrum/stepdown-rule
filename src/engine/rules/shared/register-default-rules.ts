@@ -3,6 +3,8 @@ import { nestedRule } from "../nested/rule";
 import { clear, getEnabled, list, register, type RuleRegistry } from "../../registry";
 import { stepdownRule } from "../stepdown/rule";
 
+registerDefaultRules();
+
 /** Register stepdown + nested. Idempotent: skips ids already present. */
 export function registerDefaultRules(registry?: RuleRegistry): void {
 	const target: RuleRegistry = registry ?? { register, list, getEnabled, clear };
@@ -16,5 +18,3 @@ export function registerDefaultRules(registry?: RuleRegistry): void {
 		target.register(nestedRule);
 	}
 }
-
-registerDefaultRules();

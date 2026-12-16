@@ -8,6 +8,8 @@ export interface RuleRegistry {
 	clear(): void;
 }
 
+const defaultRegistry = createRegistry();
+
 export function createRegistry(): RuleRegistry {
 	const rules: ViolationRule[] = [];
 	return {
@@ -29,8 +31,6 @@ export function createRegistry(): RuleRegistry {
 		},
 	};
 }
-
-const defaultRegistry = createRegistry();
 
 export function register(rule: ViolationRule): void {
 	defaultRegistry.register(rule);

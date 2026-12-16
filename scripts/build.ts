@@ -5,6 +5,8 @@ import {
 } from "../src/services/config/schema";
 import { formatJsonSchema } from "./format-json-schema";
 
+await emitSchemasAndBundles();
+
 export async function emitSchemasAndBundles(): Promise<void> {
 	await emitJsBundles();
 	await Promise.all([copyConfigSources(), writeJsonSchemas()]);
@@ -47,5 +49,3 @@ async function writeJsonSchemas(): Promise<void> {
 	}
 	await Promise.all(writes);
 }
-
-await emitSchemasAndBundles();
