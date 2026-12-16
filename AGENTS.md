@@ -40,18 +40,17 @@ bun run pre-commit
 
 `bun run vet --help` prints the step list and exits 0. `bun run vet --quiet` runs the same steps and suppresses the per-step progress lines. The Cursor stop hook (`.cursor/hooks.json`) runs `bun run vet --quiet`.
 
-`bun run vet` runs these steps, in order, and stops on the first failure:
+`bun run vet` declares these 9 checks in `scripts/vet.ts`. Formatting is a serial prepare step; the remaining checks run concurrently, with `crap4ts` after `test` (it reads `coverage/lcov.info`). Mutation testing runs ad hoc with `bun run mutate4ts`. The first failure aborts in-flight checks and skips checks that never started. In a TTY, the reporter shows a live header, a glyph and elapsed time per check, and a summary; `CI=1` or `--quiet` switches to plain lines with no ANSI. `scripts/{capture,gate-plan,gate-runner,step-result,exit-status,stream-capture,reporter}.ts` implement the runner. `VET_ACTIVE_STEP` is propagated to every step and a re-entry fails with exit 2.
 
-1. `bun fmt`
+1. `bun fmt --no-script --check` (non-mutating)
 2. `bun audit`
 3. `bun check` (`bun check -p tsconfig.check.json`, covering `src`, `scripts`, `tests`, and `.cursor/hooks`)
 4. `bun lint --type-aware`
 5. `AGENT=1 bun test --coverage`
 6. This repo's stepdown CLI in analyze (check) mode on `src`, `scripts`, and `tests`
 7. `@graffhyrum/rule-validator`
-8. `@graffhyrum/crap4ts`
+8. `@graffhyrum/crap4ts` (after `test`)
 9. `@graffhyrum/deslop-please-ts`
-10. `@graffhyrum/mutate4ts`
 
 `scripts/pre-commit.ts` refuses a commit when `git status --porcelain=v1` shows a staged path that also has unstaged edits. It then runs `@graffhyrum/file-selector --staged`. An empty selection exits 0. Otherwise it checks the selected paths with `bun fmt --no-script --check`, `oxlint --type-aware`, this repo's stepdown CLI in analyze mode, and `rule-validator`. `.githooks/pre-commit` invokes `bun scripts/pre-commit.ts`. `scripts/setup-hooks.ts` sets `core.hooksPath` to `.githooks` when `.git` is present, and `prepare` runs it on `bun install`.
 

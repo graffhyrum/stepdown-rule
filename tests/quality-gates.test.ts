@@ -269,7 +269,7 @@ describe("pre-push", () => {
 });
 
 describe("vet flags", () => {
-	it("lists the 10 gates", () => {
+	it("lists the 9 gates", () => {
 		expect(STEPS.map((step) => step.label)).toEqual([
 			"fmt",
 			"audit",
@@ -280,7 +280,6 @@ describe("vet flags", () => {
 			"rule-validator",
 			"crap4ts",
 			"deslop",
-			"mutate4ts",
 		]);
 	});
 
@@ -297,7 +296,7 @@ describe("vet flags", () => {
 		});
 		expect(code).toBe(0);
 		expect(out).toContain("bun run vet [--quiet]");
-		expect(out).toContain("10. mutate4ts");
+		expect(out).toContain("9. deslop");
 	});
 
 	it("rejects an unknown argument", async () => {
@@ -318,10 +317,10 @@ describe("vet flags", () => {
 		expect(err).toContain("unknown argument --nope");
 	});
 
-	it("runs every step quietly and stops on the first failure", async () => {
+	it("runs every step quietly with no output on success", async () => {
 		const seen: string[] = [];
 		let err = "";
-		const quiet = await runVet({
+		const code = await runVet({
 			args: ["--quiet"],
 			stderr: (text) => {
 				err += text;
@@ -331,27 +330,85 @@ describe("vet flags", () => {
 				return 0;
 			},
 		});
-		expect(quiet).toBe(0);
-		expect(seen).toEqual(STEPS.map((step) => step.argv.join(" ")));
+		expect(code).toBe(0);
+		expect([...seen].sort()).toEqual(STEPS.map((step) => step.argv.join(" ")).sort());
 		expect(err).toBe("");
+	});
 
-		let calls = 0;
-		err = "";
-		const failed = await runVet({
-			args: [],
+	it("starts independent checks concurrently", async () => {
+		const started = new Set<string>();
+		let release!: () => void;
+		const gate = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const code = await runVet({
+			args: ["--quiet"],
+			spawn: async (argv) => {
+				const line = argv.join(" ");
+				started.add(line);
+				if (line === "bun run typecheck" || line === "bun lint --type-aware") await gate;
+				if (
+					started.has("bun run typecheck") &&
+					started.has("bun lint --type-aware")
+				)
+					release();
+				return 0;
+			},
+		});
+		expect(code).toBe(0);
+		expect(started.has("bun run typecheck")).toBe(true);
+		expect(started.has("bun lint --type-aware")).toBe(true);
+	});
+
+	it("reports a prepare failure and skips the rest", async () => {
+		const seen: string[] = [];
+		let err = "";
+		const code = await runVet({
+			args: ["--quiet"],
 			stderr: (text) => {
 				err += text;
 			},
-			spawn: async () => {
-				calls += 1;
-				return calls === 2 ? 4 : 0;
+			spawn: async (argv) => {
+				seen.push(argv.join(" "));
+				return argv[1] === "fmt" ? 4 : 0;
 			},
 		});
-		expect(failed).toBe(4);
-		expect(calls).toBe(2);
-		expect(err).toContain("vet: [1/10] fmt");
-		expect(err).toContain("vet: [2/10] audit failed (exit 4)");
-		expect(err).not.toContain("[3/10]");
+		expect(code).toBe(4);
+		expect(seen).toEqual(["bun fmt --no-script --check"]);
+		expect(err).toContain('step "fmt" failed (exit 4)');
+		expect(err).toContain("FAILED at fmt");
+		expect(err).toContain("8 checks skipped");
+		expect(err).toContain("rule: Every tracked source and document matches bun fmt.");
+		expect(err).toContain("rerun: bun scripts/vet.ts fmt");
+	});
+
+	it("keeps a dependent step from running after a concurrent failure", async () => {
+		const seen: string[] = [];
+		let err = "";
+		let failTest!: () => void;
+		const testGate = new Promise<void>((resolve) => {
+			failTest = resolve;
+		});
+		const code = await runVet({
+			args: ["--quiet"],
+			stderr: (text) => {
+				err += text;
+			},
+			spawn: async (argv) => {
+				const line = argv.join(" ");
+				seen.push(line);
+				if (line === "bun run test:coverage") {
+					await testGate;
+					return 3;
+				}
+				if (line === "bun run deslop") failTest();
+				return 0;
+			},
+		});
+		expect(code).toBe(3);
+		expect(seen.join("\n")).not.toContain("bun run crap4ts");
+		expect(err).toContain('step "test" failed (exit 3)');
+		expect(err).toContain("FAILED at test");
 	});
 });
 
