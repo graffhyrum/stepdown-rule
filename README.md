@@ -157,7 +157,7 @@ import { analyzeFiles, fixFiles } from "./src/index.ts";
 
 ## Develop
 
-`bun run vet` runs the check-only 10-step gate: format, audit, typecheck, type-aware lint, coverage tests, this repo's stepdown CLI in analyze mode, rule-validator, crap4ts, deslop-please-ts, and mutate4ts. It does not rewrite source. `bun run dev` runs the CLI from source. How a file moves from parse to fix is in [the rule pipeline note](docs/rule-pipeline-architecture.md). Contributor notes are in [AGENTS.md](AGENTS.md).
+`bun run vet` runs the check-only 9-step gate: format, audit, typecheck, type-aware lint, coverage tests, this repo's stepdown CLI in analyze mode, rule-validator, crap4ts, and deslop-please-ts. It does not rewrite source. Mutation testing runs ad hoc with `bun run mutate4ts`. `bun run dev` runs the CLI from source. How a file moves from parse to fix is in [the rule pipeline note](docs/rule-pipeline-architecture.md). Contributor notes are in [AGENTS.md](AGENTS.md).
 
 ## Troubleshooting
 
@@ -179,7 +179,7 @@ import { analyzeFiles, fixFiles } from "./src/index.ts";
 
 ## FAQ
 
-**What does `stepdown` check?** A top-level caller whose callee is declared on an earlier line.
+**What does `stepdown` check?** A top-level caller, including module-level executable code such as an entry block, whose callee is declared on an earlier line.
 
 **What does `nested` check?** A nested function that appears before other logic in a body.
 
