@@ -149,9 +149,11 @@ run("suite2", () => {
   function helper() { return 2; }
   function main() { return helper(); }
 });`);
-	// Functions inside callbacks should have a parent scope — not appear as top-level
-	// No stepdown violations should be reported across scopes
-	expect(result.violations).toHaveLength(0);
+	// Functions inside callbacks should have a parent scope — not appear as top-level.
+	// The two module-level run(...) calls are violations; no nested function leaks across scopes.
+	expect(result.violations).toHaveLength(2);
+	expect(result.violations.every((v) => v.function.name === "<module>")).toBe(true);
+	expect(result.violations.map((v) => v.dependency.name).sort()).toEqual(["run", "run"]);
 });
 
 test("arrow parent with referenced nested function has no false-positive nested violation", () => {

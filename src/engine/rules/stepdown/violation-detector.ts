@@ -2,17 +2,17 @@ import { readOwned_src_engine_rules_shared_rule_context } from "../shared/rule-c
 import { readOwned_src_engine_types } from "../../types";
 import { detectCircularDependencies as detectCycles } from "../../graph/algorithms";
 import type { CallSiteInfo, RuleContext } from "../shared/rule-context";
-import type { FunctionInfo, StepdownViolation } from "../../types";
+import type { CallSite, FunctionInfo, StepdownViolation } from "../../types";
 
 export function findStepdownViolations(ctx: RuleContext): StepdownViolation[] {
-	const violations = findViolations(
-		readOwned_src_engine_rules_shared_rule_context(ctx, "functions"),
-		readOwned_src_engine_rules_shared_rule_context(ctx, "callGraph"),
-	);
-	const circular = detectCircularDependencies(
-		readOwned_src_engine_rules_shared_rule_context(ctx, "functions"),
-		readOwned_src_engine_rules_shared_rule_context(ctx, "callGraph"),
-	);
+	const functions = readOwned_src_engine_rules_shared_rule_context(ctx, "functions");
+	const callGraph = readOwned_src_engine_rules_shared_rule_context(ctx, "callGraph");
+	const moduleScopeCalls = readOwned_src_engine_rules_shared_rule_context(ctx, "moduleScopeCalls");
+	const violations = [
+		...findViolations(functions, callGraph),
+		...findModuleScopeViolations(functions, moduleScopeCalls),
+	];
+	const circular = detectCircularDependencies(functions, callGraph);
 	return filterOutCircularViolations(violations, circular);
 }
 
@@ -29,6 +29,46 @@ function findViolations(
 		violations.push(...violationsForFunction);
 	}
 	return violations;
+}
+
+function findModuleScopeViolations(
+	functions: FunctionInfo[],
+	moduleScopeCalls: CallSiteInfo[],
+): StepdownViolation[] {
+	const violations: StepdownViolation[] = [];
+	for (const { calledFunction, callSite } of moduleScopeCalls) {
+		const depFunc = functions.find((f) => readOwned_src_engine_types(f, "name") === calledFunction);
+		if (depFunc === undefined || depFunc === null) continue;
+		if (readOwned_src_engine_types(depFunc, "parentFunction") !== null) continue;
+		if (
+			readOwned_src_engine_types(readOwned_src_engine_types(depFunc, "position"), "line") <
+			readOwned_src_engine_types(callSite, "line")
+		) {
+			violations.push({
+				kind: "stepdown",
+				function: makeModuleCaller(callSite),
+				dependency: depFunc,
+				message: `<module> calls ${calledFunction} which appears above it`,
+				callSite,
+			});
+		}
+	}
+	return violations;
+}
+
+function makeModuleCaller(callSite: CallSite): FunctionInfo {
+	return {
+		name: "<module>",
+		kind: "module",
+		position: {
+			line: readOwned_src_engine_types(callSite, "line"),
+			column: readOwned_src_engine_types(callSite, "column"),
+			start: 0,
+			end: 0,
+		},
+		isExported: false,
+		parentFunction: null,
+	};
 }
 
 function findViolationsForFunction(

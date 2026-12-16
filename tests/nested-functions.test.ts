@@ -93,7 +93,7 @@ const convergeCases: Array<{
 	},
 	{
 		name: "VariableStatement-wrapped call",
-		load: () => `const run = (name: string, fn: () => void) => fn();
+		load: () => `function run(name: string, fn: () => void) { return fn(); }
 const suite = run("suite", () => {
   function helper() { return 42; }
   console.log("logic");

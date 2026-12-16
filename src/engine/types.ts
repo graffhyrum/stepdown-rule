@@ -1,6 +1,6 @@
 export interface FunctionInfo {
 	name: string;
-	kind: "declaration" | "arrow-function" | "function-expression";
+	kind: "declaration" | "arrow-function" | "function-expression" | "module";
 	position: {
 		line: number;
 		column: number;

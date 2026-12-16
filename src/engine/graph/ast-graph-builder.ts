@@ -47,6 +47,7 @@ export function buildDependencyGraph(
 export function buildCallGraph(
 	functionNames: Set<string>,
 	sourceFile: ts.SourceFile,
+	moduleScopeCalls?: CallSiteInfo[],
 ): Map<string, CallSiteInfo[]> {
 	const callGraph = new Map<string, CallSiteInfo[]>();
 	for (const name of functionNames) {
@@ -56,18 +57,30 @@ export function buildCallGraph(
 		if (!functionNames.has(calledFunction)) {
 			return;
 		}
+		const { line, column } = getPosition(sourceFile, callNode);
+		const callSiteInfo = { calledFunction, callSite: { line, column } };
 		const container = findContainingFunction(callNode, sourceFile, functionNames);
 		if (!container) {
+			if (!hasEnclosingFunction(callNode)) {
+				moduleScopeCalls?.push(callSiteInfo);
+			}
 			return;
 		}
 		const deps = callGraph.get(container);
 		if (!deps) {
 			return;
 		}
-		const { line, column } = getPosition(sourceFile, callNode);
-		deps.push({ calledFunction, callSite: { line, column } });
+		deps.push(callSiteInfo);
 	});
 	return callGraph;
+}
+function hasEnclosingFunction(node: ts.Node): boolean {
+	let current: ts.Node | undefined = node.parent;
+	while (current && !ts.isSourceFile(current)) {
+		if (ts.isFunctionLike(current)) return true;
+		current = current.parent;
+	}
+	return false;
 }
 function findContainingFunction(
 	node: ts.Node,

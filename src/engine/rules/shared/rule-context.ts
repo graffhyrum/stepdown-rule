@@ -18,6 +18,7 @@ export interface RuleContext {
 	functions: FunctionInfo[];
 	callGraph: Map<string, CallSiteInfo[]>;
 	dependencyGraph: Map<string, string[]>;
+	moduleScopeCalls: CallSiteInfo[];
 }
 
 export interface ViolationRule {

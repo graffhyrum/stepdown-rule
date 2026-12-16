@@ -61,9 +61,11 @@ function detectCircularDependencies(
 export function buildRuleContext(parsedFile: ParsedFile): RuleContext {
 	const { sourceFile } = parsedFile;
 	const functions = extractFunctions(sourceFile);
+	const moduleScopeCalls: CallSiteInfo[] = [];
 	const callGraph = buildCallGraph(
 		new Set(functions.map((f) => readOwned_src_engine_types(f, "name"))),
 		sourceFile,
+		moduleScopeCalls,
 	);
 	const dependencyGraph = callGraphToDependencyMap(callGraph);
 	return {
@@ -71,6 +73,7 @@ export function buildRuleContext(parsedFile: ParsedFile): RuleContext {
 		functions,
 		callGraph,
 		dependencyGraph,
+		moduleScopeCalls,
 	};
 }
 function isStepdownViolation(v: Violation): v is StepdownViolation {

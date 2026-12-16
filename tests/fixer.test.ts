@@ -170,7 +170,7 @@ test("handles files with only imports and exports", () => {
 test("reorders top-level when nested callback also present (describe pattern)", () => {
 	const code = `function topHelper() { return "h"; }
 function topMain() { return topHelper(); }
-const run = (name: string, fn: () => void) => fn();
+function run(name: string, fn: () => void) { return fn(); }
 run("suite", () => {
   function helper() { return 42; }
   function caller() { return helper(); }
