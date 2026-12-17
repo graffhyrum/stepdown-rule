@@ -1,9 +1,12 @@
 import type { CliErrorPayload } from "../../../cli/io/errors";
-import { createAgentsReporter, createHumanReporter, createJsonReporter } from "./reporter-human";
+import { createAgentsReporter, createHumanReporter, createJsonReporter } from "./reporters";
 import type { AnalysisResult, FixResult } from "../../types";
-import type { AnalyzeReportOptions, FixReportOptions } from "./reporter-human";
+import type { AnalyzeReportOptions, FixReportOptions } from "./reporters";
+
 export type CliFormat = "human" | "json" | "agents";
+
 export type { AnalyzeReportOptions, FixReportOptions };
+
 /** Stdout adapters for human, json, and agents formats. Returns suggested exit code. */
 export interface Reporter {
 	readonly format: CliFormat;
@@ -16,6 +19,7 @@ export interface Reporter {
 		options?: AnalyzeReportOptions & FixReportOptions,
 	): number;
 }
+
 export function createReporter(format: CliFormat): Reporter {
 	switch (format) {
 		case "human":
@@ -28,16 +32,21 @@ export function createReporter(format: CliFormat): Reporter {
 			return assertNeverFormat(format);
 	}
 }
+
 function assertNeverFormat(format: never): never {
 	throw new Error(`Unknown report format: ${String(format)}`);
 }
+
 export function resolveFormat(options: { json?: boolean; format?: string }): CliFormat {
 	if (options.format === "human" || options.format === "json" || options.format === "agents") {
 		return options.format;
 	}
+
 	if (options.json) return "json";
+
 	return "human";
 }
+
 export { createHumanReporter };
 
 export function readOwned_src_engine_rules_shared_reporter<T extends object, K extends keyof T>(
