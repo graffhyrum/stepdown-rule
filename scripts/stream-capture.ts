@@ -57,12 +57,19 @@ function waitWithTimeout({
 		};
 
 		timer = setTimeout(() => {
-			reader.cancel().catch(() => {});
-
-			finish({ ok: true, text: parts.join("") });
+			void reader.cancel().then(
+				() => {
+					finish({ ok: true, text: parts.join("") });
+				},
+				(error: unknown) => {
+					finish({ ok: false, text: parts.join(""), error });
+				}
+			);
 		}, timeoutMs);
 
-		finished.then(finish).catch(() => {});
+		void finished.then(finish, (error: unknown) => {
+			finish({ ok: false, text: parts.join(""), error });
+		});
 	});
 }
 
