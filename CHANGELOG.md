@@ -1,5 +1,20 @@
 # @graffhyrum/stepdown-rule
 
+## 1.1.0
+
+### Minor Changes
+
+- d84a7f2: Report fix results as a breakdown of functions reordered and statements moved, with a human-readable summary in both human and agents output.
+- 31af18e: Detect module-scope callers, such as an `if (import.meta.main)` entry block, that call functions declared above them, and report them as stepdown violations.
+- bc55cc4: Rewrite the README around published-package installation, CLI usage, configuration, exit codes, and library entry.
+
+### Patch Changes
+
+- 1c499c2: Simplify CLI detection of the doctor argument when validating file-scoped flags.
+- 2b6dcfe: Simplify doctor mode handling by extracting the shared diagnosis and lock flows into a support module.
+- 6c53d31: Replace oxfmt with bun fmt for source formatting and drop the now-unused oxlint dependencies.
+- ea3b71a: Rename the shared human reporter module to `reporters` and update its imports.
+
 ## 1.0.1
 
 ### Patch Changes
