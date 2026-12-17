@@ -53,8 +53,6 @@
 		"test": "bun test",
 		"test:coverage": "bun scripts/test-coverage.ts",
 		"typecheck": "bun check -p tsconfig.check.json",
-		"fmt": "bun fmt --no-script",
-		"lint": "oxlint",
 		"stepdown": "bun scripts/stepdown-check.ts",
 		"rule-validator": "rule-validator",
 		"crap4ts": "bun scripts/crap-gate.ts",
@@ -80,11 +78,9 @@
 		"@graffhyrum/file-selector": "^0.2.0",
 		"@graffhyrum/mutate4ts": "^3.1.1",
 		"@graffhyrum/rule-validator": "^1.4.0",
+		"@interfere/landmines": "^0.4.0",
 		"@types/bun": "^1.4.5",
-		"@types/node": "^26.6.11",
-		"oxfmt": "^0.74.0",
-		"oxlint": "^1.96.0",
-		"oxlint-tsgolint": "^7.0.2008"
+		"@types/node": "^26.6.11"
 	},
 	"engines": {
 		"bun": "^1.4.5"

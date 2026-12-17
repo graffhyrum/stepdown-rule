@@ -53,6 +53,7 @@ export interface FixResult {
 
 // Re-export schemas from config module for backward compatibility
 export type { Config, FileConfig } from "../services/config/schema";
+
 export {
 	ConfigJsonSchema,
 	ConfigSchema,

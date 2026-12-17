@@ -8,7 +8,9 @@ export interface CliErrorPayload {
 
 export function emitCliError(payload: CliErrorPayload): void {
 	const parts = [payload.message];
+
 	if (payload.hint) parts.push(`Hint: ${payload.hint}`);
+
 	console.error(parts.join("\n"));
 }
 

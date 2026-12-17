@@ -8,12 +8,15 @@ registerDefaultRules();
 /** Register stepdown + nested. Idempotent: skips ids already present. */
 export function registerDefaultRules(registry?: RuleRegistry): void {
 	const target: RuleRegistry = registry ?? { register, list, getEnabled, clear };
+
 	const existing = new Set(
 		target.list().map((r) => readOwned_src_engine_rules_shared_rule_context(r, "id")),
 	);
+
 	if (!existing.has(stepdownRule.id)) {
 		target.register(stepdownRule);
 	}
+
 	if (!existing.has(readOwned_src_engine_rules_shared_rule_context(nestedRule, "id"))) {
 		target.register(nestedRule);
 	}

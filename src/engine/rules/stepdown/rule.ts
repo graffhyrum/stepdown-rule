@@ -12,10 +12,13 @@ export const stepdownRule = {
 	},
 	fix(ctx: RuleContext): string {
 		const parsedFile = readOwned_src_engine_rules_shared_rule_context(ctx, "parsedFile");
+
 		if (findStepdownViolations(ctx).length === 0) {
 			return readOwned_src_services_types(parsedFile, "content");
 		}
+
 		assertNoModuleScopeConstCallee(ctx);
+
 		return reorderTopLevelOnly(
 			readOwned_src_services_types(parsedFile, "sourceFile"),
 			readOwned_src_engine_rules_shared_rule_context(ctx, "dependencyGraph"),
@@ -26,13 +29,17 @@ export const stepdownRule = {
 function assertNoModuleScopeConstCallee(ctx: RuleContext): void {
 	const functions = readOwned_src_engine_rules_shared_rule_context(ctx, "functions");
 	const calls = readOwned_src_engine_rules_shared_rule_context(ctx, "moduleScopeCalls");
+
 	for (const { calledFunction, callSite } of calls) {
 		const callee = functions.find((f) => readOwned_src_engine_types(f, "name") === calledFunction);
+
 		if (!callee || readOwned_src_engine_types(callee, "kind") === "declaration") continue;
+
 		const declaredAt = readOwned_src_engine_types(
 			readOwned_src_engine_types(callee, "position"),
 			"line",
 		);
+
 		throw new Error(
 			`Cannot fix module-scope call to ${calledFunction} at line ${readOwned_src_engine_types(callSite, "line")}: ${calledFunction} is a const/let arrow or function expression declared at line ${declaredAt} and would be initialized after the call`,
 		);

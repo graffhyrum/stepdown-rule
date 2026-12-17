@@ -38,14 +38,19 @@ export async function prepareAnalyze(
 	| { ok: false; errors: CliErrorPayload[] }
 > {
 	const built = await buildConfigFromCliSafe(options);
+
 	if ("error" in built) {
 		return { ok: false, errors: [built.error] };
 	}
+
 	const fileService = new FileService({ ignore: built.config.ignore });
+
 	const resolved = await resolvePatterns(fileService, patterns);
+
 	if ("error" in resolved) {
 		return { ok: false, errors: [resolved.error] };
 	}
+
 	return { ok: true, config: built.config, fileService, files: resolved.files };
 }
 
@@ -59,9 +64,11 @@ export async function buildConfigFromCliSafe(options: CliOptions): Promise<
 > {
 	try {
 		const config = await buildConfigFromCli(options);
+
 		return { config };
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);
+
 		return {
 			error: {
 				code: "CONFIG_ERROR",
@@ -76,13 +83,16 @@ export async function buildConfigFromCli(
 	options: CliOptions & { format?: string },
 ): Promise<Config> {
 	const fileConfig = await loadConfig(options.config);
+
 	const enabledRuleIds = options.rules
 		? options.rules
 				.split(",")
 				.map((s) => s.trim())
 				.filter(Boolean)
 		: undefined;
+
 	const json = options.json === true || options.format === "json" || options.format === "agents";
+
 	return {
 		ignore: options.ignore ?? fileConfig.ignore,
 		json,
@@ -102,6 +112,7 @@ export async function resolvePatterns(
 	  }
 > {
 	const files = await fileService.resolveFiles(patterns);
+
 	if (files.length === 0) {
 		return {
 			error: {
@@ -111,6 +122,7 @@ export async function resolvePatterns(
 			},
 		};
 	}
+
 	return { files };
 }
 
@@ -121,6 +133,7 @@ export async function runAnalyze(
 	resolvedFiles?: string[],
 ): Promise<AnalysisResult[]> {
 	const service = fileService ?? new FileService({ ignore: config.ignore });
+
 	const { analysisResults } = await Pipeline.run({
 		patterns,
 		config,
@@ -128,6 +141,7 @@ export async function runAnalyze(
 		mode: "analyze",
 		resolvedFiles,
 	});
+
 	return analysisResults;
 }
 
@@ -138,6 +152,7 @@ export async function runFix(
 	fixOptions: Pick<FixFilesParams, "dryRun" | "resolvedFiles"> = {},
 ): Promise<FixResult[]> {
 	const service = fileService ?? new FileService({ ignore: config.ignore });
+
 	const { fixResults } = await Pipeline.run({
 		patterns,
 		config,
@@ -146,6 +161,7 @@ export async function runFix(
 		resolvedFiles: readOwned_src_engine_fixer(fixOptions, "resolvedFiles"),
 		dryRun: readOwned_src_engine_fixer(fixOptions, "dryRun"),
 	});
+
 	return fixResults;
 }
 

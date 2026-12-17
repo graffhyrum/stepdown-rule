@@ -14,6 +14,7 @@ export type StepOutcome =
 	  };
 
 export type StepTerminalStatus = StepOutcome["kind"] | "skipped";
+
 export type StepStatus = "pending" | "running" | StepTerminalStatus;
 
 export type StepIdentity = {
@@ -60,5 +61,6 @@ export function toStepReport(result: StepResult): StepReport {
 
 export function toFailedStep(result: StepResult): FailedStep | undefined {
 	if (result.status !== "failed") return undefined;
+
 	return result;
 }

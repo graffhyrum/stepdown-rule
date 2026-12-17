@@ -25,20 +25,26 @@ export function analyzeWithRules(
 ): AnalysisResult {
 	const ctx = buildRuleContext(parsedFile);
 	const allViolations: Violation[] = [];
+
 	for (const rule of enabledRules) {
 		allViolations.push(...rule.analyze(ctx));
 	}
+
 	return violationsToAnalysisResult(ctx, allViolations);
 }
+
 function violationsToAnalysisResult(ctx: RuleContext, violations: Violation[]): AnalysisResult {
 	const stepdownViolations = violations.filter(isStepdownViolation);
+
 	const nestedFunctionViolations = violations.filter(
 		(v): v is NestedFunctionViolation => readOwned_src_engine_types(v, "kind") === "nested",
 	);
+
 	const circularDependencies = detectCircularDependencies(
 		readOwned_src_engine_rules_shared_rule_context(ctx, "functions"),
 		readOwned_src_engine_rules_shared_rule_context(ctx, "callGraph"),
 	);
+
 	return {
 		file: readOwned_src_services_types(
 			readOwned_src_engine_rules_shared_rule_context(ctx, "parsedFile"),
@@ -51,23 +57,29 @@ function violationsToAnalysisResult(ctx: RuleContext, violations: Violation[]): 
 		dependencyGraph: readOwned_src_engine_rules_shared_rule_context(ctx, "dependencyGraph"),
 	};
 }
+
 function detectCircularDependencies(
 	functions: FunctionInfo[],
 	callGraph: Map<string, CallSiteInfo[]>,
 ): string[][] {
 	const names = new Set(functions.map((f) => readOwned_src_engine_types(f, "name")));
+
 	return detectCycles(callGraph, names);
 }
+
 export function buildRuleContext(parsedFile: ParsedFile): RuleContext {
 	const { sourceFile } = parsedFile;
 	const functions = extractFunctions(sourceFile);
 	const moduleScopeCalls: CallSiteInfo[] = [];
+
 	const callGraph = buildCallGraph(
 		new Set(functions.map((f) => readOwned_src_engine_types(f, "name"))),
 		sourceFile,
 		moduleScopeCalls,
 	);
+
 	const dependencyGraph = callGraphToDependencyMap(callGraph);
+
 	return {
 		parsedFile,
 		functions,
@@ -76,6 +88,7 @@ export function buildRuleContext(parsedFile: ParsedFile): RuleContext {
 		moduleScopeCalls,
 	};
 }
+
 function isStepdownViolation(v: Violation): v is StepdownViolation {
 	return readOwned_src_engine_types(v, "kind") === "stepdown";
 }

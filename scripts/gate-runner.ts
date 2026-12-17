@@ -29,7 +29,9 @@ export function runGate(
 	const emit = safeEmitter(options.onEvent);
 	const nowNs = options.nowNs ?? defaultNowNs;
 	const validation = validateStepGraph(steps);
+
 	if (!validation.ok) return Promise.resolve(reportInvalidPlan(validation.error, emit));
+
 	return runValidPlan({ steps, signal: options.signal, nowNs, emit });
 }
 
@@ -43,7 +45,9 @@ function reportInvalidPlan(error: string, emit: (event: GateEvent) => void): Gat
 		failures: [],
 		planError: error,
 	};
+
 	emit({ type: "gate:finished", outcome });
+
 	return outcome;
 }
 
@@ -56,7 +60,9 @@ type ValidPlanInput = {
 
 async function runValidPlan({ steps, signal, nowNs, emit }: ValidPlanInput): Promise<GateOutcome> {
 	const gateStartNs = nowNs();
+
 	emit({ type: "gate:started", steps: steps.map(({ id, label, kind }) => ({ id, label, kind })) });
+
 	const ctx: PhaseContext = {
 		externalSignal: signal,
 		nowNs,
@@ -67,10 +73,13 @@ async function runValidPlan({ steps, signal, nowNs, emit }: ValidPlanInput): Pro
 
 	const prepareSteps = steps.filter(isPrepareStep);
 	const concurrentSteps = steps.filter(isConcurrentStep);
+
 	await runPreparePhase(prepareSteps, ctx);
+
 	if (canRunConcurrentPhase(ctx, signal)) {
 		await runConcurrentPhase(concurrentSteps, ctx);
 	}
+
 	markUnstartedSkipped(steps, ctx);
 
 	const outcome = buildGateOutcome({
@@ -79,7 +88,9 @@ async function runValidPlan({ steps, signal, nowNs, emit }: ValidPlanInput): Pro
 		aborted: (signal?.aborted ?? false) || (ctx.failures.length === 0 && hasCancelledStep(ctx)),
 		totalDurationMs: nsToMs(nowNs() - gateStartNs),
 	});
+
 	emit({ type: "gate:finished", outcome });
+
 	return outcome;
 }
 
@@ -93,13 +104,17 @@ async function runPreparePhase(
 ): Promise<void> {
 	for (const step of steps) {
 		if (ctx.externalSignal?.aborted) break;
+
 		ctx.emit({ type: "step:started", id: step.id, label: step.label, kind: step.kind });
+
 		const result = await runSingleStep(
 			step,
 			ctx.externalSignal ?? new AbortController().signal,
 			ctx.nowNs,
 		);
+
 		recordStepResult(ctx, result);
+
 		if (result.status !== "passed") break;
 	}
 }
@@ -109,8 +124,10 @@ async function runConcurrentPhase(
 	ctx: PhaseContext,
 ): Promise<void> {
 	if (steps.length === 0) return;
+
 	const phaseController = new AbortController();
 	const onExternalAbort = () => phaseController.abort();
+
 	if (ctx.externalSignal?.aborted) {
 		phaseController.abort();
 	} else {
@@ -121,34 +138,46 @@ async function runConcurrentPhase(
 	const started = new Set<string>();
 	const inFlight = new Set<Promise<void>>();
 	let stopScheduling = phaseController.signal.aborted;
+
 	const scheduleReady = () => {
 		if (stopScheduling || phaseController.signal.aborted) return;
+
 		for (const step of steps) {
 			if (started.has(step.id) || !step.after.every((dependency) => completed.has(dependency)))
 				continue;
+
 			started.add(step.id);
+
 			ctx.emit({ type: "step:started", id: step.id, label: step.label, kind: step.kind });
+
 			const task = runSingleStep(step, phaseController.signal, ctx.nowNs)
 				.then((result) => {
 					recordStepResult(ctx, result);
+
 					if (result.status === "failed") {
 						stopScheduling = true;
+
 						phaseController.abort();
 					} else if (result.status === "passed") {
 						completed.add(step.id);
+
 						scheduleReady();
 					} else {
 						stopScheduling = true;
+
 						phaseController.abort();
 					}
 				})
 				.finally(() => inFlight.delete(task));
+
 			inFlight.add(task);
 		}
 	};
 
 	scheduleReady();
+
 	while (inFlight.size > 0) await Promise.allSettled(inFlight);
+
 	ctx.externalSignal?.removeEventListener("abort", onExternalAbort);
 }
 
@@ -159,6 +188,7 @@ async function runSingleStep(
 ): Promise<StepResult> {
 	const startedAt = nowNs();
 	let outcome;
+
 	try {
 		outcome = await step.run(signal);
 	} catch (error) {
@@ -169,7 +199,9 @@ async function runSingleStep(
 			stderr: `${error instanceof Error ? error.message : String(error)}\n`,
 		};
 	}
+
 	const durationMs = nsToMs(nowNs() - startedAt);
+
 	switch (outcome.kind) {
 		case "passed":
 			return { id: step.id, label: step.label, status: "passed", durationMs };
@@ -184,21 +216,27 @@ async function runSingleStep(
 
 function recordStepResult(ctx: PhaseContext, result: StepResult): void {
 	const report = toStepReport(result);
+
 	ctx.reportsById.set(result.id, report);
+
 	ctx.emit({ type: "step:finished", ...report });
+
 	const failure = toFailedStep(result);
+
 	if (failure !== undefined) ctx.failures.push(failure);
 }
 
 function markUnstartedSkipped(steps: readonly GateStep[], ctx: PhaseContext): void {
 	for (const step of steps) {
 		if (ctx.reportsById.has(step.id)) continue;
+
 		ctx.reportsById.set(step.id, {
 			id: step.id,
 			label: step.label,
 			status: "skipped",
 			durationMs: 0,
 		});
+
 		ctx.emit({ type: "step:skipped", id: step.id, label: step.label });
 	}
 }
@@ -208,10 +246,13 @@ function collectOrderedReports(
 	reportsById: ReadonlyMap<string, StepReport>,
 ): StepReport[] {
 	const reports: StepReport[] = [];
+
 	for (const step of steps) {
 		const report = reportsById.get(step.id);
+
 		if (report !== undefined) reports.push(report);
 	}
+
 	return reports;
 }
 
@@ -235,7 +276,9 @@ function buildGateOutcome(input: {
 			failures: input.failures,
 		};
 	}
+
 	const [firstFailure, ...restFailures] = input.failures;
+
 	if (firstFailure !== undefined) {
 		return {
 			ok: false,
@@ -246,6 +289,7 @@ function buildGateOutcome(input: {
 			failures: [firstFailure, ...restFailures],
 		};
 	}
+
 	return {
 		ok: true,
 		exitCode: EXIT_CODES.ok,

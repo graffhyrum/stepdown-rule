@@ -12,6 +12,7 @@ const defaultRegistry = createRegistry();
 
 export function createRegistry(): RuleRegistry {
 	const rules: ViolationRule[] = [];
+
 	return {
 		register(rule: ViolationRule): void {
 			rules.push(rule);
@@ -20,7 +21,9 @@ export function createRegistry(): RuleRegistry {
 			if (ids === undefined) {
 				return [...rules];
 			}
+
 			const set = new Set(ids);
+
 			return rules.filter((r) => set.has(readOwned_src_engine_rules_shared_rule_context(r, "id")));
 		},
 		list(): ViolationRule[] {

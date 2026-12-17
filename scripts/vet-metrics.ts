@@ -22,7 +22,10 @@ export async function appendMetric(
 ): Promise<void> {
 	const line = `${JSON.stringify(record)}\n`;
 	const file = Bun.file(path);
+
 	const prior = (await file.exists()) ? await file.text() : "";
+
 	const body = prior.length === 0 || prior.endsWith("\n") ? prior : `${prior}\n`;
+
 	await Bun.write(path, `${body}${line}`);
 }

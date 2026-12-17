@@ -9,6 +9,7 @@ await emitSchemasAndBundles();
 
 export async function emitSchemasAndBundles(): Promise<void> {
 	await emitJsBundles();
+
 	await Promise.all([copyConfigSources(), writeJsonSchemas()]);
 }
 
@@ -27,6 +28,7 @@ async function copyConfigSources(): Promise<void> {
 		Bun.file("./src/services/config/schema.ts").text(),
 		Bun.file("./src/services/config/loader.ts").text(),
 	]);
+
 	await Promise.all([
 		Bun.write("./dist/config/schema.js", schemaText),
 		Bun.write("./dist/config/loader.js", loaderText),
@@ -39,13 +41,16 @@ async function writeJsonSchemas(): Promise<void> {
 		formatJsonSchema(AgentsAnalyzeEnvelopeJsonSchema),
 		formatJsonSchema(AgentsFixEnvelopeJsonSchema),
 	]);
+
 	const writes = [
 		Bun.write("./dist/stepdown-schema.json", config),
 		Bun.write("./dist/agents-analyze-schema.json", analyze),
 		Bun.write("./dist/agents-fix-schema.json", fix),
 	];
+
 	if (!process.argv.includes("--skip-root-schema")) {
 		writes.push(Bun.write("./stepdown-schema.json", config));
 	}
+
 	await Promise.all(writes);
 }

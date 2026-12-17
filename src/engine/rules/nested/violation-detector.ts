@@ -25,7 +25,9 @@ export function findNestedFunctionViolations(
 	const violations: NestedFunctionViolation[] = [];
 	const functionMap = new Map(functions.map((f) => [readOwned_src_engine_types(f, "name"), f]));
 	const context = { sourceFile, functionMap, violations };
+
 	visitForNestedViolations(sourceFile, context);
+
 	return violations;
 }
 
@@ -37,8 +39,10 @@ interface NestedViolationContext {
 
 function visitForNestedViolations(node: ts.Node, context: NestedViolationContext): void {
 	const { sourceFile, functionMap } = context;
+
 	if (ts.isFunctionDeclaration(node) && node.name) {
 		const funcInfo = functionMap.get(node.name.getText(sourceFile));
+
 		if (funcInfo) {
 			checkFunctionBodyAndProcess(node, funcInfo, context);
 		}
@@ -51,19 +55,24 @@ function visitForNestedViolations(node: ts.Node, context: NestedViolationContext
 			context,
 		);
 	}
+
 	ts.forEachChild(node, (child) => visitForNestedViolations(child, context));
 }
 
 /** Arrow/function-expression containers (describe/test callbacks), not VariableDeclaration inits. */
 function isAnonymousFunctionScope(node: ts.Node): boolean {
 	if (!isFunctionLike(node)) return false;
+
 	if (node.parent && ts.isVariableDeclaration(node.parent)) return false;
+
 	const fn = node as ts.ArrowFunction | ts.FunctionExpression;
+
 	return Boolean(fn.body && ts.isBlock(fn.body));
 }
 
 function syntheticAnonymousParent(node: ts.Node, sourceFile: ts.SourceFile): FunctionInfo {
 	const pos = getPosition(sourceFile, node);
+
 	return {
 		name: "<anonymous>",
 		kind: ts.isArrowFunction(node) ? "arrow-function" : "function-expression",
@@ -82,14 +91,17 @@ function processVariableStatement(
 	context: NestedViolationContext,
 ): void {
 	const { sourceFile, functionMap } = context;
+
 	for (const decl of node.declarationList.declarations) {
 		const isValidArrowFunc =
 			decl.initializer &&
 			isFunctionLike(decl.initializer) &&
 			decl.name &&
 			ts.isIdentifier(decl.name);
+
 		if (isValidArrowFunc && decl.name && decl.initializer) {
 			const funcInfo = functionMap.get(decl.name.getText(sourceFile));
+
 			if (funcInfo) {
 				checkFunctionBodyAndProcess(
 					decl.initializer as ts.FunctionLikeDeclaration,
@@ -107,13 +119,18 @@ function checkFunctionBodyAndProcess(
 	context: NestedViolationContext,
 ): void {
 	const { sourceFile, functionMap, violations } = context;
+
 	if (!(func.body && ts.isBlock(func.body))) {
 		return;
 	}
+
 	const model = buildBlockOrderModel(func.body, sourceFile);
+
 	for (const nestedName of detectNestedBeforeLogic(model)) {
 		const nestedInfo = functionMap.get(nestedName);
+
 		if (!nestedInfo) continue;
+
 		violations.push({
 			kind: "nested",
 			parent: funcInfo,
@@ -121,14 +138,19 @@ function checkFunctionBodyAndProcess(
 			message: `Nested function violation: ${nestedName} should appear after all logic in ${readOwned_src_engine_types(funcInfo, "name")}`,
 		});
 	}
+
 	for (const stmt of readOwned_src_engine_rules_nested_block_order(model, "stmts")) {
 		if (readOwned_src_engine_rules_nested_block_order(stmt, "kind") !== "nestedFunc") continue;
+
 		const nestedFunc = extractNestedFunctionLike(
 			readOwned_src_engine_rules_nested_block_order(stmt, "node"),
 		);
+
 		if (!nestedFunc) continue;
+
 		const stmtName = readOwned_src_engine_rules_nested_block_order(stmt, "name");
 		const nestedInfo = stmtName ? functionMap.get(stmtName) : undefined;
+
 		checkFunctionBodyAndProcess(nestedFunc, nestedInfo ?? funcInfo, context);
 	}
 }
@@ -137,11 +159,14 @@ function extractNestedFunctionLike(stmt: ts.Statement): ts.FunctionLikeDeclarati
 	if (ts.isFunctionDeclaration(stmt)) {
 		return stmt;
 	}
+
 	if (ts.isVariableStatement(stmt)) {
 		const init = stmt.declarationList.declarations[0]?.initializer;
+
 		if (init && isFunctionLike(init)) {
 			return init as ts.FunctionLikeDeclaration;
 		}
 	}
+
 	return null;
 }

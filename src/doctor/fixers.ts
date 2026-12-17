@@ -19,6 +19,7 @@ export async function applyFixes(
 	dryRun: boolean,
 ): Promise<FixOutcome[]> {
 	const outcomes: FixOutcome[] = [];
+
 	for (const f of findings) {
 		if (!readOwned_src_doctor_types(f, "fixable")) {
 			outcomes.push({
@@ -28,10 +29,13 @@ export async function applyFixes(
 				skipped: true,
 				reason: "not auto-fixable",
 			});
+
 			continue;
 		}
+
 		if (readOwned_src_doctor_types(f, "fmId") === "gitignore_doctor_missing") {
 			const gitignorePath = resolve(process.cwd(), ".gitignore");
+
 			if (dryRun) {
 				outcomes.push({
 					findingId: readOwned_src_doctor_types(f, "id"),
@@ -40,12 +44,16 @@ export async function applyFixes(
 					skipped: true,
 					reason: "dry-run: would append .doctor/ to .gitignore",
 				});
+
 				continue;
 			}
+
 			const action = await mutate(ctx, gitignorePath, "append_gitignore_doctor", (current) => {
 				const base = current.endsWith("\n") || current === "" ? current : `${current}\n`;
+
 				return `${base}.doctor/\n`;
 			});
+
 			outcomes.push({
 				findingId: readOwned_src_doctor_types(f, "id"),
 				fmId: readOwned_src_doctor_types(f, "fmId"),
@@ -71,6 +79,7 @@ export async function applyFixes(
 			});
 		}
 	}
+
 	return outcomes;
 }
 
@@ -80,29 +89,40 @@ export function gcRuns(
 	dryRun = false,
 ): { removed: string[]; refused: boolean } {
 	if (!yes) return { removed: [], refused: true };
+
 	const cutoff = new Date(before).getTime();
+
 	if (Number.isNaN(cutoff)) return { removed: [], refused: true };
+
 	const runsDir = resolve(process.cwd(), ".doctor", "runs");
 	let runsDirExists = false;
+
 	try {
 		runsDirExists = statSync(runsDir).isDirectory();
 	} catch {
 		runsDirExists = false;
 	}
+
 	if (!runsDirExists) return { removed: [], refused: false };
+
 	const removed: string[] = [];
+
 	for (const name of readdirSync(runsDir)) {
 		const p = join(runsDir, name);
+
 		try {
 			const st = statSync(p);
+
 			if (st.isDirectory() && st.mtimeMs < cutoff) {
 				if (!dryRun) rmSync(p, { recursive: true, force: true });
+
 				removed.push(name);
 			}
 		} catch {
 			// skip
 		}
 	}
+
 	return { removed, refused: false };
 }
 

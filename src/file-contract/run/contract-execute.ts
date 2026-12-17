@@ -23,10 +23,13 @@ import { buildViolationCountMap } from "../report/violation-count";
 
 export async function executeContractRun(prepared: PreparedContract): Promise<void> {
 	const { options, reportJson, baselinePath, selection, fileService } = prepared;
+
 	try {
 		if (readOwned_src_file_contract_types(options, "seed"))
 			await assertBaselineAbsent(baselinePath);
+
 		const baselineOnDisk = await readBaseline(baselinePath, reportJson);
+
 		if (readOwned_src_file_contract_types(options, "updateBaseline")) {
 			try {
 				assertBaselinePresent(baselineOnDisk);
@@ -34,18 +37,25 @@ export async function executeContractRun(prepared: PreparedContract): Promise<vo
 				handleFatal(error, reportJson);
 			}
 		}
+
 		const effectiveBaseline = await baselineAfterRenames(
 			baselineOnDisk,
 			readOwned_src_file_contract_run_contract_prepare(prepared, "renamePairs"),
 			reportJson,
 		);
+
 		const reportKeys = await reportKeysFor(selection, fileService);
+
 		const { analysisResults, fixResults } = await analyzeOrFix(prepared, reportKeys);
+
 		const violationCountByFile = buildViolationCountMap(analysisResults);
+
 		if (readOwned_src_file_contract_types(options, "seed")) {
 			await finishSeed(prepared, reportKeys, violationCountByFile);
+
 			return;
 		}
+
 		await finishEvaluated(prepared, {
 			baselineOnDisk,
 			effectiveBaseline,
@@ -76,6 +86,7 @@ async function baselineAfterRenames(
 	reportJson: boolean,
 ): Promise<BaselineDocument | null> {
 	if (!baselineOnDisk || renamePairs.length === 0) return baselineOnDisk;
+
 	try {
 		return await applyRenamesInMemory(baselineOnDisk, renamePairs);
 	} catch (error) {
@@ -92,6 +103,7 @@ async function reportKeysFor(
 			readOwned_src_file_contract_scan_selection(selection, "patterns"),
 			fileService,
 		);
+
 	return readOwned_src_file_contract_scan_selection(selection, "scopedKeys");
 }
 
@@ -101,16 +113,19 @@ async function analyzeOrFix(
 ): Promise<{ analysisResults: AnalysisResult[]; fixResults: FixResult[] | undefined }> {
 	const { command, options, config, fileService, selection } = prepared;
 	const legacyPatterns = readOwned_src_file_contract_scan_selection(selection, "patterns");
+
 	if (command === "analyze") {
 		return {
 			analysisResults: await runAnalyze(legacyPatterns, config, fileService, reportKeys),
 			fixResults: undefined,
 		};
 	}
+
 	const fixResults = await runFix(legacyPatterns, config, fileService, {
 		resolvedFiles: reportKeys,
 		dryRun: readOwned_src_file_contract_types(options, "dryRun"),
 	});
+
 	return {
 		analysisResults: await runAnalyze(legacyPatterns, config, fileService, reportKeys),
 		fixResults,
@@ -123,6 +138,7 @@ async function finishSeed(
 	violationCountByFile: Map<string, number>,
 ): Promise<void> {
 	const { reportJson, baselinePath, selection } = prepared;
+
 	const seedDoc = readOwned_src_file_contract_report_evaluate(
 		await evaluateAgainstBaseline({
 			baselineOnDisk: null,
@@ -136,7 +152,9 @@ async function finishSeed(
 		}),
 		"seedBaseline",
 	);
+
 	if (seedDoc) await writeBaselineIfChanged(baselinePath, seedDoc);
+
 	if (reportJson) {
 		const seeded = await evaluateAgainstBaseline({
 			baselineOnDisk: seedDoc ?? null,
@@ -148,13 +166,16 @@ async function finishSeed(
 			fullScan: readOwned_src_file_contract_scan_selection(selection, "mode") === "full",
 			baselinePath,
 		});
+
 		printQualityReport({
 			...readOwned_src_file_contract_report_evaluate(seeded, "report"),
 			exitCode: 0,
 			ok: true,
 		});
+
 		process.exit(0);
 	}
+
 	process.exitCode = 0;
 }
 
@@ -171,6 +192,7 @@ async function finishEvaluated(
 ): Promise<void> {
 	const { options, reportJson, baselinePath, selection, command, reporter, agentsCommand } =
 		prepared;
+
 	const evaluated = await evaluateAgainstBaseline({
 		baselineOnDisk: context.baselineOnDisk,
 		effectiveBaseline: context.effectiveBaseline,
@@ -181,20 +203,24 @@ async function finishEvaluated(
 		fullScan: readOwned_src_file_contract_scan_selection(selection, "mode") === "full",
 		baselinePath,
 	});
+
 	const exitCode = resolveExitCode({
 		baselineOnDisk: context.baselineOnDisk,
 		evaluatedExit: readOwned_src_file_contract_report_evaluate(evaluated, "exitCode"),
 		violationCountByFile: context.violationCountByFile,
 		reportKeys: context.reportKeys,
 	});
+
 	if (reportJson) {
 		printQualityReport({
 			...readOwned_src_file_contract_report_evaluate(evaluated, "report"),
 			exitCode,
 			ok: exitCode === 0,
 		});
+
 		process.exit(exitCode);
 	}
+
 	process.exitCode = emitLegacyOutput({
 		command,
 		analysisResults: context.analysisResults,
@@ -214,6 +240,7 @@ function resolveExitCode(context: {
 	reportKeys: string[];
 }): number {
 	if (context.baselineOnDisk) return context.evaluatedExit;
+
 	return exitCodeWithoutBaseline(context.violationCountByFile, context.reportKeys);
 }
 
@@ -229,23 +256,30 @@ function emitLegacyOutput(context: {
 }): number {
 	const { command, analysisResults, fixResults, reporter, options, agentsCommand, baselineOnDisk } =
 		context;
+
 	if (command === "fix" && fixResults) {
 		const code = reporter.reportFix(fixResults, {
 			dryRun: readOwned_src_file_contract_types(options, "dryRun"),
 			includeContent: readOwned_src_file_contract_types(options, "includeContent"),
 			command: agentsCommand,
 		});
+
 		if (baselineOnDisk) return context.exitCode;
+
 		return code;
 	}
+
 	const verbose =
 		readOwned_src_file_contract_types(options, "verbose") ||
 		readOwned_src_engine_rules_shared_reporter(reporter, "format") === "json";
+
 	const code = reporter.reportAnalyze(analysisResults, {
 		verbose,
 		includeGraph: readOwned_src_file_contract_types(options, "includeGraph"),
 		command: agentsCommand,
 	});
+
 	if (baselineOnDisk) return context.exitCode;
+
 	return code;
 }

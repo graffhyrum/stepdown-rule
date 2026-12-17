@@ -32,8 +32,11 @@ const agentsReporter = createReporter("agents");
 
 export function registerAgentsCommand(program: Command): void {
 	const agents = new Command("agents");
+
 	agents.description("Agent-optimized commands: stable JSON envelope on stdout");
+
 	const analyzeCmd = new Command("analyze");
+
 	analyzeCmd
 		.description("Analyze files; stdout is a single JSON envelope")
 		.addArgument(patternsArgument)
@@ -61,7 +64,9 @@ export function registerAgentsCommand(program: Command): void {
 				handleAgentsFailure("agents/analyze", error);
 			}
 		});
+
 	const fixCmd = new Command("fix");
+
 	fixCmd
 		.description("Fix violations; stdout is a single JSON envelope")
 		.addArgument(patternsArgument)
@@ -93,7 +98,9 @@ export function registerAgentsCommand(program: Command): void {
 				handleAgentsFailure("agents/fix", error);
 			}
 		});
+
 	const schemaCmd = new Command("schema");
+
 	schemaCmd
 		.description("Emit JSON Schema or rule catalog to stdout")
 		.addArgument(schemaTargetArgument)
@@ -104,23 +111,33 @@ export function registerAgentsCommand(program: Command): void {
 				handleAgentsFailure("agents/schema", error);
 			}
 		});
+
 	agents.addCommand(analyzeCmd);
+
 	agents.addCommand(fixCmd);
+
 	agents.addCommand(schemaCmd);
+
 	program.addCommand(agents);
 }
 
 function handleAgentsFailure(command: string, error: unknown): void {
 	const payload = internalErrorPayload(error);
+
 	emitCliError(payload);
+
 	if (command === "agents/analyze") {
 		process.exitCode = agentsReporter.reportEarlyFailure("analyze", [payload], { command });
+
 		return;
 	}
+
 	if (command === "agents/fix") {
 		process.exitCode = agentsReporter.reportEarlyFailure("fix", [payload], { command });
+
 		return;
 	}
+
 	process.exitCode = exitCodeFromErrors([payload]);
 }
 
@@ -136,19 +153,24 @@ function runAgentsSchema(target: string): void {
 	switch (target) {
 		case "config":
 			process.stdout.write(`${JSON.stringify(FileConfigJsonSchema)}\n`);
+
 			return;
 		case "analyze-output":
 			process.stdout.write(`${JSON.stringify(AgentsAnalyzeEnvelopeJsonSchema)}\n`);
+
 			return;
 		case "fix-output":
 			process.stdout.write(`${JSON.stringify(AgentsFixEnvelopeJsonSchema)}\n`);
+
 			return;
 		case "rules": {
 			const rules = listRules().map((r) => ({
 				id: readOwned_src_engine_rules_shared_rule_context(r, "id"),
 				description: ruleDescription(readOwned_src_engine_rules_shared_rule_context(r, "id")),
 			}));
+
 			process.stdout.write(`${JSON.stringify(rules)}\n`);
+
 			return;
 		}
 		default:
@@ -157,6 +179,7 @@ function runAgentsSchema(target: string): void {
 				message: `Unknown schema target: ${target}`,
 				hint: "Use one of: config, analyze-output, fix-output, rules",
 			});
+
 			process.exitCode = ExitUsage;
 	}
 }

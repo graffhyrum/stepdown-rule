@@ -24,10 +24,12 @@ export function startStreamCapture(
 	if (stream == null || typeof stream === "number") {
 		return { wait: () => Promise.resolve({ ok: true, text: "" }) };
 	}
+
 	const parts: string[] = [];
 	const decoder = new TextDecoder();
 	const reader = stream.getReader();
 	const finished = drainReader(reader, decoder, parts);
+
 	return {
 		wait: (timeoutMs) =>
 			timeoutMs === null ? finished : waitWithTimeout({ reader, finished, parts, timeoutMs }),
@@ -43,16 +45,23 @@ function waitWithTimeout({
 	return new Promise((resolve) => {
 		let settled = false;
 		let timer: ReturnType<typeof setTimeout>;
+
 		const finish = (result: StreamCaptureResult) => {
 			if (settled) return;
+
 			settled = true;
+
 			clearTimeout(timer);
+
 			resolve(result);
 		};
+
 		timer = setTimeout(() => {
 			reader.cancel().catch(() => {});
+
 			finish({ ok: true, text: parts.join("") });
 		}, timeoutMs);
+
 		finished.then(finish).catch(() => {});
 	});
 }
@@ -65,11 +74,16 @@ async function drainReader(
 	try {
 		while (true) {
 			const { done, value } = await reader.read();
+
 			if (done) break;
+
 			if (value !== undefined) parts.push(decoder.decode(value, { stream: true }));
 		}
+
 		const tail = decoder.decode();
+
 		if (tail.length > 0) parts.push(tail);
+
 		return { ok: true, text: parts.join("") };
 	} catch (error) {
 		return { ok: false, text: parts.join(""), error };

@@ -7,7 +7,10 @@ export type { ContractInvocation, ContractRunOptions } from "./types";
 
 export async function runContractCommand(invocation: ContractInvocation): Promise<void> {
 	if (guardContractUsage(invocation)) return;
+
 	const prepared = await prepareContractRun(invocation);
+
 	if (!prepared) return;
+
 	await executeContractRun(prepared);
 }

@@ -19,15 +19,19 @@ export function fixFileWithRules(params: {
 }): FixResult {
 	const { filePath, originalContent, enabledRules, service } = params;
 	let content = originalContent;
+
 	for (const rule of enabledRules) {
 		const parsedFile = service.parseContent(content, filePath);
 		const ctx = buildRuleContext(parsedFile);
 		const violations = rule.analyze(ctx);
+
 		if (violations.length > 0) {
 			content = rule.fix(ctx);
 		}
 	}
+
 	const fixed = hasPrintToPrintChange(originalContent, content, filePath);
+
 	return {
 		file: filePath,
 		fixed,
@@ -45,6 +49,7 @@ function hasPrintToPrintChange(
 	filePath: string,
 ): boolean {
 	if (originalContent === candidateContent) return false;
+
 	return printSource(originalContent, filePath) !== printSource(candidateContent, filePath);
 }
 

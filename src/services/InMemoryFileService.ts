@@ -14,12 +14,14 @@ export class InMemoryFileService implements IFileService {
 		for (const [path, content] of Object.entries(initial)) {
 			this.files.set(toPosixPath(path), content);
 		}
+
 		this.ignore = readOwned_src_services_types(options, "ignore") ?? [];
 	}
 
 	async resolveFiles(patterns: string[]): Promise<string[]> {
 		const normalizedPatterns = patterns.map(toPosixPath);
 		const matched = new Set<string>();
+
 		for (const path of this.files.keys()) {
 			for (const pattern of normalizedPatterns) {
 				if (path === pattern || minimatch(path, pattern)) {
@@ -27,12 +29,15 @@ export class InMemoryFileService implements IFileService {
 				}
 			}
 		}
+
 		const sorted = [...matched].sort((a, b) => a.localeCompare(b));
+
 		return applyIgnore(sorted, this.ignore);
 	}
 
 	async parseFile(filePath: string): Promise<ParsedFile> {
 		const content = await this.readFile(filePath);
+
 		return parseContentCommon(content, filePath);
 	}
 
@@ -43,9 +48,11 @@ export class InMemoryFileService implements IFileService {
 	async readFile(filePath: string): Promise<string> {
 		const key = toPosixPath(filePath);
 		const content = this.files.get(key);
+
 		if (content === undefined) {
 			throw new Error(`ENOENT: no such file: ${filePath}`);
 		}
+
 		return content;
 	}
 
@@ -56,6 +63,8 @@ export class InMemoryFileService implements IFileService {
 
 function applyIgnore(paths: string[], patterns: string[]): string[] {
 	if (patterns.length === 0) return paths;
+
 	const normalized = patterns.map(toPosixPath);
+
 	return paths.filter((p) => !normalized.some((pat) => minimatch(p, pat)));
 }

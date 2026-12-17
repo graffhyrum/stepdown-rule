@@ -10,5 +10,6 @@ export function shouldProcessExplicitListFile(
 
 function isSelfPath(file: string, excludeName: string): boolean {
 	const segments = toPosixPath(file).split("/");
+
 	return segments.some((s) => s === excludeName || s.startsWith(`${excludeName}.`));
 }

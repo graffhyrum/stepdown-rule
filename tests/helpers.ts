@@ -24,7 +24,9 @@ export const MEM_PATH = "mem/sample.ts";
 
 export function defaultRulesRegistry() {
 	const registry = createRegistry();
+
 	registerDefaultRules(registry);
+
 	return registry;
 }
 
@@ -37,14 +39,18 @@ export function parseRuleContext(
 } {
 	const service = new InMemoryFileService();
 	const parsedFile = service.parseContent(code, filePath);
+
 	return { service, ctx: buildRuleContext(parsedFile) };
 }
 
 export function assertFixReducesViolations(code: string, config: Config, label: string): void {
 	const before = analyzeCode(code);
 	const violationsBefore = totalViolations(before);
+
 	expect(violationsBefore, `${label} fixture must produce violations`).toBeGreaterThan(0);
+
 	const { after } = fixCode(code, config);
+
 	expect(totalViolations(after)).toBeLessThan(violationsBefore);
 }
 
@@ -55,8 +61,10 @@ export async function withTempFile(
 	filename = "test.ts",
 ): Promise<void> {
 	const dir = createTempDir(dirname);
+
 	try {
 		const file = await createTestFile(dir, filename, code);
+
 		await fn(file);
 	} finally {
 		cleanupTempDir(dir);
@@ -65,8 +73,11 @@ export async function withTempFile(
 
 export function createTempDir(name: string): string {
 	const dir = join(process.cwd(), "tests", name);
+
 	rmSync(dir, { recursive: true, force: true });
+
 	mkdirSync(dir, { recursive: true });
+
 	return dir;
 }
 
@@ -84,15 +95,20 @@ export async function createTestFile(
 	content: string,
 ): Promise<string> {
 	const filePath = join(dir, filename);
+
 	await Bun.write(filePath, content);
+
 	return filePath;
 }
 
 export function analyzeCode(code: string): AnalysisResult {
 	const service = new InMemoryFileService();
 	const parsedFile = service.parseContent(code, "test.ts");
+
 	registerDefaultRules();
+
 	const enabledRules = getEnabled();
+
 	return analyzeWithRules(parsedFile, enabledRules);
 }
 
@@ -115,14 +131,18 @@ export function fixCode(
 	const service = new InMemoryFileService();
 	const filePath = "test.ts";
 	const enabledRules = getEnabled(config.enabledRuleIds);
+
 	const result = fixFileWithRules({
 		filePath,
 		originalContent: code,
 		enabledRules,
 		service,
 	});
+
 	registerDefaultRules();
+
 	const afterRules = getEnabled(config.enabledRuleIds);
 	const after = analyzeWithRules(service.parseContent(result.fixedContent, filePath), afterRules);
+
 	return { result, after, fixedContent: result.fixedContent };
 }

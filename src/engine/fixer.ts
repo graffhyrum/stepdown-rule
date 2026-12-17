@@ -5,6 +5,7 @@ import type { IFileService } from "../services/types";
 import type { Config, FixResult } from "./types";
 
 export type { PipelineResult };
+
 export { fixFileWithRules } from "./rules/shared/rule-fix";
 
 export interface FixFilesParams {
@@ -22,12 +23,14 @@ export type FixFilesOptions = Pick<FixFilesParams, "dryRun" | "resolvedFiles">;
 /** Run Pipeline in fix mode; return fixResults only. */
 export async function fixFiles(params: FixFilesParams): Promise<FixResult[]> {
 	const { fixResults } = await runPipeline(params);
+
 	return fixResults;
 }
 
 /** Run Pipeline in fix mode. */
 export async function runPipeline(params: FixFilesParams): Promise<PipelineResult> {
 	const service = params.fileService ?? new FileService({ ignore: params.config.ignore });
+
 	return Pipeline.run({
 		patterns: params.patterns,
 		config: params.config,

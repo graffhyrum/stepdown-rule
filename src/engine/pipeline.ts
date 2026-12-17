@@ -17,6 +17,7 @@ export async function analyzeFiles(
 	registry?: RuleRegistry,
 ): Promise<AnalysisResult[]> {
 	const service = fileService ?? new FileService({ ignore: config.ignore });
+
 	const { analysisResults } = await Pipeline.run({
 		patterns,
 		config,
@@ -25,6 +26,7 @@ export async function analyzeFiles(
 		mode: "analyze",
 		resolvedFiles,
 	});
+
 	return analysisResults;
 }
 
@@ -52,13 +54,17 @@ export const Pipeline = {
 	async run(options: PipelineRunOptions): Promise<PipelineResult> {
 		const { patterns, fileService, registry, mode, resolvedFiles, dryRun = false } = options;
 		const { enabledRuleIds } = options.config;
+
 		const files = resolvedFiles ?? (await fileService.resolveFiles(patterns));
+
 		const enabledRules = registry
 			? registry.getEnabled(enabledRuleIds)
 			: getEnabled(enabledRuleIds);
+
 		const shouldFix = mode === "fix";
 		const analysisResults: AnalysisResult[] = [];
 		const fixResults: FixResult[] = [];
+
 		// Sequential: preserve order and avoid partial multi-file writes on hard failures.
 		for (const filePath of files) {
 			const { analysisResult, fixResult } = await processOneFile({
@@ -68,11 +74,14 @@ export const Pipeline = {
 				dryRun,
 				shouldFix,
 			});
+
 			analysisResults.push(analysisResult);
+
 			if (shouldFix && fixResult) {
 				fixResults.push(fixResult);
 			}
 		}
+
 		return { analysisResults, fixResults };
 	},
 };
@@ -88,11 +97,15 @@ async function processOneFile(params: {
 	fixResult: FixResult | null;
 }> {
 	const { filePath, service, enabledRules, dryRun, shouldFix } = params;
+
 	const parsedFile = await service.parseFile(filePath);
+
 	const analysisResult = analyzeWithRules(parsedFile, enabledRules);
+
 	if (!shouldFix) {
 		return { analysisResult, fixResult: null };
 	}
+
 	if (
 		readOwned_src_engine_types(analysisResult, "violations").length === 0 &&
 		readOwned_src_engine_types(analysisResult, "nestedFunctionViolations").length === 0
@@ -102,6 +115,7 @@ async function processOneFile(params: {
 			fixResult: noOpFixResult(filePath, readOwned_src_services_types(parsedFile, "content")),
 		};
 	}
+
 	try {
 		const result = fixFileWithRules({
 			filePath,
@@ -109,12 +123,15 @@ async function processOneFile(params: {
 			enabledRules,
 			service,
 		});
+
 		if (readOwned_src_engine_types(result, "fixed") && !dryRun) {
 			await service.writeFile(filePath, readOwned_src_engine_types(result, "fixedContent"));
 		}
+
 		return { analysisResult, fixResult: result };
 	} catch (error) {
 		const errorMessage = error instanceof Error ? error.message : String(error);
+
 		return {
 			analysisResult,
 			fixResult: noOpFixResult(filePath, readOwned_src_services_types(parsedFile, "content"), [

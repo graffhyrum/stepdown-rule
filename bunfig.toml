@@ -12,3 +12,24 @@ coveragePathIgnorePatterns = [
 	"node_modules/**",
 	"dist/**",
 ]
+
+[fmt]
+useTabs = true
+printWidth = 100
+flavor = "oxfmt"
+ignorePatterns = [
+	"node_modules/**",
+	"dist/**",
+	"build/**",
+	".idea/**",
+	".beads/**",
+	".sisyphus/**",
+	".specstory/**",
+	"public/**",
+	"fixtures/**",
+	"docs/**",
+	"documents/**",
+	"plans/**",
+	"**/*.md",
+	"**/*.test.ts",
+]

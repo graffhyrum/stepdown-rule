@@ -19,10 +19,9 @@ import {
 	parseHookPayload,
 	shouldRunStopGate,
 } from "./hook-schema";
-
-const MAX_OUTPUT_CHARS = 12_000;
-const MAX_STDIN_CHARS = 8_192;
-const VET_TIMEOUT_MS = 280_000;
+const MAX_OUTPUT_CHARS = 12000;
+const MAX_STDIN_CHARS = 8192;
+const VET_TIMEOUT_MS = 280000;
 const ENV_SKIP_NO_CODE = "STEPDOWN_VET_SKIP_NO_CODE";
 const ENV_SCRUB_ENV = "STEPDOWN_VET_SCRUB_ENV";
 const SECRET_ENV_KEY = /SECRET|TOKEN|PASSWORD|API[_-]?KEY|CREDENTIAL|PRIVATE[_-]?KEY|AUTH/i;
@@ -32,10 +31,14 @@ const ROOT_CODE_FILES = new Set([
 	"tsconfig.json",
 	"tsconfig.types.json",
 	".oxlintrc.json",
-	".oxfmtrc.json",
 	"bunfig.toml",
 ]);
-
+if (import.meta.main) {
+	await main();
+	// Windows: brief pause so Cursor can capture stdout before process exit
+	await Bun.sleep(50);
+	process.exit(0);
+}
 export async function main(): Promise<void> {
 	let input: StopHookInput;
 	try {
@@ -45,12 +48,10 @@ export async function main(): Promise<void> {
 		emit({});
 		return;
 	}
-
 	if (!shouldRunStopGate(input)) {
 		emit({});
 		return;
 	}
-
 	if (process.env[ENV_SKIP_NO_CODE] === "1") {
 		const hasCode = await hasRelevantCodeChanges();
 		if (!hasCode) {
@@ -59,7 +60,6 @@ export async function main(): Promise<void> {
 			return;
 		}
 	}
-
 	const commandLabel = vetCommand().join(" ");
 	try {
 		const { exitCode, stdout, stderr } = await runVet();
@@ -78,70 +78,44 @@ export async function main(): Promise<void> {
 		);
 	}
 }
-
-function vetCommand(): string[] {
-	const override = process.env.STEPDOWN_VET_CMD?.trim();
-	if (override) {
-		// Windows-friendly: split on spaces; quote-aware parsing not required for smoke overrides
-		return override.split(/\s+/).filter(Boolean);
-	}
-	return ["bun", "vet"];
-}
-
-async function runVet(): Promise<{ exitCode: number; stdout: string; stderr: string }> {
-	const cmd = vetCommand();
-	const proc = Bun.spawn(cmd, {
-		cwd: process.cwd(),
-		stdout: "pipe",
-		stderr: "pipe",
-		env: process.env,
-	});
-	const timer = setTimeout(() => {
-		proc.kill();
-	}, VET_TIMEOUT_MS);
+async function hasRelevantCodeChanges(): Promise<boolean> {
 	try {
-		const [stdout, stderr, exitCode] = await Promise.all([
-			readTail(proc.stdout, MAX_OUTPUT_CHARS),
-			readTail(proc.stderr, MAX_OUTPUT_CHARS),
-			proc.exited,
-		]);
-		return { exitCode: exitCode ?? 1, stdout, stderr };
-	} finally {
-		clearTimeout(timer);
-	}
-}
-
-async function readTail(
-	stream: ReadableStream<Uint8Array> | null,
-	maxChars: number,
-): Promise<string> {
-	if (!stream) {
-		return "";
-	}
-	const reader = stream.getReader();
-	const decoder = new TextDecoder();
-	let out = "";
-	try {
-		for (;;) {
-			const { done, value } = await reader.read();
-			if (done) {
-				break;
-			}
-			out = keepTail(out + decoder.decode(value, { stream: true }), maxChars);
+		const proc = Bun.spawn(["git", "status", "--porcelain", "--untracked-files=all"], {
+			cwd: process.cwd(),
+			stdout: "pipe",
+			stderr: "pipe",
+		});
+		const [stdout, exitCode] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
+		if (exitCode !== 0) {
+			return true;
 		}
-		return keepTail(out + decoder.decode(), maxChars);
-	} finally {
-		reader.releaseLock();
+		return porcelainHasCodeChanges(stdout);
+	} catch {
+		return true;
 	}
 }
-
-function keepTail(text: string, maxChars: number): string {
-	if (text.length <= maxChars) {
-		return text;
+export function porcelainHasCodeChanges(porcelain: string): boolean {
+	for (const line of porcelain.split("\n")) {
+		if (!line.trim()) {
+			continue;
+		}
+		const path = porcelainPath(line);
+		if (path && isCodePath(path)) {
+			return true;
+		}
 	}
-	return text.slice(text.length - maxChars);
+	return false;
 }
-
+/** Best-effort porcelain path (destination on renames). Split rename before unquote. */
+function porcelainPath(line: string): string | null {
+	if (line.length < 4) {
+		return null;
+	}
+	const rest = line.slice(3);
+	const arrow = rest.lastIndexOf(" -> ");
+	const raw = arrow >= 0 ? rest.slice(arrow + 4) : rest;
+	return unquoteGitPath(raw.trim()).replaceAll("\\", "/");
+}
 export function buildFollowup(
 	exitCode: number,
 	stdout: string,
@@ -165,11 +139,72 @@ export function buildFollowup(
 	].join("\n");
 	return scrubEnvSecrets(message, process.env);
 }
-
+async function runVet(): Promise<{
+	exitCode: number;
+	stdout: string;
+	stderr: string;
+}> {
+	const cmd = vetCommand();
+	const proc = Bun.spawn(cmd, {
+		cwd: process.cwd(),
+		stdout: "pipe",
+		stderr: "pipe",
+		env: process.env,
+	});
+	const timer = setTimeout(() => {
+		proc.kill();
+	}, VET_TIMEOUT_MS);
+	try {
+		const [stdout, stderr, exitCode] = await Promise.all([
+			readTail(proc.stdout, MAX_OUTPUT_CHARS),
+			readTail(proc.stderr, MAX_OUTPUT_CHARS),
+			proc.exited,
+		]);
+		return { exitCode: exitCode ?? 1, stdout, stderr };
+	} finally {
+		clearTimeout(timer);
+	}
+}
+async function readTail(
+	stream: ReadableStream<Uint8Array> | null,
+	maxChars: number,
+): Promise<string> {
+	if (!stream) {
+		return "";
+	}
+	const reader = stream.getReader();
+	const decoder = new TextDecoder();
+	let out = "";
+	try {
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) {
+				break;
+			}
+			out = keepTail(out + decoder.decode(value, { stream: true }), maxChars);
+		}
+		return keepTail(out + decoder.decode(), maxChars);
+	} finally {
+		reader.releaseLock();
+	}
+}
+function vetCommand(): string[] {
+	const override = process.env.STEPDOWN_VET_CMD?.trim();
+	if (override) {
+		// Windows-friendly: split on spaces; quote-aware parsing not required for smoke overrides
+		return override.split(/\s+/).filter(Boolean);
+	}
+	return ["bun", "vet"];
+}
+function keepTail(text: string, maxChars: number): string {
+	if (text.length <= maxChars) {
+		return text;
+	}
+	return text.slice(text.length - maxChars);
+}
 function sanitizeFence(text: string): string {
 	return text.replaceAll("```", "'''");
 }
-
 export function scrubEnvSecrets(
 	text: string,
 	env: Record<string, string | undefined> = process.env,
@@ -189,7 +224,6 @@ export function scrubEnvSecrets(
 	}
 	return out;
 }
-
 export function isCodePath(path: string): boolean {
 	const normalized = path.replaceAll("\\", "/");
 	if (ROOT_CODE_FILES.has(normalized)) {
@@ -203,55 +237,12 @@ export function isCodePath(path: string): boolean {
 		normalized.startsWith(".cursor/hooks/")
 	);
 }
-
-export function porcelainHasCodeChanges(porcelain: string): boolean {
-	for (const line of porcelain.split("\n")) {
-		if (!line.trim()) {
-			continue;
-		}
-		const path = porcelainPath(line);
-		if (path && isCodePath(path)) {
-			return true;
-		}
-	}
-	return false;
-}
-
-/** Best-effort porcelain path (destination on renames). Split rename before unquote. */
-function porcelainPath(line: string): string | null {
-	if (line.length < 4) {
-		return null;
-	}
-	const rest = line.slice(3);
-	const arrow = rest.lastIndexOf(" -> ");
-	const raw = arrow >= 0 ? rest.slice(arrow + 4) : rest;
-	return unquoteGitPath(raw.trim()).replaceAll("\\", "/");
-}
-
 function unquoteGitPath(path: string): string {
 	if (path.length >= 2 && path.startsWith('"') && path.endsWith('"')) {
 		return path.slice(1, -1).replaceAll('\\"', '"').replaceAll("\\\\", "\\");
 	}
 	return path;
 }
-
-async function hasRelevantCodeChanges(): Promise<boolean> {
-	try {
-		const proc = Bun.spawn(["git", "status", "--porcelain", "--untracked-files=all"], {
-			cwd: process.cwd(),
-			stdout: "pipe",
-			stderr: "pipe",
-		});
-		const [stdout, exitCode] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
-		if (exitCode !== 0) {
-			return true;
-		}
-		return porcelainHasCodeChanges(stdout);
-	} catch {
-		return true;
-	}
-}
-
 async function readStopInput(): Promise<StopHookInput> {
 	const text = await stdin.text();
 	if (text.length > MAX_STDIN_CHARS) {
@@ -262,15 +253,7 @@ async function readStopInput(): Promise<StopHookInput> {
 	}
 	return parseHookPayload(StopHookInputSchema, JSON.parse(text));
 }
-
 function emit(payload: StopHookOutput): void {
 	const validated = parseHookPayload(StopHookOutputSchema, payload);
 	process.stdout.write(`${JSON.stringify(validated)}\n`);
-}
-
-if (import.meta.main) {
-	await main();
-	// Windows: brief pause so Cursor can capture stdout before process exit
-	await Bun.sleep(50);
-	process.exit(0);
 }

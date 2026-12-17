@@ -7,9 +7,12 @@ import type { Finding, RunPaths } from "../types";
 
 export async function exitCodeAt(dir: string): Promise<number> {
 	const reportPath = resolve(dir, "report.json");
+
 	if (!(await Bun.file(reportPath).exists())) return 0;
+
 	try {
 		const rep = JSON.parse(await Bun.file(reportPath).text());
+
 		return typeof rep.exitCode === "number" ? rep.exitCode : 0;
 	} catch {
 		return 0;
@@ -21,10 +24,13 @@ export async function restoreUndoActions(
 	dryRun: boolean | undefined,
 ): Promise<number> {
 	const actions = (await readActions(runDir)).reverse();
+
 	let refused = 0;
+
 	for (const action of actions) {
 		refused += await restoreOneAction(runDir, action, dryRun);
 	}
+
 	return refused;
 }
 
@@ -43,21 +49,28 @@ export function printJson(obj: unknown): void {
 export async function runIdFromArg(arg: string): Promise<string> {
 	if (arg === "latest") {
 		const runs = await listRuns();
+
 		if (runs.length === 0) throw new Error("no runs available");
+
 		const first = runs[0];
+
 		if (first === undefined) throw new Error("no runs available");
+
 		return first;
 	}
+
 	return arg;
 }
 
 export function computeRunIdSync(): string {
 	const { createHash } = require("node:crypto");
 	const iso = new Date().toISOString().replace(/[:.]/g, "");
+
 	const hash = createHash("sha256")
 		.update(process.cwd() + iso)
 		.digest("hex")
 		.slice(0, 6);
+
 	return `${iso}__${hash}`;
 }
 
@@ -80,11 +93,14 @@ export async function writeReport(
 		findings,
 		fixes: outcomes,
 	};
+
 	await Bun.write(
 		readOwned_src_doctor_types(run, "reportJsonPath"),
 		JSON.stringify(report, null, 2),
 	);
+
 	const md = `# Doctor run ${readOwned_src_doctor_types(run, "runId")}\n\nFindings: ${findings.length}\nExit: ${exitCode}\n`;
+
 	await Bun.write(readOwned_src_doctor_types(run, "reportMdPath"), md);
 }
 
@@ -94,24 +110,36 @@ async function restoreOneAction(
 	dryRun: boolean | undefined,
 ): Promise<number> {
 	const target = String(action.path);
+
 	const backupRel = target.startsWith(process.cwd())
 		? target.slice(process.cwd().length + 1)
 		: target;
+
 	const backupPath = resolve(runDir, "backups", backupRel);
+
 	if (!(await Bun.file(backupPath).exists())) return 0;
+
 	const current = (await Bun.file(target).exists())
 		? await sha256File(target)
 		: sha256Buffer(Buffer.from(""));
+
 	if (current === action.beforeHash) return 0;
+
 	if (current !== action.afterHash) {
 		console.error(`refused: ${target} changed after the fix; left as is`);
+
 		return 1;
 	}
+
 	if (dryRun) {
 		console.log(`would restore ${target}`);
+
 		return 0;
 	}
+
 	const { copyFileSync } = await import("node:fs");
+
 	copyFileSync(backupPath, target);
+
 	return 0;
 }

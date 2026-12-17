@@ -39,8 +39,11 @@ export function runCommandStep(
 ): Promise<StepOutcome> {
 	if (options.signal?.aborted)
 		return Promise.resolve({ kind: "cancelled", stdout: "", stderr: "" });
+
 	const spawned = spawnCommand(argv, options);
+
 	if (spawned.ok) return captureProcess(spawned.proc, options);
+
 	return Promise.resolve(spawned.outcome);
 }
 
@@ -53,9 +56,11 @@ function spawnCommand(argv: readonly string[], options: CaptureOptions): SpawnRe
 			detached: true,
 			env: buildSpawnEnv(options.env),
 		});
+
 		return { ok: true, proc };
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);
+
 		return {
 			ok: false,
 			outcome: {
@@ -76,11 +81,16 @@ async function captureProcess(
 	const abortWatch = watchAbort(proc, options);
 	const stdoutCapture = startStreamCapture(proc.stdout);
 	const stderrCapture = startStreamCapture(proc.stderr);
+
 	try {
 		const exitCode = await proc.exited;
+
 		const aborted = abortWatch.wasAborted();
+
 		abortWatch.dispose();
+
 		const output = await collectOutput(stdoutCapture, stderrCapture, aborted);
+
 		return processOutcome(exitCode, output, aborted);
 	} finally {
 		abortWatch.dispose();
@@ -90,22 +100,30 @@ async function captureProcess(
 function watchAbort(proc: ReturnType<typeof Bun.spawn>, options: CaptureOptions): AbortWatch {
 	const signal = options.signal;
 	const interruptSignal = options.interruptSignal ?? "SIGTERM";
+
 	const killTimeoutMs =
 		options.killTimeoutMs === undefined ? DEFAULT_KILL_TIMEOUT_MS : options.killTimeoutMs;
+
 	let aborted = false;
 	let killTimer: ReturnType<typeof setTimeout> | undefined;
+
 	const onAbort = () => {
 		aborted = true;
+
 		signalProcessGroup(proc, interruptSignal);
+
 		if (killTimeoutMs !== null)
 			killTimer = setTimeout(() => signalProcessGroup(proc, "SIGKILL"), killTimeoutMs);
 	};
+
 	if (signal?.aborted) onAbort();
 	else signal?.addEventListener("abort", onAbort, { once: true });
+
 	return {
 		wasAborted: () => aborted,
 		dispose: () => {
 			if (killTimer !== undefined) clearTimeout(killTimer);
+
 			signal?.removeEventListener("abort", onAbort);
 		},
 	};
@@ -117,22 +135,29 @@ async function collectOutput(
 	aborted: boolean,
 ): Promise<ProcessOutput> {
 	const timeout = aborted ? ABORT_DRAIN_TIMEOUT_MS : null;
+
 	const [stdout, stderr] = await Promise.all([
 		stdoutCapture.wait(timeout),
 		stderrCapture.wait(timeout),
 	]);
+
 	if (aborted) return { ok: true, stdout: stdout.text, stderr: stderr.text };
+
 	if (stdout.ok) {
 		if (stderr.ok) return { ok: true, stdout: stdout.text, stderr: stderr.text };
+
 		return { ok: false, stdout: stdout.text, stderr: stderr.text, error: stderr.error };
 	}
+
 	return { ok: false, stdout: stdout.text, stderr: stderr.text, error: stdout.error };
 }
 
 function processOutcome(exitCode: number, output: ProcessOutput, aborted: boolean): StepOutcome {
 	if (aborted) return { kind: "cancelled", stdout: output.stdout, stderr: output.stderr };
+
 	if (!output.ok) {
 		const message = output.error instanceof Error ? output.error.message : String(output.error);
+
 		return {
 			kind: "failed",
 			exitCode: EXIT_CODES.unexpectedError,
@@ -140,7 +165,9 @@ function processOutcome(exitCode: number, output: ProcessOutput, aborted: boolea
 			stderr: `${message}\n`,
 		};
 	}
+
 	if (exitCode === 0) return { kind: "passed" };
+
 	return { kind: "failed", exitCode, stdout: output.stdout, stderr: output.stderr };
 }
 
@@ -165,7 +192,9 @@ function buildSpawnEnv(
 	const env = { ...process.env, ...extra };
 	const localBin = join(ROOT, "node_modules", ".bin");
 	const path = env.PATH ?? "";
+
 	if (!path.split(":").includes(localBin))
 		env.PATH = path.length > 0 ? `${localBin}:${path}` : localBin;
+
 	return env;
 }

@@ -6,10 +6,12 @@ export function buildQualityReport(rows: QualityReportFile[], exitCode: number):
 	const failed = rows.filter(
 		(r) => readOwned_src_file_contract_types(r, "status") === "fail",
 	).length;
+
 	const violations = rows.reduce(
 		(sum, r) => sum + readOwned_src_file_contract_types(r, "violations"),
 		0,
 	);
+
 	return {
 		schema: QUALITY_REPORT_SCHEMA,
 		tool: "stepdown-rule",

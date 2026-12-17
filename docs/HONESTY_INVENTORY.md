@@ -115,7 +115,7 @@ No past-session behavior recognized as hiding the ball. If the index is refreshe
 | `.github/workflows/pages.yml` | GitHub Actions | install-script publishing on tag |
 | `tests/*.test.ts` + `tests/goldens/*` | `bun test` (CI + vet-stop) | merge/release |
 | `tsconfig*.json` | `bun check` / `tsc` | type safety (CI) |
-| `.oxlintrc.json`, `.oxfmtrc.json` | oxlint / oxfmt | lint/format (CI + vet-stop) |
+| `.oxlintrc.json`, `bunfig.toml` | oxlint / bun fmt | lint/format (CI + vet-stop) |
 | `scripts/rule-validator.ts` | `custom-hooks` / `vet` | AGENTS.md rule compliance |
 | `scripts/build.ts` (+ compile scripts) | release pipeline | artifact generation |
 | `.cursor/hooks/vet-stop.ts` + `hook-schema.ts` | Cursor/Grok stop hook | `bun vet` on agent stop |

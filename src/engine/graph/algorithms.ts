@@ -43,6 +43,7 @@ export function topologicalSort(
 	}
 
 	const unvisited = names.filter((name) => !visited.has(name));
+
 	result.push(...unvisited);
 
 	return result;
@@ -103,12 +104,15 @@ function visitDependencyNode(name: string, context: SortContext): void {
 	if (context.temp.has(name)) {
 		return;
 	}
+
 	if (context.visited.has(name)) {
 		return;
 	}
 
 	context.temp.add(name);
+
 	const deps = context.dependencies.get(name) || [];
+
 	const orderedDeps = [...deps].sort(
 		(a, b) => (context.sourceOrder.get(a) ?? 999) - (context.sourceOrder.get(b) ?? 999),
 	);
@@ -120,16 +124,20 @@ function visitDependencyNode(name: string, context: SortContext): void {
 	}
 
 	context.temp.delete(name);
+
 	context.visited.add(name);
+
 	context.result.push(name);
 }
 
 function dfsDetectCycle(funcName: string, context: CircularDepsContext): void {
 	if (context.recursionStack.has(funcName)) {
 		const cycle = extractCycle(funcName, context);
+
 		if (isValidCycle(cycle)) {
 			context.cycles.push(cycle);
 		}
+
 		return;
 	}
 
@@ -138,20 +146,25 @@ function dfsDetectCycle(funcName: string, context: CircularDepsContext): void {
 	}
 
 	context.visited.add(funcName);
+
 	context.recursionStack.add(funcName);
+
 	context.path.push(funcName);
 
 	const callSites = context.callGraph.get(funcName) || [];
+
 	for (const { calledFunction } of callSites) {
 		dfsDetectCycle(calledFunction, context);
 	}
 
 	context.recursionStack.delete(funcName);
+
 	context.path.pop();
 }
 
 function extractCycle(funcName: string, context: CircularDepsContext): string[] {
 	const cycleStart = context.path.indexOf(funcName);
+
 	return [...context.path.slice(cycleStart), funcName];
 }
 

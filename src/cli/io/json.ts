@@ -1,8 +1,10 @@
 import { readOwned_src_engine_types } from "../../engine/types";
 import type { AnalysisResult } from "../../engine/types";
+
 export type JsonAnalysisResult = Omit<AnalysisResult, "dependencyGraph"> & {
 	dependencyGraph?: Record<string, string[]>;
 };
+
 export function sanitizeForJson(
 	results: AnalysisResult[],
 	includeGraph = true,
@@ -51,10 +53,13 @@ export function sanitizeForJson(
 		),
 	}));
 }
+
 function dependencyGraphToRecord(graph: Map<string, string[]>): Record<string, string[]> {
 	return Object.fromEntries(graph.entries());
 }
+
 function stripAnonymousScope(parentFunction: string | null): string | null {
 	if (parentFunction?.includes("<anonymous>")) return null;
+
 	return parentFunction;
 }

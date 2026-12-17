@@ -26,8 +26,10 @@ import {
 	rulesOption,
 	verboseOption,
 } from "./options";
+
 export function createProgram(): Command {
 	const program = new Command();
+
 	program
 		.name("stepdown-rule")
 		.description(
@@ -36,6 +38,7 @@ export function createProgram(): Command {
 		.version(packageJson.version);
 
 	const analyzeCommand = new Command();
+
 	analyzeCommand
 		.name("analyze")
 		.description(
@@ -68,6 +71,7 @@ export function createProgram(): Command {
 		});
 
 	const fixCommand = new Command();
+
 	fixCommand
 		.name("fix")
 		.description(
@@ -100,6 +104,7 @@ export function createProgram(): Command {
 		});
 
 	const doctorCommand = new Command();
+
 	doctorCommand
 		.name("doctor")
 		.description("Diagnose and (with --fix) repair stepdown-rule installation/state")
@@ -124,13 +129,18 @@ export function createProgram(): Command {
 		.option("--since <run>", "Diff against run")
 		.action(async (args: string[] | undefined, options) => {
 			const code = await runDoctor(doctorRunOptions(args, options));
+
 			process.exitCode = code;
 		});
 
 	program.addCommand(analyzeCommand, { isDefault: true });
+
 	program.addCommand(fixCommand);
+
 	program.addCommand(doctorCommand);
+
 	registerAgentsCommand(program);
+
 	return program;
 }
 
@@ -157,16 +167,22 @@ type DoctorArgOptions = {
 
 function doctorRunOptions(args: string[] | undefined, options: DoctorArgOptions): DoctorOptions {
 	const mode = doctorMode(args, options);
+
 	const only = options.only
 		? String(options.only)
 				.split(",")
 				.map((s: string) => s.trim())
 		: undefined;
+
 	const a0 = args && args[0] ? args[0].toLowerCase() : "";
 	const a1 = args && args[1] ? args[1] : undefined;
+
 	if (a0 === "undo" && !options.undo) options.undo = a1 ?? "latest";
+
 	if (a0 === "explain" && !options.explain) options.explain = a1;
+
 	if (a0 === "gc" && !options.before && a1) options.before = a1;
+
 	return {
 		mode,
 		fix: Boolean(options.fix),
@@ -186,13 +202,22 @@ function doctorRunOptions(args: string[] | undefined, options: DoctorArgOptions)
 
 function doctorMode(args: string[] | undefined, options: DoctorArgOptions): DoctorOptions["mode"] {
 	const a0 = args && args[0] ? args[0].toLowerCase() : "";
+
 	if (a0 === "capabilities" || options.capabilities) return "capabilities";
+
 	if (a0 === "health" || options.health) return "health";
+
 	if (a0 === "robot-docs" || options.robotDocs) return "robot-docs";
+
 	if (a0 === "ls" || options.ls) return "ls";
+
 	if (a0 === "gc" || options.gc) return "gc";
+
 	if (a0 === "undo" || options.undo) return "undo";
+
 	if (a0 === "explain" || options.explain) return "explain";
+
 	if (a0 === "robot-triage" || options.robotTriage) return "robot-triage";
+
 	return "diagnose";
 }

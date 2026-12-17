@@ -20,6 +20,7 @@ export const nestedRule: ViolationRule = {
 				"content",
 			);
 		}
+
 		return applyNestedOnly(
 			readOwned_src_services_types(
 				readOwned_src_engine_rules_shared_rule_context(ctx, "parsedFile"),

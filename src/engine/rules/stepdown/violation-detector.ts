@@ -8,11 +8,14 @@ export function findStepdownViolations(ctx: RuleContext): StepdownViolation[] {
 	const functions = readOwned_src_engine_rules_shared_rule_context(ctx, "functions");
 	const callGraph = readOwned_src_engine_rules_shared_rule_context(ctx, "callGraph");
 	const moduleScopeCalls = readOwned_src_engine_rules_shared_rule_context(ctx, "moduleScopeCalls");
+
 	const violations = [
 		...findViolations(functions, callGraph),
 		...findModuleScopeViolations(functions, moduleScopeCalls),
 	];
+
 	const circular = detectCircularDependencies(functions, callGraph);
+
 	return filterOutCircularViolations(violations, circular);
 }
 
@@ -21,13 +24,17 @@ function findViolations(
 	callGraph: Map<string, CallSiteInfo[]>,
 ): StepdownViolation[] {
 	const violations: StepdownViolation[] = [];
+
 	const topLevelFunctions = functions.filter(
 		(f) => readOwned_src_engine_types(f, "parentFunction") === null,
 	);
+
 	for (const func of topLevelFunctions) {
 		const violationsForFunction = findViolationsForFunction(func, functions, callGraph);
+
 		violations.push(...violationsForFunction);
 	}
+
 	return violations;
 }
 
@@ -36,10 +43,14 @@ function findModuleScopeViolations(
 	moduleScopeCalls: CallSiteInfo[],
 ): StepdownViolation[] {
 	const violations: StepdownViolation[] = [];
+
 	for (const { calledFunction, callSite } of moduleScopeCalls) {
 		const depFunc = functions.find((f) => readOwned_src_engine_types(f, "name") === calledFunction);
+
 		if (depFunc === undefined || depFunc === null) continue;
+
 		if (readOwned_src_engine_types(depFunc, "parentFunction") !== null) continue;
+
 		if (
 			readOwned_src_engine_types(readOwned_src_engine_types(depFunc, "position"), "line") <
 			readOwned_src_engine_types(callSite, "line")
@@ -53,6 +64,7 @@ function findModuleScopeViolations(
 			});
 		}
 	}
+
 	return violations;
 }
 
@@ -78,13 +90,18 @@ function findViolationsForFunction(
 ): StepdownViolation[] {
 	const violations: StepdownViolation[] = [];
 	const callSites = callGraph.get(readOwned_src_engine_types(func, "name")) || [];
+
 	for (const { calledFunction, callSite } of callSites) {
 		if (calledFunction === readOwned_src_engine_types(func, "name")) {
 			continue;
 		}
+
 		const depFunc = functions.find((f) => readOwned_src_engine_types(f, "name") === calledFunction);
+
 		if (depFunc === undefined || depFunc === null) continue;
+
 		if (readOwned_src_engine_types(depFunc, "parentFunction") !== null) continue;
+
 		if (
 			readOwned_src_engine_types(readOwned_src_engine_types(depFunc, "position"), "line") <
 			readOwned_src_engine_types(readOwned_src_engine_types(func, "position"), "line")
@@ -98,6 +115,7 @@ function findViolationsForFunction(
 			});
 		}
 	}
+
 	return violations;
 }
 
@@ -106,6 +124,7 @@ function detectCircularDependencies(
 	callGraph: Map<string, CallSiteInfo[]>,
 ): string[][] {
 	const names = new Set(functions.map((f) => readOwned_src_engine_types(f, "name")));
+
 	return detectCycles(callGraph, names);
 }
 
@@ -114,6 +133,7 @@ function filterOutCircularViolations(
 	circularDependencies: string[][],
 ): StepdownViolation[] {
 	const cyclePairs = buildCyclePairs(circularDependencies);
+
 	return violations.filter(
 		(v) =>
 			!cyclePairs.has(
@@ -127,16 +147,20 @@ function filterOutCircularViolations(
 
 function buildCyclePairs(cycles: string[][]): Set<string> {
 	const pairs = new Set<string>();
+
 	for (const cycle of cycles) {
 		for (let i = 0; i < cycle.length - 1; i++) {
 			const a = cycle[i];
 			const b = cycle[i + 1];
+
 			if (a && b) {
 				pairs.add(pairKey(a, b));
+
 				pairs.add(pairKey(b, a));
 			}
 		}
 	}
+
 	return pairs;
 }
 

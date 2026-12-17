@@ -34,38 +34,51 @@ export async function prepareContractRun(
 ): Promise<PreparedContract | undefined> {
 	const { command, patterns, options } = invocation;
 	const reportJson = readOwned_src_file_contract_types(options, "report") === "json";
+
 	const reporter = createReporter(
 		readOwned_src_file_contract_types(options, "agentsEnvelope")
 			? "agents"
 			: resolveFormat(options),
 	);
+
 	const agentsCommand =
 		readOwned_src_file_contract_types(options, "agentsEnvelope") ||
 		readOwned_src_file_contract_types(options, "format") === "agents"
 			? `agents/${command}`
 			: command;
+
 	const configOptions = readOwned_src_file_contract_types(options, "agentsEnvelope")
 		? { ...options, format: "agents" }
 		: options;
+
 	const built = await buildConfigFromCliSafe(configOptions);
+
 	if ("error" in built) {
 		emitCliError(readOwned_src_cli_io_runners(built, "error"));
+
 		process.exitCode = reportJson
 			? ExitUsage
 			: reporter.reportEarlyFailure(command, [readOwned_src_cli_io_runners(built, "error")], {
 					command: agentsCommand,
 				});
+
 		return undefined;
 	}
+
 	const fileService = new FileService({
 		ignore: readOwned_src_cli_io_runners(built, "config").ignore,
 	});
+
 	const loaded = await loadContractInputs(patterns, options, reportJson, fileService);
+
 	if (!loaded) return undefined;
+
 	if (readOwned_src_file_contract_scan_selection(loaded.selection, "legacyExpandedEmpty")) {
 		reportNoFiles(patterns, reportJson, command, reporter, agentsCommand);
+
 		return undefined;
 	}
+
 	return {
 		command,
 		options,
@@ -87,7 +100,9 @@ async function loadContractInputs(
 	fileService: FileService,
 ): Promise<{ selection: FileSelection; renamePairs: RenamePair[] } | undefined> {
 	const literalPaths = await readLiteralPaths(options, reportJson);
+
 	const filesFromEmpty = await readFilesFrom(options, literalPaths, reportJson);
+
 	const targeting: TargetingInputs = {
 		filesFlags: readOwned_src_file_contract_types(options, "files") ?? [],
 		filesFromPresent: Boolean(readOwned_src_file_contract_types(options, "filesFrom")),
@@ -95,13 +110,17 @@ async function loadContractInputs(
 		legacyPatternsPresent: patterns.length > 0,
 		legacyPatterns: patterns,
 	};
+
 	const renamePairs = await readRenames(options, reportJson);
+
 	let selection: FileSelection;
+
 	try {
 		selection = await buildFileSelection(targeting, literalPaths, fileService);
 	} catch (error) {
 		handleFatal(error, reportJson);
 	}
+
 	return { selection, renamePairs };
 }
 
@@ -110,6 +129,7 @@ async function readLiteralPaths(
 	reportJson: boolean,
 ): Promise<string[]> {
 	const literalPaths: string[] = [];
+
 	for (const file of readOwned_src_file_contract_types(options, "files") ?? []) {
 		try {
 			literalPaths.push(normalizeBaselineKey(file));
@@ -117,6 +137,7 @@ async function readLiteralPaths(
 			handleFatal(error, reportJson);
 		}
 	}
+
 	return literalPaths;
 }
 
@@ -126,10 +147,14 @@ async function readFilesFrom(
 	reportJson: boolean,
 ): Promise<boolean> {
 	const filesFrom = readOwned_src_file_contract_types(options, "filesFrom");
+
 	if (!filesFrom) return false;
+
 	try {
 		const fromFile = await readPathLines(filesFrom, "--files-from");
+
 		literalPaths.push(...fromFile);
+
 		return fromFile.length === 0;
 	} catch (error) {
 		handleFatal(error, reportJson);
@@ -141,7 +166,9 @@ async function readRenames(
 	reportJson: boolean,
 ): Promise<RenamePair[]> {
 	const renamesFrom = readOwned_src_file_contract_types(options, "renamesFrom");
+
 	if (!renamesFrom) return [];
+
 	try {
 		return await readRenamePairs(renamesFrom, "--renames-from");
 	} catch (error) {
@@ -161,12 +188,17 @@ function reportNoFiles(
 		message: `No files matched: ${patterns.join(", ")}`,
 		hint: "Quote globs for the shell, e.g. 'src/**/*.ts'. Check --ignore patterns.",
 	};
+
 	if (reportJson) {
 		console.error(readOwned_src_cli_io_errors(noFiles, "message"));
+
 		process.exitCode = ExitUsage;
+
 		return;
 	}
+
 	emitCliError(noFiles);
+
 	process.exitCode = reporter.reportEarlyFailure(command, [noFiles], { command: agentsCommand });
 }
 

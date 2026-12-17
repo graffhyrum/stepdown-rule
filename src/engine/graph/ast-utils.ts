@@ -9,6 +9,7 @@ export function getPosition(
 	node: ts.Node,
 ): { line: number; column: number } {
 	const { line, character } = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
+
 	return { line: line + 1, column: character + 1 };
 }
 

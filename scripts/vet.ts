@@ -96,6 +96,7 @@ export type VetCheck = {
 };
 
 export type VetSpawnResult = number | StepOutcome;
+
 export type VetSpawn = (
 	argv: readonly string[],
 	signal: AbortSignal,
@@ -117,14 +118,17 @@ type ParsedArgs =
 
 if (import.meta.main) {
 	const active = process.env[VET_ACTIVE_ENV];
+
 	if (active !== undefined && active.length > 0) {
 		process.stderr.write(
 			`vet: recursive invocation inside "${active}" (args: ${
 				process.argv.slice(2).join(" ") || "(none)"
 			}). Check package.json scripts shadowing a bun or bunx subcommand.\n`,
 		);
+
 		process.exit(2);
 	}
+
 	process.exitCode = await main({ commands: installedBunCommands() });
 }
 
@@ -133,40 +137,54 @@ export async function main(options: VetOptions = {}): Promise<number> {
 	const writeOut = options.stdout ?? ((text: string) => process.stdout.write(text));
 	const writeErr = options.stderr ?? ((text: string) => process.stderr.write(text));
 	const parsed = parseArgs(args);
+
 	if (!parsed.ok) {
 		writeErr(`vet: ${parsed.message}\n`);
+
 		writeErr("vet: run with --help for usage\n");
+
 		return 2;
 	}
+
 	if (parsed.help) {
 		writeOut(helpText());
+
 		return 0;
 	}
+
 	const blocked = preflightBlock(
 		STEPS,
 		options.scripts ?? PACKAGE_SCRIPTS,
 		options.commands ?? installedBunCommands(),
 	);
+
 	if (blocked !== null) {
 		writeErr(`${blocked}\n`);
+
 		return 1;
 	}
+
 	const reporter = createReporter({
 		mode: parsed.quiet ? "quiet" : "auto",
 		stream: makeStreamTarget(writeErr, options.stderr === undefined),
 		stdout: { write: writeOut },
 	});
+
 	const controller = new AbortController();
 	const signals = attachOsSignals(controller);
+
 	try {
 		const outcome = await runGate(toGateSteps(STEPS, options.spawn ?? defaultSpawn), {
 			signal: controller.signal,
 			onEvent: reporter.onEvent,
 		});
+
 		if (!outcome.ok) reportFailures(outcome.failures, writeErr);
+
 		return signals.terminationCode() ?? outcome.exitCode;
 	} finally {
 		signals.detach();
+
 		reporter.dispose();
 	}
 }
@@ -174,17 +192,23 @@ export async function main(options: VetOptions = {}): Promise<number> {
 function parseArgs(args: readonly string[]): ParsedArgs {
 	let help = false;
 	let quiet = false;
+
 	for (const arg of args) {
 		if (arg === "--help" || arg === "-h") {
 			help = true;
+
 			continue;
 		}
+
 		if (arg === "--quiet") {
 			quiet = true;
+
 			continue;
 		}
+
 		return { ok: false, message: `unknown argument ${arg}` };
 	}
+
 	return { ok: true, help, quiet };
 }
 
@@ -202,6 +226,7 @@ function helpText(): string {
 		"--quiet suppresses the per-step progress lines.",
 		"",
 	];
+
 	return `${lines.join("\n")}\n`;
 }
 
@@ -211,9 +236,12 @@ export function preflightBlock(
 	commands: ReadonlySet<string>,
 ): string | null {
 	const lines: string[] = [];
+
 	for (const step of steps) {
 		const [binary, subcommand] = step.argv;
+
 		if (binary !== "bun" || subcommand === undefined) continue;
+
 		if (scripts.has(subcommand) && !commands.has(subcommand)) {
 			lines.push(
 				`vet: "${subcommand}" in ${step.label} resolves to a package.json script, not a bun built-in; use "bun run ${subcommand}"`,
@@ -222,6 +250,7 @@ export function preflightBlock(
 			lines.push(`vet: bun has no command "${subcommand}" for ${step.label}; fix scripts/vet.ts`);
 		}
 	}
+
 	return lines.length === 0 ? null : lines.join("\n");
 }
 
@@ -230,27 +259,36 @@ function installedBunCommands(): Set<string> {
 		stdout: "pipe",
 		stderr: "pipe",
 	});
+
 	return parseBunCommands(new TextDecoder().decode(help.stdout));
 }
 
 export function parseBunCommands(help: string): Set<string> {
 	const commands = new Set<string>();
 	let inCommands = false;
+
 	for (const line of help.split("\n")) {
 		if (/^Commands:\s*$/.test(line)) {
 			inCommands = true;
+
 			continue;
 		}
+
 		if (inCommands && /^[A-Z][A-Za-z ]*:\s*$/.test(line)) break;
+
 		if (!inCommands) continue;
+
 		const match = line.match(/^ {2}([a-z][a-z0-9-]*)\b/);
+
 		if (match?.[1]) commands.add(match[1]);
 	}
+
 	return commands;
 }
 
 function makeStreamTarget(write: (text: string) => void, native: boolean): WritableTarget {
 	if (!native) return { write };
+
 	return {
 		write,
 		isTTY: process.stderr.isTTY,
@@ -266,7 +304,9 @@ function toGateSteps(steps: readonly VetCheck[], spawn: VetSpawn): GateStep[] {
 			label: step.label,
 			run: (signal: AbortSignal) => runCheck(step, signal, spawn),
 		};
+
 		if (step.kind === "prepare") return { kind: "prepare", ...common };
+
 		return { kind: "concurrent", after: step.after, ...common };
 	});
 }
@@ -277,6 +317,7 @@ async function runCheck(
 	spawn: VetSpawn,
 ): Promise<StepOutcome> {
 	if (signal.aborted) return { kind: "cancelled", stdout: "", stderr: "" };
+
 	return toOutcome(await spawn([...step.argv], signal, step.label));
 }
 
@@ -286,6 +327,7 @@ function toOutcome(result: VetSpawnResult): StepOutcome {
 			? { kind: "passed" }
 			: { kind: "failed", exitCode: result, stdout: "", stderr: "" };
 	}
+
 	return result;
 }
 
@@ -300,12 +342,19 @@ async function defaultSpawn(
 function reportFailures(failures: readonly FailedStep[], log: (text: string) => void): void {
 	for (const failure of failures) {
 		const check = STEPS.find((step) => step.label === failure.id);
+
 		if (check === undefined) continue;
+
 		log(`vet: FAILED at ${check.label} (exit ${failure.exitCode})\n`);
+
 		log(`  rule: ${check.rule}\n`);
+
 		log(`  command: ${check.argv.join(" ")}\n`);
+
 		log("  files: selected by this check\n");
+
 		log(`  fix: ${check.fix}\n`);
+
 		log(`  rerun: bun scripts/vet.ts ${check.label}\n`);
 	}
 }
@@ -315,18 +364,26 @@ function attachOsSignals(controller: AbortController): {
 	readonly terminationCode: () => number | undefined;
 } {
 	let code: number | undefined;
+
 	const onSignal = (signal: "SIGINT" | "SIGTERM") => () => {
 		if (code !== undefined) return;
+
 		code = signalExitCode(signal);
+
 		controller.abort();
 	};
+
 	const onSigint = onSignal("SIGINT");
 	const onSigterm = onSignal("SIGTERM");
+
 	process.on("SIGINT", onSigint);
+
 	process.on("SIGTERM", onSigterm);
+
 	return {
 		detach: () => {
 			process.off("SIGINT", onSigint);
+
 			process.off("SIGTERM", onSigterm);
 		},
 		terminationCode: () => code,
