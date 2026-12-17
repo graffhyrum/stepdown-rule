@@ -9,7 +9,7 @@ import {
 	ExitNoFiles,
 	ExitSuccess,
 	ExitUsage,
-	ExitViolationsOrFixErrors,
+	ExitViolationsOrFixErrors
 } from "../../engine/rules/shared/exit-codes";
 import type { AnalysisResult, FixChanges, FixResult } from "../../engine/types";
 
@@ -17,7 +17,7 @@ export const AGENTS_SCHEMA_VERSION = 1;
 
 const RULE_DESCRIPTIONS: Record<string, string> = {
 	stepdown: "Caller-before-callee at module scope",
-	nested: "Logic-before-nested-functions inside a body",
+	nested: "Logic-before-nested-functions inside a body"
 };
 
 export interface AgentsEnvelope<T> {
@@ -58,7 +58,7 @@ export function toAgentsFixResults(
 	options: {
 		dryRun: boolean;
 		includeContent: boolean;
-	},
+	}
 ): AgentsFixResult[] {
 	return results.map((r) => {
 		const changes = readOwned_src_engine_types(r, "changes");
@@ -67,7 +67,7 @@ export function toAgentsFixResults(
 			fixed: readOwned_src_engine_types(r, "fixed"),
 			changes,
 			summary: formatFixChanges(changes),
-			errors: readOwned_src_engine_types(r, "errors"),
+			errors: readOwned_src_engine_types(r, "errors")
 		};
 
 		if (
@@ -78,7 +78,7 @@ export function toAgentsFixResults(
 		) {
 			base.preview = boundedPreview(
 				readOwned_src_engine_types(r, "originalContent"),
-				readOwned_src_engine_types(r, "fixedContent"),
+				readOwned_src_engine_types(r, "fixedContent")
 			);
 		}
 
@@ -95,7 +95,7 @@ export function buildFixEnvelope(
 	command: string,
 	results: AgentsFixResult[],
 	errors: CliErrorPayload[],
-	fixFailed: boolean,
+	fixFailed: boolean
 ): AgentsEnvelope<AgentsFixResult> {
 	const summary = countFixSummary(results);
 	const exitCode = resolveEnvelopeExitCode(errors, fixFailed);
@@ -107,7 +107,7 @@ export function buildFixEnvelope(
 		exitCode,
 		summary,
 		results,
-		errors,
+		errors
 	};
 }
 
@@ -115,7 +115,7 @@ export function buildAnalyzeEnvelope(
 	command: string,
 	results: AnalysisResult[],
 	errors: CliErrorPayload[],
-	includeGraph: boolean,
+	includeGraph: boolean
 ): AgentsEnvelope<JsonAnalysisResult> {
 	const summary = countAnalysisSummary(results);
 	const exitCode = resolveEnvelopeExitCode(errors, summary.violations > 0);
@@ -127,7 +127,7 @@ export function buildAnalyzeEnvelope(
 		exitCode,
 		summary,
 		results: sanitizeForJson(results, includeGraph),
-		errors,
+		errors
 	};
 }
 

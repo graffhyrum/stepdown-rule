@@ -3,7 +3,7 @@ export const EXIT_CODES = {
 	invalidPlan: 2,
 	unexpectedError: 1,
 	aborted: 130,
-	spawnError: 127,
+	spawnError: 127
 } as const;
 
 export type InterruptSignal = "SIGINT" | "SIGTERM";

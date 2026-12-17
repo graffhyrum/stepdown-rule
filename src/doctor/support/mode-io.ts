@@ -21,7 +21,7 @@ export async function exitCodeAt(dir: string): Promise<number> {
 
 export async function restoreUndoActions(
 	runDir: string,
-	dryRun: boolean | undefined,
+	dryRun: boolean | undefined
 ): Promise<number> {
 	const actions = (await readActions(runDir)).reverse();
 
@@ -84,19 +84,19 @@ export async function writeReport(
 		fixed: boolean;
 		skipped: boolean;
 		reason?: string;
-	}>,
+	}>
 ): Promise<void> {
 	const report = {
 		schemaVersion: 1,
 		runId: readOwned_src_doctor_types(run, "runId"),
 		exitCode,
 		findings,
-		fixes: outcomes,
+		fixes: outcomes
 	};
 
 	await Bun.write(
 		readOwned_src_doctor_types(run, "reportJsonPath"),
-		JSON.stringify(report, null, 2),
+		JSON.stringify(report, null, 2)
 	);
 
 	const md = `# Doctor run ${readOwned_src_doctor_types(run, "runId")}\n\nFindings: ${findings.length}\nExit: ${exitCode}\n`;
@@ -107,7 +107,7 @@ export async function writeReport(
 async function restoreOneAction(
 	runDir: string,
 	action: Record<string, unknown>,
-	dryRun: boolean | undefined,
+	dryRun: boolean | undefined
 ): Promise<number> {
 	const target = String(action.path);
 

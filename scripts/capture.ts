@@ -35,7 +35,7 @@ type AbortWatch = {
 
 export function runCommandStep(
 	argv: readonly string[],
-	options: CaptureOptions = {},
+	options: CaptureOptions = {}
 ): Promise<StepOutcome> {
 	if (options.signal?.aborted)
 		return Promise.resolve({ kind: "cancelled", stdout: "", stderr: "" });
@@ -54,7 +54,7 @@ function spawnCommand(argv: readonly string[], options: CaptureOptions): SpawnRe
 			stdout: "pipe",
 			stderr: "pipe",
 			detached: true,
-			env: buildSpawnEnv(options.env),
+			env: buildSpawnEnv(options.env)
 		});
 
 		return { ok: true, proc };
@@ -68,15 +68,15 @@ function spawnCommand(argv: readonly string[], options: CaptureOptions): SpawnRe
 				exitCode: EXIT_CODES.spawnError,
 				stdout: "",
 				stderr: `${message}\n`,
-				spawnError: message,
-			},
+				spawnError: message
+			}
 		};
 	}
 }
 
 async function captureProcess(
 	proc: ReturnType<typeof Bun.spawn>,
-	options: CaptureOptions,
+	options: CaptureOptions
 ): Promise<StepOutcome> {
 	const abortWatch = watchAbort(proc, options);
 	const stdoutCapture = startStreamCapture(proc.stdout);
@@ -101,8 +101,7 @@ function watchAbort(proc: ReturnType<typeof Bun.spawn>, options: CaptureOptions)
 	const signal = options.signal;
 	const interruptSignal = options.interruptSignal ?? "SIGTERM";
 
-	const killTimeoutMs =
-		options.killTimeoutMs === undefined ? DEFAULT_KILL_TIMEOUT_MS : options.killTimeoutMs;
+	const killTimeoutMs = options.killTimeoutMs ?? DEFAULT_KILL_TIMEOUT_MS;
 
 	let aborted = false;
 	let killTimer: ReturnType<typeof setTimeout> | undefined;
@@ -125,20 +124,20 @@ function watchAbort(proc: ReturnType<typeof Bun.spawn>, options: CaptureOptions)
 			if (killTimer !== undefined) clearTimeout(killTimer);
 
 			signal?.removeEventListener("abort", onAbort);
-		},
+		}
 	};
 }
 
 async function collectOutput(
 	stdoutCapture: ReturnType<typeof startStreamCapture>,
 	stderrCapture: ReturnType<typeof startStreamCapture>,
-	aborted: boolean,
+	aborted: boolean
 ): Promise<ProcessOutput> {
 	const timeout = aborted ? ABORT_DRAIN_TIMEOUT_MS : null;
 
 	const [stdout, stderr] = await Promise.all([
 		stdoutCapture.wait(timeout),
-		stderrCapture.wait(timeout),
+		stderrCapture.wait(timeout)
 	]);
 
 	if (aborted) return { ok: true, stdout: stdout.text, stderr: stderr.text };
@@ -162,7 +161,7 @@ function processOutcome(exitCode: number, output: ProcessOutput, aborted: boolea
 			kind: "failed",
 			exitCode: EXIT_CODES.unexpectedError,
 			stdout: output.stdout,
-			stderr: `${message}\n`,
+			stderr: `${message}\n`
 		};
 	}
 
@@ -173,7 +172,7 @@ function processOutcome(exitCode: number, output: ProcessOutput, aborted: boolea
 
 function signalProcessGroup(
 	proc: ReturnType<typeof Bun.spawn>,
-	signal: InterruptSignal | "SIGKILL",
+	signal: InterruptSignal | "SIGKILL"
 ): void {
 	try {
 		process.kill(-proc.pid, signal);
@@ -187,7 +186,7 @@ function signalProcessGroup(
 }
 
 function buildSpawnEnv(
-	extra: Record<string, string | undefined> = {},
+	extra: Record<string, string | undefined> = {}
 ): Record<string, string | undefined> {
 	const env = { ...process.env, ...extra };
 	const localBin = join(ROOT, "node_modules", ".bin");

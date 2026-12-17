@@ -6,7 +6,7 @@ export function isFunctionLike(node: ts.Node): node is ts.ArrowFunction | ts.Fun
 
 export function getPosition(
 	sourceFile: ts.SourceFile,
-	node: ts.Node,
+	node: ts.Node
 ): { line: number; column: number } {
 	const { line, character } = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
 
@@ -15,7 +15,7 @@ export function getPosition(
 
 export function readOwned_src_engine_graph_ast_utils<T extends object, K extends keyof T>(
 	value: T,
-	key: K,
+	key: K
 ): T[K] {
 	return value[key];
 }

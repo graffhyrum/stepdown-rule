@@ -1,0 +1,27 @@
+{
+	"$schema": "./node_modules/oxlint/configuration_schema.json",
+	"ignorePatterns": [
+		"node_modules/**",
+		"dist/**",
+		"build/**",
+		".idea/**",
+		"public/**",
+		"fixtures/**",
+		"**/*.test.ts"
+	],
+	"plugins": ["typescript", "unicorn", "oxc"],
+	"categories": {
+		"correctness": "error"
+	},
+	"rules": {},
+	"env": {
+		"builtin": true
+	},
+	"extends": [
+		//		"./node_modules/@interfere/landmines/configs/suspicious.json",
+		//		"./node_modules/@interfere/landmines/configs/style.json",
+		//		"./node_modules/@interfere/landmines/configs/restriction.json",
+		//    "./node_modules/@interfere/landmines/configs/pedantic.json",
+		//		"./node_modules/@interfere/landmines/configs/correctness.json"
+	]
+}

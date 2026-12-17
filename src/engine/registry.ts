@@ -31,7 +31,7 @@ export function createRegistry(): RuleRegistry {
 		},
 		clear(): void {
 			rules.length = 0;
-		},
+		}
 	};
 }
 

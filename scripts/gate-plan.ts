@@ -70,7 +70,7 @@ export function validateStepGraph(steps: readonly GateStep[]): PlanValidationRes
 			if (!concurrentIds.has(dependency)) {
 				return {
 					ok: false,
-					error: `concurrent step "${step.id}" depends on unknown or non-concurrent step "${dependency}"`,
+					error: `concurrent step "${step.id}" depends on unknown or non-concurrent step "${dependency}"`
 				};
 			}
 		}
@@ -82,7 +82,7 @@ export function validateStepGraph(steps: readonly GateStep[]): PlanValidationRes
 }
 
 function hasDependencyCycle(
-	steps: readonly Extract<GateStep, { readonly kind: "concurrent" }>[],
+	steps: readonly Extract<GateStep, { readonly kind: "concurrent" }>[]
 ): boolean {
 	const inDegree = new Map<string, number>();
 	const dependents = new Map<string, string[]>();

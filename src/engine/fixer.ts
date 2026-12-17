@@ -38,7 +38,7 @@ export async function runPipeline(params: FixFilesParams): Promise<PipelineResul
 		registry: params.registry,
 		mode: "fix",
 		resolvedFiles: params.resolvedFiles,
-		dryRun: params.dryRun,
+		dryRun: params.dryRun
 	});
 }
 
@@ -46,7 +46,7 @@ export { reorderTopLevelOnly } from "./rules/stepdown/top-level-reorder";
 
 export function readOwned_src_engine_fixer<T extends object, K extends keyof T>(
 	value: T,
-	key: K,
+	key: K
 ): T[K] {
 	return value[key];
 }

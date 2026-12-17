@@ -36,7 +36,7 @@ export function detectContextFor(options: DoctorOptions): DetectContext {
 		patterns: ["src/**/*.ts"],
 		only: readOwned_src_doctor_types(options, "only"),
 		quick: readOwned_src_doctor_types(options, "quick"),
-		online: readOwned_src_doctor_types(options, "online"),
+		online: readOwned_src_doctor_types(options, "online")
 	};
 }
 
@@ -66,7 +66,7 @@ function mutateContextFor(runId: string, run: RunPaths): MutateContext {
 		runDir: readOwned_src_doctor_types(run, "runDir"),
 		actionsPath: readOwned_src_doctor_types(run, "actionsPath"),
 		backupsDir: readOwned_src_doctor_types(run, "backupsDir"),
-		allowedRoots: [process.cwd()],
+		allowedRoots: [process.cwd()]
 	};
 }
 
@@ -74,7 +74,7 @@ async function settleFindings(
 	options: DoctorOptions,
 	findings: Finding[],
 	ctx: MutateContext,
-	detectCtx: DetectContext,
+	detectCtx: DetectContext
 ): Promise<SettledFindings> {
 	if (!readOwned_src_doctor_types(options, "fix")) {
 		return { outcomes: [], exitCode: findings.length > 0 ? 1 : 0 };
@@ -89,7 +89,7 @@ async function exitAfterFix(
 	options: DoctorOptions,
 	findings: Finding[],
 	outcomes: FixOutcome[],
-	detectCtx: DetectContext,
+	detectCtx: DetectContext
 ): Promise<number> {
 	if (readOwned_src_doctor_types(options, "dryRun")) return 0;
 
@@ -118,7 +118,7 @@ function isFixedOutcome(outcome: FixOutcome): boolean {
 async function reportAndEmit(
 	options: DoctorOptions,
 	run: RunPaths,
-	result: DoctorResult,
+	result: DoctorResult
 ): Promise<number> {
 	if (readOwned_src_doctor_types(options, "mode") === "robot-triage") {
 		await emitTriage(run, result);
@@ -144,7 +144,7 @@ async function emitTriage(run: RunPaths, result: DoctorResult): Promise<void> {
 		recommended_command: firstFinding
 			? `stepdown-rule doctor --fix --only=${readOwned_src_doctor_types(firstFinding, "subsystem")}`
 			: "stepdown-rule doctor",
-		capabilities_url: "stepdown-rule doctor capabilities --json",
+		capabilities_url: "stepdown-rule doctor capabilities --json"
 	});
 
 	await writeReport(run, result.findings, result.exitCode, result.outcomes);
@@ -161,7 +161,7 @@ function emitHumanOrJson(options: DoctorOptions, result: DoctorResult): void {
 			runId: result.runId,
 			exitCode: result.exitCode,
 			findings: result.findings,
-			fixes: result.outcomes,
+			fixes: result.outcomes
 		});
 
 		return;

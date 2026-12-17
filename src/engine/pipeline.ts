@@ -14,7 +14,7 @@ export async function analyzeFiles(
 	config: Config,
 	fileService?: IFileService,
 	resolvedFiles?: string[],
-	registry?: RuleRegistry,
+	registry?: RuleRegistry
 ): Promise<AnalysisResult[]> {
 	const service = fileService ?? new FileService({ ignore: config.ignore });
 
@@ -24,7 +24,7 @@ export async function analyzeFiles(
 		fileService: service,
 		registry,
 		mode: "analyze",
-		resolvedFiles,
+		resolvedFiles
 	});
 
 	return analysisResults;
@@ -72,7 +72,7 @@ export const Pipeline = {
 				service: fileService,
 				enabledRules,
 				dryRun,
-				shouldFix,
+				shouldFix
 			});
 
 			analysisResults.push(analysisResult);
@@ -83,7 +83,7 @@ export const Pipeline = {
 		}
 
 		return { analysisResults, fixResults };
-	},
+	}
 };
 
 async function processOneFile(params: {
@@ -112,7 +112,7 @@ async function processOneFile(params: {
 	) {
 		return {
 			analysisResult,
-			fixResult: noOpFixResult(filePath, readOwned_src_services_types(parsedFile, "content")),
+			fixResult: noOpFixResult(filePath, readOwned_src_services_types(parsedFile, "content"))
 		};
 	}
 
@@ -121,7 +121,7 @@ async function processOneFile(params: {
 			filePath,
 			originalContent: readOwned_src_services_types(parsedFile, "content"),
 			enabledRules,
-			service,
+			service
 		});
 
 		if (readOwned_src_engine_types(result, "fixed") && !dryRun) {
@@ -135,8 +135,8 @@ async function processOneFile(params: {
 		return {
 			analysisResult,
 			fixResult: noOpFixResult(filePath, readOwned_src_services_types(parsedFile, "content"), [
-				errorMessage,
-			]),
+				errorMessage
+			])
 		};
 	}
 }
@@ -148,6 +148,6 @@ function noOpFixResult(filePath: string, content: string, errors: string[] = [])
 		originalContent: content,
 		fixedContent: content,
 		changes: { functionsReordered: 0, statementsMoved: 0 },
-		errors,
+		errors
 	};
 }

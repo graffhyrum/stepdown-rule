@@ -11,13 +11,13 @@ import {
 	renamesFromOption,
 	reportOption,
 	seedOption,
-	updateBaselineOption,
+	updateBaselineOption
 } from "../file-contract/contract-options";
 import { runContractCommand } from "../file-contract/contract-runner";
 import {
 	AgentsAnalyzeEnvelopeJsonSchema,
 	AgentsFixEnvelopeJsonSchema,
-	FileConfigJsonSchema,
+	FileConfigJsonSchema
 } from "../services/config/schema";
 import { ExitUsage } from "../engine/rules/shared/exit-codes";
 import { list as listRules } from "../engine/registry";
@@ -25,7 +25,7 @@ import { createReporter } from "../engine/rules/shared/reporter";
 
 const schemaTargetArgument = new Argument(
 	"<target>",
-	"Schema target: config | analyze-output | fix-output | rules",
+	"Schema target: config | analyze-output | fix-output | rules"
 );
 
 const agentsReporter = createReporter("agents");
@@ -51,14 +51,14 @@ export function registerAgentsCommand(program: Command): void {
 		.addOption(updateBaselineOption)
 		.addOption(seedOption)
 		.addOption(
-			new Option("--include-graph", "Include dependencyGraph in each file result").default(false),
+			new Option("--include-graph", "Include dependencyGraph in each file result").default(false)
 		)
 		.action(async (patterns: string[], options) => {
 			try {
 				await runContractCommand({
 					command: "analyze",
 					patterns,
-					options: { ...options, agentsEnvelope: true },
+					options: { ...options, agentsEnvelope: true }
 				});
 			} catch (error) {
 				handleAgentsFailure("agents/analyze", error);
@@ -84,15 +84,15 @@ export function registerAgentsCommand(program: Command): void {
 		.addOption(
 			new Option(
 				"--include-content",
-				"Include originalContent and fixedContent in results",
-			).default(false),
+				"Include originalContent and fixedContent in results"
+			).default(false)
 		)
 		.action(async (patterns: string[], options) => {
 			try {
 				await runContractCommand({
 					command: "fix",
 					patterns,
-					options: { ...options, agentsEnvelope: true },
+					options: { ...options, agentsEnvelope: true }
 				});
 			} catch (error) {
 				handleAgentsFailure("agents/fix", error);
@@ -145,7 +145,7 @@ function internalErrorPayload(error: unknown): CliErrorPayload {
 	return {
 		code: "INTERNAL_ERROR",
 		message: error instanceof Error ? error.message : String(error),
-		hint: "Report this issue with the command and file patterns used.",
+		hint: "Report this issue with the command and file patterns used."
 	};
 }
 
@@ -166,7 +166,7 @@ function runAgentsSchema(target: string): void {
 		case "rules": {
 			const rules = listRules().map((r) => ({
 				id: readOwned_src_engine_rules_shared_rule_context(r, "id"),
-				description: ruleDescription(readOwned_src_engine_rules_shared_rule_context(r, "id")),
+				description: ruleDescription(readOwned_src_engine_rules_shared_rule_context(r, "id"))
 			}));
 
 			process.stdout.write(`${JSON.stringify(rules)}\n`);
@@ -177,7 +177,7 @@ function runAgentsSchema(target: string): void {
 			emitCliError({
 				code: "USAGE",
 				message: `Unknown schema target: ${target}`,
-				hint: "Use one of: config, analyze-output, fix-output, rules",
+				hint: "Use one of: config, analyze-output, fix-output, rules"
 			});
 
 			process.exitCode = ExitUsage;

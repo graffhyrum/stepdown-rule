@@ -11,7 +11,7 @@ import {
 	renamesFromOption,
 	reportOption,
 	seedOption,
-	updateBaselineOption,
+	updateBaselineOption
 } from "../file-contract/contract-options";
 import { runContractCommand } from "../file-contract/contract-runner";
 import { runDoctor } from "../doctor/handler";
@@ -24,7 +24,7 @@ import {
 	jsonOption,
 	patternsArgument,
 	rulesOption,
-	verboseOption,
+	verboseOption
 } from "./options";
 
 export function createProgram(): Command {
@@ -33,7 +33,7 @@ export function createProgram(): Command {
 	program
 		.name("stepdown-rule")
 		.description(
-			"TypeScript AST analyzer that enforces the stepdown rule for function organization",
+			"TypeScript AST analyzer that enforces the stepdown rule for function organization"
 		)
 		.version(packageJson.version);
 
@@ -42,7 +42,7 @@ export function createProgram(): Command {
 	analyzeCommand
 		.name("analyze")
 		.description(
-			"Analyze files for stepdown rule violations; exits with code 1 when violations are found (default command)",
+			"Analyze files for stepdown rule violations; exits with code 1 when violations are found (default command)"
 		)
 		.addArgument(patternsArgument)
 		.addOption(ignoreOption)
@@ -63,7 +63,7 @@ export function createProgram(): Command {
 				await runContractCommand({
 					command: "analyze",
 					patterns,
-					options,
+					options
 				});
 			} catch (error) {
 				handleUnexpectedError(error, createReporter(resolveFormat(options)));
@@ -75,7 +75,7 @@ export function createProgram(): Command {
 	fixCommand
 		.name("fix")
 		.description(
-			"Reorder functions in-place to satisfy stepdown/nested rules; rewrites only files that have violations",
+			"Reorder functions in-place to satisfy stepdown/nested rules; rewrites only files that have violations"
 		)
 		.addArgument(patternsArgument)
 		.addOption(ignoreOption)
@@ -96,7 +96,7 @@ export function createProgram(): Command {
 				await runContractCommand({
 					command: "fix",
 					patterns,
-					options,
+					options
 				});
 			} catch (error) {
 				handleUnexpectedError(error, createReporter(resolveFormat(options)));
@@ -196,7 +196,7 @@ function doctorRunOptions(args: string[] | undefined, options: DoctorArgOptions)
 		online: Boolean(options.online),
 		quick: Boolean(options.quick),
 		gcBefore: options.before,
-		gcYes: Boolean(options.yes),
+		gcYes: Boolean(options.yes)
 	};
 }
 

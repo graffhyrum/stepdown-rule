@@ -40,7 +40,7 @@ export function fixFileWithRules(params: {
 		changes: fixed
 			? summarizeChanges(originalContent, content, filePath, service)
 			: { functionsReordered: 0, statementsMoved: 0 },
-		errors: [],
+		errors: []
 	};
 }
 
@@ -48,7 +48,7 @@ export function fixFileWithRules(params: {
 function hasPrintToPrintChange(
 	originalContent: string,
 	candidateContent: string,
-	filePath: string,
+	filePath: string
 ): boolean {
 	if (originalContent === candidateContent) return false;
 
@@ -57,6 +57,6 @@ function hasPrintToPrintChange(
 
 function printSource(content: string, filePath: string): string {
 	return defaultPrinter.printFile(
-		ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest, true),
+		ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest, true)
 	);
 }

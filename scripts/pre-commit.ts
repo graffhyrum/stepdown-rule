@@ -47,7 +47,7 @@ export async function main(options: PreCommitOptions = {}): Promise<number> {
 		durationMs: finished - started,
 		fileCount,
 		exitCode,
-		failedStep,
+		failedStep
 	});
 
 	return exitCode;
@@ -56,7 +56,7 @@ export async function main(options: PreCommitOptions = {}): Promise<number> {
 async function execute(
 	spawn: Spawn,
 	writeOut: (text: string) => void,
-	writeErr: (text: string) => void,
+	writeErr: (text: string) => void
 ): Promise<Outcome> {
 	const status = await spawn(["git", "status", "--porcelain=v1"], "capture");
 
@@ -94,7 +94,7 @@ async function execute(
 async function runChecks(files: readonly string[], spawn: Spawn): Promise<Check> {
 	const fmt = await spawn(
 		["bun", "fmt", "--no-script", "--check", "--no-error-on-unmatched-pattern", ...files],
-		"inherit",
+		"inherit"
 	);
 
 	if (fmt.exitCode !== 0) return { exitCode: fmt.exitCode, failedStep: "fmt" };
@@ -105,7 +105,7 @@ async function runChecks(files: readonly string[], spawn: Spawn): Promise<Check>
 
 	const lint = await spawn(
 		["bun", "lint", "--type-aware", "--no-error-on-unmatched-pattern", ...sources],
-		"inherit",
+		"inherit"
 	);
 
 	if (lint.exitCode !== 0) return { exitCode: lint.exitCode, failedStep: "lint" };
@@ -126,7 +126,7 @@ async function runSourceGates(files: readonly string[], spawn: Spawn): Promise<C
 
 			const stepdown = await spawn(
 				["bun", "src/cli.ts", "analyze", "--files-from", stepdownList],
-				"inherit",
+				"inherit"
 			);
 
 			if (stepdown.exitCode !== 0) return { exitCode: stepdown.exitCode, failedStep: "stepdown" };
@@ -210,7 +210,7 @@ function textLines(text: string): string[] {
 function writeCaptured(
 	result: CommandResult,
 	writeOut: (text: string) => void,
-	writeErr: (text: string) => void,
+	writeErr: (text: string) => void
 ): void {
 	if (result.stdout.length > 0) writeOut(result.stdout);
 
@@ -225,7 +225,7 @@ async function defaultSpawn(argv: readonly string[], mode: SpawnMode): Promise<C
 	const proc = Bun.spawn(resolveArgv(argv), {
 		stdout: mode === "inherit" ? "inherit" : "pipe",
 		stderr: mode === "inherit" ? "inherit" : "pipe",
-		stdin: "ignore",
+		stdin: "ignore"
 	});
 
 	if (mode === "inherit") {
@@ -235,7 +235,7 @@ async function defaultSpawn(argv: readonly string[], mode: SpawnMode): Promise<C
 	const [stdout, stderr, exitCode] = await Promise.all([
 		new Response(proc.stdout).text(),
 		new Response(proc.stderr).text(),
-		proc.exited,
+		proc.exited
 	]);
 
 	return { exitCode, stdout, stderr };

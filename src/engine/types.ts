@@ -63,12 +63,12 @@ export {
 	ConfigJsonSchema,
 	ConfigSchema,
 	FileConfigJsonSchema,
-	FileConfigSchema,
+	FileConfigSchema
 } from "../services/config/schema";
 
 export function readOwned_src_engine_types<T extends object, K extends keyof T>(
 	value: T,
-	key: K,
+	key: K
 ): T[K] {
 	return value[key];
 }

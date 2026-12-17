@@ -6,7 +6,7 @@ import { isFunctionLike } from "./ast-utils";
  */
 export function findFirstNode(
 	node: ts.Node,
-	predicate: (node: ts.Node) => boolean,
+	predicate: (node: ts.Node) => boolean
 ): ts.Node | null {
 	let result: ts.Node | null = null;
 
@@ -52,7 +52,7 @@ export function categorizeNodes(sourceFile: ts.SourceFile): CategorizedNodes {
 		imports: [],
 		functions: [],
 		exports: [],
-		other: [],
+		other: []
 	};
 
 	for (const node of sourceFile.statements) {
@@ -117,13 +117,13 @@ function handleVariableStatement(node: ts.VariableStatement, result: Categorized
  */
 export function reconstructStatements(
 	categorized: CategorizedNodes,
-	reorderedFunctions: FunctionNode[],
+	reorderedFunctions: FunctionNode[]
 ): ts.Statement[] {
 	return [
 		...categorized.imports,
 		...categorized.other,
 		...reorderedFunctions.map((f) => f.node),
-		...categorized.exports,
+		...categorized.exports
 	];
 }
 
@@ -140,7 +140,7 @@ export interface CategorizedNodes {
 
 export function readOwned_src_engine_graph_ast_node_visitors<T extends object, K extends keyof T>(
 	value: T,
-	key: K,
+	key: K
 ): T[K] {
 	return value[key];
 }

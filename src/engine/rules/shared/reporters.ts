@@ -9,7 +9,7 @@ import {
 	emitAgentsJson,
 	exitCodeFromErrors,
 	fixResultsIndicateFailure,
-	toAgentsFixResults,
+	toAgentsFixResults
 } from "../../../cli/io/output";
 import { formatFixChanges } from "../../../cli/io/change-format";
 import type { AnalysisResult, CallSite, FixResult, FunctionInfo } from "../../types";
@@ -48,7 +48,7 @@ export function createHumanReporter(): Reporter {
 		},
 		reportEarlyFailure(_kind: "analyze" | "fix", errors: CliErrorPayload[]) {
 			return exitCodeFromErrors(errors);
-		},
+		}
 	};
 }
 
@@ -94,7 +94,7 @@ function formatAnalysisResult(result: AnalysisResult, verbose = false): string |
 	}
 	for (const violation of readOwned_src_engine_types(result, "nestedFunctionViolations")) {
 		lines.push(
-			formatNestedFunctionViolation(readOwned_src_engine_types(result, "file"), violation),
+			formatNestedFunctionViolation(readOwned_src_engine_types(result, "file"), violation)
 		);
 	}
 	if (verbose) {
@@ -111,11 +111,11 @@ function formatViolation(file: string, violation: AnalysisResult["violations"][n
 	const dependency = readOwned_src_engine_types(violation, "dependency");
 	const callSite = readOwned_src_engine_types(violation, "callSite");
 	const header = picocolors.red(
-		`${functionLocation(file, func)} - ${readOwned_src_engine_types(violation, "message")}`,
+		`${functionLocation(file, func)} - ${readOwned_src_engine_types(violation, "message")}`
 	);
 	const callSiteLink = picocolors.gray(`  call site: ${callSiteLocation(file, callSite)}`);
 	const depLink = picocolors.gray(
-		`  dependency declared at: ${functionLocation(file, dependency)}`,
+		`  dependency declared at: ${functionLocation(file, dependency)}`
 	);
 
 	return `${header}\n${callSiteLink}\n${depLink}`;
@@ -123,12 +123,12 @@ function formatViolation(file: string, violation: AnalysisResult["violations"][n
 
 function formatNestedFunctionViolation(
 	file: string,
-	violation: AnalysisResult["nestedFunctionViolations"][number],
+	violation: AnalysisResult["nestedFunctionViolations"][number]
 ): string {
 	const nested = readOwned_src_engine_types(violation, "nested");
 	const parent = readOwned_src_engine_types(violation, "parent");
 	const header = picocolors.red(
-		`${functionLocation(file, nested)} - ${readOwned_src_engine_types(violation, "message")}`,
+		`${functionLocation(file, nested)} - ${readOwned_src_engine_types(violation, "message")}`
 	);
 	const detail = picocolors.gray(`  parent function: ${functionLocation(file, parent)}`);
 
@@ -143,9 +143,7 @@ function printAnalysisSummary(counts: ReturnType<typeof countAnalysisResults>): 
 	const { violationCount, totalFiles, circularCount } = counts;
 	if (violationCount === 0 && circularCount === 0) {
 		console.log(
-			picocolors.green(
-				`✓ ${totalFiles} file${totalFiles === 1 ? "" : "s"} analyzed, no violations`,
-			),
+			picocolors.green(`✓ ${totalFiles} file${totalFiles === 1 ? "" : "s"} analyzed, no violations`)
 		);
 
 		return;
@@ -164,14 +162,14 @@ function outputFixResults(results: FixResult[], dryRun: boolean): void {
 	const failedFiles = results.filter(
 		(result) =>
 			!readOwned_src_engine_types(result, "fixed") &&
-			readOwned_src_engine_types(result, "errors").length > 0,
+			readOwned_src_engine_types(result, "errors").length > 0
 	);
 	for (const result of changedFiles) {
 		console.log(formatFixResult(result, dryRun));
 		if (dryRun) {
 			const preview = boundedPreview(
 				readOwned_src_engine_types(result, "originalContent"),
-				readOwned_src_engine_types(result, "fixedContent"),
+				readOwned_src_engine_types(result, "fixedContent")
 			);
 			if (preview) {
 				console.log(preview);
@@ -232,7 +230,7 @@ export function createJsonReporter(): Reporter {
 			console.log(JSON.stringify([]));
 
 			return exitCodeFromErrors(errors);
-		},
+		}
 	};
 }
 
@@ -257,7 +255,7 @@ export function createAgentsReporter(): Reporter {
 				options.command ?? "agents/analyze",
 				results,
 				options.errors ?? [],
-				options.includeGraph ?? false,
+				options.includeGraph ?? false
 			);
 
 			return emitAgentsJson(envelope);
@@ -265,13 +263,13 @@ export function createAgentsReporter(): Reporter {
 		reportFix(results, options = {}) {
 			const agentsResults = toAgentsFixResults(results, {
 				dryRun: options.dryRun ?? false,
-				includeContent: options.includeContent ?? false,
+				includeContent: options.includeContent ?? false
 			});
 			const envelope = buildFixEnvelope(
 				options.command ?? "agents/fix",
 				agentsResults,
 				options.errors ?? [],
-				fixResultsIndicateFailure(results),
+				fixResultsIndicateFailure(results)
 			);
 
 			return emitAgentsJson(envelope);
@@ -282,7 +280,7 @@ export function createAgentsReporter(): Reporter {
 					options.command ?? "agents/analyze",
 					[],
 					errors,
-					false,
+					false
 				);
 
 				return emitAgentsJson(envelope);
@@ -291,6 +289,6 @@ export function createAgentsReporter(): Reporter {
 			const envelope = buildFixEnvelope(options.command ?? "agents/fix", [], errors, true);
 
 			return emitAgentsJson(envelope);
-		},
+		}
 	};
 }

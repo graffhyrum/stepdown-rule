@@ -17,15 +17,15 @@ export const nestedRule: ViolationRule = {
 		if (findNestedViolations(ctx).length === 0) {
 			return readOwned_src_services_types(
 				readOwned_src_engine_rules_shared_rule_context(ctx, "parsedFile"),
-				"content",
+				"content"
 			);
 		}
 
 		return applyNestedOnly(
 			readOwned_src_services_types(
 				readOwned_src_engine_rules_shared_rule_context(ctx, "parsedFile"),
-				"sourceFile",
-			),
+				"sourceFile"
+			)
 		);
-	},
+	}
 };

@@ -9,7 +9,7 @@ import { type, type Type } from "arktype";
 
 export const ModelParamSchema = type({
 	id: "string",
-	value: "string",
+	value: "string"
 });
 
 export type ModelParam = typeof ModelParamSchema.infer;
@@ -28,7 +28,7 @@ export const CommonHookInputSchema = type({
 	"cursor_version?": "string",
 	"workspace_roots?": "string[]",
 	"user_email?": "string | null",
-	"transcript_path?": "string | null",
+	"transcript_path?": "string | null"
 });
 
 export type CommonHookInput = typeof CommonHookInputSchema.infer;
@@ -53,7 +53,7 @@ export const StopHookFieldsSchema = type({
 	"sessionId?": "string",
 	"cwd?": "string",
 	"workspaceRoot?": "string",
-	"lastAssistantMessage?": "string",
+	"lastAssistantMessage?": "string"
 });
 
 export type StopHookFields = typeof StopHookFieldsSchema.infer;
@@ -70,7 +70,7 @@ export type StopHookInput = typeof StopHookInputSchema.infer;
 export const StopHookOutputSchema = type({
 	"followup_message?": "string",
 	"decision?": "'block'",
-	"reason?": "string",
+	"reason?": "string"
 });
 
 export type StopHookOutput = typeof StopHookOutputSchema.infer;
@@ -95,6 +95,6 @@ export function blockStopOutput(message: string): StopHookOutput {
 	return {
 		decision: "block",
 		reason: message,
-		followup_message: message,
+		followup_message: message
 	};
 }

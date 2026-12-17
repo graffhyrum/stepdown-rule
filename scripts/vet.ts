@@ -16,7 +16,7 @@ export const STEPS: readonly VetCheck[] = [
 		rule: "Every tracked source and document matches bun fmt.",
 		fix: "Run `bun fmt --no-script` to format the tree, then rerun vet.",
 		kind: "prepare",
-		after: [],
+		after: []
 	},
 	{
 		label: "audit",
@@ -24,7 +24,7 @@ export const STEPS: readonly VetCheck[] = [
 		rule: "Installed dependencies have no known vulnerabilities.",
 		fix: "Upgrade or patch the flagged dependencies in package.json.",
 		kind: "concurrent",
-		after: [],
+		after: []
 	},
 	{
 		label: "typecheck",
@@ -32,7 +32,7 @@ export const STEPS: readonly VetCheck[] = [
 		rule: "TypeScript sources pass `bun check -p tsconfig.check.json`.",
 		fix: "Correct the type errors reported for the listed files.",
 		kind: "concurrent",
-		after: [],
+		after: []
 	},
 	{
 		label: "lint",
@@ -40,7 +40,7 @@ export const STEPS: readonly VetCheck[] = [
 		rule: "Type-aware lint passes with zero warnings.",
 		fix: "Correct the lint findings reported for the listed files.",
 		kind: "concurrent",
-		after: [],
+		after: []
 	},
 	{
 		label: "test",
@@ -48,7 +48,7 @@ export const STEPS: readonly VetCheck[] = [
 		rule: "All tests pass with coverage enabled.",
 		fix: "Fix the failing assertion or test setup, then rerun that test.",
 		kind: "concurrent",
-		after: [],
+		after: []
 	},
 	{
 		label: "stepdown",
@@ -56,7 +56,7 @@ export const STEPS: readonly VetCheck[] = [
 		rule: "src, scripts, and tests obey the stepdown rule.",
 		fix: "Reorder functions so callers appear above callees.",
 		kind: "concurrent",
-		after: [],
+		after: []
 	},
 	{
 		label: "rule-validator",
@@ -64,7 +64,7 @@ export const STEPS: readonly VetCheck[] = [
 		rule: "Rule metadata passes @graffhyrum/rule-validator.",
 		fix: "Correct the reported rule metadata.",
 		kind: "concurrent",
-		after: [],
+		after: []
 	},
 	{
 		label: "crap4ts",
@@ -72,7 +72,7 @@ export const STEPS: readonly VetCheck[] = [
 		rule: "No source file exceeds the CRAP threshold from coverage.",
 		fix: "Add tests or simplify the reported function.",
 		kind: "concurrent",
-		after: ["test"],
+		after: ["test"]
 	},
 	{
 		label: "deslop",
@@ -80,8 +80,8 @@ export const STEPS: readonly VetCheck[] = [
 		rule: "No AI slop patterns remain in source.",
 		fix: "Rewrite the flagged prose or code.",
 		kind: "concurrent",
-		after: [],
-	},
+		after: []
+	}
 ];
 
 const PACKAGE_SCRIPTS: ReadonlySet<string> = new Set(Object.keys(packageJson.scripts));
@@ -100,7 +100,7 @@ export type VetSpawnResult = number | StepOutcome;
 export type VetSpawn = (
 	argv: readonly string[],
 	signal: AbortSignal,
-	label: string,
+	label: string
 ) => VetSpawnResult | Promise<VetSpawnResult>;
 
 export type VetOptions = {
@@ -123,7 +123,7 @@ if (import.meta.main) {
 		process.stderr.write(
 			`vet: recursive invocation inside "${active}" (args: ${
 				process.argv.slice(2).join(" ") || "(none)"
-			}). Check package.json scripts shadowing a bun or bunx subcommand.\n`,
+			}). Check package.json scripts shadowing a bun or bunx subcommand.\n`
 		);
 
 		process.exit(2);
@@ -155,7 +155,7 @@ export async function main(options: VetOptions = {}): Promise<number> {
 	const blocked = preflightBlock(
 		STEPS,
 		options.scripts ?? PACKAGE_SCRIPTS,
-		options.commands ?? installedBunCommands(),
+		options.commands ?? installedBunCommands()
 	);
 
 	if (blocked !== null) {
@@ -167,7 +167,7 @@ export async function main(options: VetOptions = {}): Promise<number> {
 	const reporter = createReporter({
 		mode: parsed.quiet ? "quiet" : "auto",
 		stream: makeStreamTarget(writeErr, options.stderr === undefined),
-		stdout: { write: writeOut },
+		stdout: { write: writeOut }
 	});
 
 	const controller = new AbortController();
@@ -176,7 +176,7 @@ export async function main(options: VetOptions = {}): Promise<number> {
 	try {
 		const outcome = await runGate(toGateSteps(STEPS, options.spawn ?? defaultSpawn), {
 			signal: controller.signal,
-			onEvent: reporter.onEvent,
+			onEvent: reporter.onEvent
 		});
 
 		if (!outcome.ok) reportFailures(outcome.failures, writeErr);
@@ -224,7 +224,7 @@ function helpText(): string {
 		...STEPS.map((step, index) => `  ${index + 1}. ${step.label}`),
 		"",
 		"--quiet suppresses the per-step progress lines.",
-		"",
+		""
 	];
 
 	return `${lines.join("\n")}\n`;
@@ -233,7 +233,7 @@ function helpText(): string {
 export function preflightBlock(
 	steps: readonly VetCheck[],
 	scripts: ReadonlySet<string>,
-	commands: ReadonlySet<string>,
+	commands: ReadonlySet<string>
 ): string | null {
 	const lines: string[] = [];
 
@@ -244,7 +244,7 @@ export function preflightBlock(
 
 		if (scripts.has(subcommand) && !commands.has(subcommand)) {
 			lines.push(
-				`vet: "${subcommand}" in ${step.label} resolves to a package.json script, not a bun built-in; use "bun run ${subcommand}"`,
+				`vet: "${subcommand}" in ${step.label} resolves to a package.json script, not a bun built-in; use "bun run ${subcommand}"`
 			);
 		} else if (!scripts.has(subcommand) && !commands.has(subcommand)) {
 			lines.push(`vet: bun has no command "${subcommand}" for ${step.label}; fix scripts/vet.ts`);
@@ -257,7 +257,7 @@ export function preflightBlock(
 function installedBunCommands(): Set<string> {
 	const help = Bun.spawnSync([process.execPath, "--help"], {
 		stdout: "pipe",
-		stderr: "pipe",
+		stderr: "pipe"
 	});
 
 	return parseBunCommands(new TextDecoder().decode(help.stdout));
@@ -293,7 +293,7 @@ function makeStreamTarget(write: (text: string) => void, native: boolean): Writa
 		write,
 		isTTY: process.stderr.isTTY,
 		columns: process.stderr.columns,
-		rows: process.stderr.rows,
+		rows: process.stderr.rows
 	};
 }
 
@@ -302,7 +302,7 @@ function toGateSteps(steps: readonly VetCheck[], spawn: VetSpawn): GateStep[] {
 		const common = {
 			id: step.label,
 			label: step.label,
-			run: (signal: AbortSignal) => runCheck(step, signal, spawn),
+			run: (signal: AbortSignal) => runCheck(step, signal, spawn)
 		};
 
 		if (step.kind === "prepare") return { kind: "prepare", ...common };
@@ -314,7 +314,7 @@ function toGateSteps(steps: readonly VetCheck[], spawn: VetSpawn): GateStep[] {
 async function runCheck(
 	step: VetCheck,
 	signal: AbortSignal,
-	spawn: VetSpawn,
+	spawn: VetSpawn
 ): Promise<StepOutcome> {
 	if (signal.aborted) return { kind: "cancelled", stdout: "", stderr: "" };
 
@@ -334,7 +334,7 @@ function toOutcome(result: VetSpawnResult): StepOutcome {
 async function defaultSpawn(
 	argv: readonly string[],
 	signal: AbortSignal,
-	label: string,
+	label: string
 ): Promise<StepOutcome> {
 	return runCommandStep(argv, { signal, env: { [VET_ACTIVE_ENV]: label } });
 }
@@ -386,6 +386,6 @@ function attachOsSignals(controller: AbortController): {
 
 			process.off("SIGTERM", onSigterm);
 		},
-		terminationCode: () => code,
+		terminationCode: () => code
 	};
 }

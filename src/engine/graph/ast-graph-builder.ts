@@ -16,7 +16,7 @@ export interface FunctionNameMap {
 export function extractDependenciesFor(
 	node: ts.Node,
 	sourceFile: ts.SourceFile,
-	functionNames: Map<string, ts.Node>,
+	functionNames: Map<string, ts.Node>
 ): string[] {
 	const known = new Set(functionNames.keys());
 	const dependencies: string[] = [];
@@ -36,7 +36,7 @@ export function extractDependenciesFor(
  */
 export function buildDependencyGraph(
 	functions: FunctionNode[],
-	sourceFile: ts.SourceFile,
+	sourceFile: ts.SourceFile
 ): FunctionNameMap {
 	const functionNames = new Map<string, ts.Node>();
 
@@ -57,7 +57,7 @@ export function buildDependencyGraph(
 export function buildCallGraph(
 	functionNames: Set<string>,
 	sourceFile: ts.SourceFile,
-	moduleScopeCalls?: CallSiteInfo[],
+	moduleScopeCalls?: CallSiteInfo[]
 ): Map<string, CallSiteInfo[]> {
 	const callGraph = new Map<string, CallSiteInfo[]>();
 
@@ -109,7 +109,7 @@ function hasEnclosingFunction(node: ts.Node): boolean {
 function findContainingFunction(
 	node: ts.Node,
 	sourceFile: ts.SourceFile,
-	knownNames: Set<string>,
+	knownNames: Set<string>
 ): string | null {
 	let current: ts.Node | undefined = node.parent;
 
@@ -137,7 +137,7 @@ function findContainingFunction(
 function forEachCallExpression(
 	root: ts.Node,
 	sourceFile: ts.SourceFile,
-	callback: (calledName: string, callNode: ts.CallExpression) => void,
+	callback: (calledName: string, callNode: ts.CallExpression) => void
 ): void {
 	const visit = (node: ts.Node): void => {
 		if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
@@ -179,7 +179,7 @@ export function callGraphToDependencyMap(
 		Array<{
 			calledFunction: string;
 		}>
-	>,
+	>
 ): Map<string, string[]> {
 	const map = new Map<string, string[]>();
 
@@ -193,7 +193,7 @@ export function callGraphToDependencyMap(
 function checkVariableDeclaration(
 	current: ts.Node,
 	node: ts.Node,
-	sourceFile: ts.SourceFile,
+	sourceFile: ts.SourceFile
 ): string | null {
 	if (!ts.isVariableStatement(current)) {
 		return null;

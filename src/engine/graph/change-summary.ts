@@ -20,14 +20,14 @@ export function summarizeChanges(
 	original: string,
 	fixed: string,
 	filePath: string,
-	service: IFileService,
+	service: IFileService
 ): FixChanges {
 	const before = describeContent(original, filePath, service);
 	const after = describeContent(fixed, filePath, service);
 
 	return {
 		functionsReordered: countMovedFunctions(before.functions, after.functions),
-		statementsMoved: countMovedStatements(before.statements, after.statements),
+		statementsMoved: countMovedStatements(before.statements, after.statements)
 	};
 }
 
@@ -35,7 +35,7 @@ function describeContent(content: string, filePath: string, service: IFileServic
 	const { sourceFile } = service.parseContent(content, filePath);
 	const occurrence = new Map<string, number>();
 	const functions = findNodes(sourceFile, (node) => functionName(node) !== null).map((node) =>
-		nextKey(occurrence, functionName(node) as string),
+		nextKey(occurrence, functionName(node) as string)
 	);
 
 	let functionsBefore = 0;
@@ -49,7 +49,7 @@ function describeContent(content: string, filePath: string, service: IFileServic
 
 		statements.push({
 			key: printer.printNode(ts.EmitHint.Unspecified, statement, sourceFile),
-			functionsBefore,
+			functionsBefore
 		});
 	}
 

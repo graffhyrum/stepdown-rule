@@ -4,12 +4,12 @@ import { QUALITY_REPORT_SCHEMA, type QualityReport, type QualityReportFile } fro
 
 export function buildQualityReport(rows: QualityReportFile[], exitCode: number): QualityReport {
 	const failed = rows.filter(
-		(r) => readOwned_src_file_contract_types(r, "status") === "fail",
+		(r) => readOwned_src_file_contract_types(r, "status") === "fail"
 	).length;
 
 	const violations = rows.reduce(
 		(sum, r) => sum + readOwned_src_file_contract_types(r, "violations"),
-		0,
+		0
 	);
 
 	return {
@@ -20,10 +20,10 @@ export function buildQualityReport(rows: QualityReportFile[], exitCode: number):
 		files: [...rows].sort((a, b) =>
 			comparePath(
 				readOwned_src_file_contract_types(a, "path"),
-				readOwned_src_file_contract_types(b, "path"),
-			),
+				readOwned_src_file_contract_types(b, "path")
+			)
 		),
-		totals: { files: rows.length, violations, failed },
+		totals: { files: rows.length, violations, failed }
 	};
 }
 

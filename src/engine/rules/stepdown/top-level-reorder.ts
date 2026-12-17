@@ -4,32 +4,32 @@ import { extractFunctionName } from "../../graph/ast-graph-builder";
 import {
 	categorizeNodes,
 	reconstructStatements,
-	type FunctionNode,
+	type FunctionNode
 } from "../../graph/ast-node-visitors";
 import {
 	findAndRemoveLeafFunctions,
-	topologicalSort as sortTopologically,
+	topologicalSort as sortTopologically
 } from "../../graph/algorithms";
 
 const printer = ts.createPrinter({ newLine: ts.NewLineKind.LineFeed });
 
 export function reorderTopLevelOnly(
 	sourceFile: ts.SourceFile,
-	dependencyGraph: Map<string, string[]>,
+	dependencyGraph: Map<string, string[]>
 ): string {
 	return printer.printFile(applyTopLevelReorder(sourceFile, dependencyGraph));
 }
 
 export function applyTopLevelReorder(
 	sourceFile: ts.SourceFile,
-	dependencyGraph: Map<string, string[]>,
+	dependencyGraph: Map<string, string[]>
 ): ts.SourceFile {
 	const categorized = categorizeNodes(sourceFile);
 
 	const reorderedFunctions = reorderFunctions(
 		readOwned_src_engine_graph_ast_node_visitors(categorized, "functions"),
 		dependencyGraph,
-		sourceFile,
+		sourceFile
 	);
 
 	const newStatements = reconstructStatements(categorized, reorderedFunctions);
@@ -40,7 +40,7 @@ export function applyTopLevelReorder(
 function reorderFunctions(
 	functions: FunctionNode[],
 	rawDependencies: Map<string, string[]>,
-	sourceFile: ts.SourceFile,
+	sourceFile: ts.SourceFile
 ): FunctionNode[] {
 	const sourceOrder = new Map<string, number>();
 	const nameToFunc = new Map<string, FunctionNode>();
@@ -48,7 +48,7 @@ function reorderFunctions(
 	for (const [i, f] of functions.entries()) {
 		const name = extractFunctionName(
 			readOwned_src_engine_graph_ast_node_visitors(f, "node"),
-			sourceFile,
+			sourceFile
 		);
 
 		if (name) {

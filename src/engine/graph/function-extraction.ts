@@ -25,7 +25,7 @@ export function extractFunctions(sourceFile: ts.SourceFile): FunctionInfo[] {
 			const context: VariableStatementContext = {
 				sourceFile,
 				functions,
-				parentFunction,
+				parentFunction
 			};
 
 			const funcName = handleVariableStatement(node, context);
@@ -59,7 +59,7 @@ function getAnonymousScopeName(node: ts.Node, parentFunction: string | null): st
 
 function handleVariableStatement(
 	node: ts.VariableStatement,
-	context: VariableStatementContext,
+	context: VariableStatementContext
 ): string | null {
 	const { declarationList } = node;
 	let firstFuncName: string | null = null;
@@ -78,7 +78,7 @@ function handleVariableStatement(
 function extractVariableFunction(
 	declaration: ts.VariableDeclaration,
 	node: ts.VariableStatement,
-	context: VariableStatementContext,
+	context: VariableStatementContext
 ): string | null {
 	if (!(declaration.initializer && isFunctionLike(declaration.initializer))) {
 		return null;
@@ -98,7 +98,7 @@ function extractVariableFunction(
 function createVariableFunctionInfo(
 	declaration: ts.VariableDeclaration,
 	node: ts.VariableStatement,
-	context: VariableStatementContext,
+	context: VariableStatementContext
 ): FunctionInfo | null {
 	const name = declaration.name?.getText(context.sourceFile);
 
@@ -114,10 +114,10 @@ function createVariableFunctionInfo(
 		position: {
 			...pos,
 			start: node.getStart(),
-			end: node.getEnd(),
+			end: node.getEnd()
 		},
 		isExported: hasExportModifier(node),
-		parentFunction: context.parentFunction,
+		parentFunction: context.parentFunction
 	};
 }
 
@@ -137,10 +137,10 @@ function handleFunctionDeclaration(params: {
 		position: {
 			...pos,
 			start: node.getStart(),
-			end: node.getEnd(),
+			end: node.getEnd()
 		},
 		isExported: hasExportModifier(node),
-		parentFunction,
+		parentFunction
 	};
 
 	functions.push(functionInfo);

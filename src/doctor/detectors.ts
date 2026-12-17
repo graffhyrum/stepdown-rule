@@ -36,7 +36,7 @@ export async function detectAll(ctx: DetectContext): Promise<Finding[]> {
 			title: "node_modules directory is missing",
 			detail: "Dependencies are not installed; the CLI cannot run.",
 			fixable: false,
-			fixHint: "Run 'bun install' (or 'npm install') in the project root.",
+			fixHint: "Run 'bun install' (or 'npm install') in the project root."
 		});
 	}
 
@@ -50,7 +50,7 @@ export async function detectAll(ctx: DetectContext): Promise<Finding[]> {
 			title: "dist/cli.js is missing",
 			detail: "The compiled CLI entry point is absent; 'bun run build' has not been run.",
 			fixable: false,
-			fixHint: "Run 'bun run build'.",
+			fixHint: "Run 'bun run build'."
 		});
 	}
 
@@ -76,7 +76,7 @@ export async function detectAll(ctx: DetectContext): Promise<Finding[]> {
 			detail: configError,
 			evidence: configPath,
 			fixable: false,
-			fixHint: "Fix the JSON or schema errors in .stepdownrc.json.",
+			fixHint: "Fix the JSON or schema errors in .stepdownrc.json."
 		});
 	}
 
@@ -98,7 +98,7 @@ export async function detectAll(ctx: DetectContext): Promise<Finding[]> {
 			detail: "Per-run doctor artifacts would be committed unless .doctor/ is ignored.",
 			evidence: gitignorePath,
 			fixable: true,
-			fixHint: "Append '.doctor/' to .gitignore.",
+			fixHint: "Append '.doctor/' to .gitignore."
 		});
 	}
 
@@ -118,7 +118,7 @@ export async function detectAll(ctx: DetectContext): Promise<Finding[]> {
 					title: "No files matched the given patterns",
 					detail: `Patterns: ${ctx.patterns.join(", ")}`,
 					fixable: false,
-					fixHint: "Quote globs for the shell, e.g. 'src/**/*.ts'.",
+					fixHint: "Quote globs for the shell, e.g. 'src/**/*.ts'."
 				});
 			}
 		} catch (e) {
@@ -129,7 +129,7 @@ export async function detectAll(ctx: DetectContext): Promise<Finding[]> {
 				subsystem: "files",
 				title: "File resolution failed",
 				detail: e instanceof Error ? e.message : String(e),
-				fixable: false,
+				fixable: false
 			});
 		}
 	}
@@ -153,7 +153,7 @@ export async function detectAll(ctx: DetectContext): Promise<Finding[]> {
 						title: `Failed to parse ${f}`,
 						detail: e instanceof Error ? e.message : String(e),
 						evidence: f,
-						fixable: false,
+						fixable: false
 					});
 				}
 			}
@@ -185,7 +185,7 @@ export async function detectAll(ctx: DetectContext): Promise<Finding[]> {
 				title: "Many stale doctor runs accumulate",
 				detail: `${runs.length} runs in .doctor/runs/.`,
 				fixable: true,
-				fixHint: "Run 'stepdown-rule doctor gc --before <date> --yes'.",
+				fixHint: "Run 'stepdown-rule doctor gc --before <date> --yes'."
 			});
 		}
 	}
@@ -197,7 +197,7 @@ export async function detectAll(ctx: DetectContext): Promise<Finding[]> {
 		return findings.filter(
 			(f) =>
 				only.includes(readOwned_src_doctor_types(f, "subsystem")) ||
-				only.includes(readOwned_src_doctor_types(f, "fmId")),
+				only.includes(readOwned_src_doctor_types(f, "fmId"))
 		);
 	}
 

@@ -18,7 +18,7 @@ export type PushMetric = {
 
 export async function appendMetric(
 	path: string,
-	record: PreCommitMetric | PushMetric,
+	record: PreCommitMetric | PushMetric
 ): Promise<void> {
 	const line = `${JSON.stringify(record)}\n`;
 	const file = Bun.file(path);

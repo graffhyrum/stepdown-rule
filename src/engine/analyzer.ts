@@ -12,7 +12,7 @@ import type {
 	AnalysisResult,
 	FunctionInfo,
 	NestedFunctionViolation,
-	StepdownViolation,
+	StepdownViolation
 } from "./types";
 
 export { findStepdownViolations } from "./rules/stepdown/violation-detector";
@@ -21,7 +21,7 @@ export function analyzeWithRules(
 	parsedFile: ParsedFile,
 	enabledRules: {
 		analyze(ctx: RuleContext): Violation[];
-	}[],
+	}[]
 ): AnalysisResult {
 	const ctx = buildRuleContext(parsedFile);
 	const allViolations: Violation[] = [];
@@ -37,30 +37,30 @@ function violationsToAnalysisResult(ctx: RuleContext, violations: Violation[]): 
 	const stepdownViolations = violations.filter(isStepdownViolation);
 
 	const nestedFunctionViolations = violations.filter(
-		(v): v is NestedFunctionViolation => readOwned_src_engine_types(v, "kind") === "nested",
+		(v): v is NestedFunctionViolation => readOwned_src_engine_types(v, "kind") === "nested"
 	);
 
 	const circularDependencies = detectCircularDependencies(
 		readOwned_src_engine_rules_shared_rule_context(ctx, "functions"),
-		readOwned_src_engine_rules_shared_rule_context(ctx, "callGraph"),
+		readOwned_src_engine_rules_shared_rule_context(ctx, "callGraph")
 	);
 
 	return {
 		file: readOwned_src_services_types(
 			readOwned_src_engine_rules_shared_rule_context(ctx, "parsedFile"),
-			"filePath",
+			"filePath"
 		),
 		violations: stepdownViolations,
 		nestedFunctionViolations,
 		circularDependencies,
 		totalFunctions: readOwned_src_engine_rules_shared_rule_context(ctx, "functions").length,
-		dependencyGraph: readOwned_src_engine_rules_shared_rule_context(ctx, "dependencyGraph"),
+		dependencyGraph: readOwned_src_engine_rules_shared_rule_context(ctx, "dependencyGraph")
 	};
 }
 
 function detectCircularDependencies(
 	functions: FunctionInfo[],
-	callGraph: Map<string, CallSiteInfo[]>,
+	callGraph: Map<string, CallSiteInfo[]>
 ): string[][] {
 	const names = new Set(functions.map((f) => readOwned_src_engine_types(f, "name")));
 
@@ -75,7 +75,7 @@ export function buildRuleContext(parsedFile: ParsedFile): RuleContext {
 	const callGraph = buildCallGraph(
 		new Set(functions.map((f) => readOwned_src_engine_types(f, "name"))),
 		sourceFile,
-		moduleScopeCalls,
+		moduleScopeCalls
 	);
 
 	const dependencyGraph = callGraphToDependencyMap(callGraph);
@@ -85,7 +85,7 @@ export function buildRuleContext(parsedFile: ParsedFile): RuleContext {
 		functions,
 		callGraph,
 		dependencyGraph,
-		moduleScopeCalls,
+		moduleScopeCalls
 	};
 }
 

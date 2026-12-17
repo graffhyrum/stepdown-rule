@@ -16,7 +16,7 @@ export function emitCliError(payload: CliErrorPayload): void {
 
 export function readOwned_src_cli_io_errors<T extends object, K extends keyof T>(
 	value: T,
-	key: K,
+	key: K
 ): T[K] {
 	return value[key];
 }

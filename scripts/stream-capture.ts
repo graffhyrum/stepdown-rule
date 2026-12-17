@@ -19,7 +19,7 @@ type WaitWithTimeoutInput = {
 };
 
 export function startStreamCapture(
-	stream: ReadableStream<Uint8Array> | number | null | undefined,
+	stream: ReadableStream<Uint8Array> | number | null | undefined
 ): StreamCapture {
 	if (stream == null || typeof stream === "number") {
 		return { wait: () => Promise.resolve({ ok: true, text: "" }) };
@@ -32,7 +32,7 @@ export function startStreamCapture(
 
 	return {
 		wait: (timeoutMs) =>
-			timeoutMs === null ? finished : waitWithTimeout({ reader, finished, parts, timeoutMs }),
+			timeoutMs === null ? finished : waitWithTimeout({ reader, finished, parts, timeoutMs })
 	};
 }
 
@@ -40,7 +40,7 @@ function waitWithTimeout({
 	reader,
 	finished,
 	parts,
-	timeoutMs,
+	timeoutMs
 }: WaitWithTimeoutInput): Promise<StreamCaptureResult> {
 	return new Promise((resolve) => {
 		let settled = false;
@@ -69,7 +69,7 @@ function waitWithTimeout({
 async function drainReader(
 	reader: ByteStreamReader,
 	decoder: TextDecoder,
-	parts: string[],
+	parts: string[]
 ): Promise<StreamCaptureResult> {
 	try {
 		while (true) {

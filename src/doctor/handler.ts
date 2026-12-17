@@ -7,7 +7,7 @@ import {
 	runHealth,
 	runLs,
 	runRobotDocs,
-	runUndo,
+	runUndo
 } from "./modes";
 
 export async function runDoctor(options: DoctorOptions): Promise<number> {

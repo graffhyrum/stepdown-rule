@@ -3,7 +3,7 @@ import {
 	allowedCount,
 	buildSeedBaseline,
 	pruneMissingKeys,
-	writeBaselineIfChanged,
+	writeBaselineIfChanged
 } from "../baseline/baseline";
 import type { BaselineDocument } from "../types";
 import { buildQualityReport } from "./quality-report";
@@ -36,7 +36,7 @@ export async function evaluateAgainstBaseline(opts: EvaluateOptions): Promise<Ev
 		return {
 			exitCode: 0,
 			report,
-			seedBaseline: buildSeedBaseline(opts.violationCountByFile),
+			seedBaseline: buildSeedBaseline(opts.violationCountByFile)
 		};
 	}
 
@@ -47,7 +47,7 @@ export async function evaluateAgainstBaseline(opts: EvaluateOptions): Promise<Ev
 
 		let next = {
 			...opts.effectiveBaseline,
-			files: { ...readOwned_src_file_contract_types(opts.effectiveBaseline, "files") },
+			files: { ...readOwned_src_file_contract_types(opts.effectiveBaseline, "files") }
 		};
 
 		for (const row of rows) {
@@ -81,7 +81,7 @@ export async function evaluateAgainstBaseline(opts: EvaluateOptions): Promise<Ev
 function buildReportRows(
 	reportKeys: string[],
 	violationCountByFile: Map<string, number>,
-	baseline: BaselineDocument | null,
+	baseline: BaselineDocument | null
 ): QualityReportFile[] {
 	return reportKeys.map((filePath) => {
 		const violations = violationCountByFile.get(filePath) ?? 0;
@@ -94,7 +94,7 @@ function buildReportRows(
 
 export function exitCodeWithoutBaseline(
 	violationCountByFile: Map<string, number>,
-	reportKeys: string[],
+	reportKeys: string[]
 ): number {
 	for (const key of reportKeys) {
 		if ((violationCountByFile.get(key) ?? 0) > 0) return 1;
@@ -105,7 +105,7 @@ export function exitCodeWithoutBaseline(
 
 export function readOwned_src_file_contract_report_evaluate<T extends object, K extends keyof T>(
 	value: T,
-	key: K,
+	key: K
 ): T[K] {
 	return value[key];
 }

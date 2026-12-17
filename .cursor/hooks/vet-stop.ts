@@ -17,7 +17,7 @@ import {
 	StopHookOutputSchema,
 	blockStopOutput,
 	parseHookPayload,
-	shouldRunStopGate,
+	shouldRunStopGate
 } from "./hook-schema";
 const MAX_OUTPUT_CHARS = 12000;
 const MAX_STDIN_CHARS = 8192;
@@ -30,8 +30,8 @@ const ROOT_CODE_FILES = new Set([
 	"package.json",
 	"tsconfig.json",
 	"tsconfig.types.json",
-	".oxlintrc.json",
-	"bunfig.toml",
+	".oxlintrc.jsonc",
+	"bunfig.toml"
 ]);
 if (import.meta.main) {
 	await main();
@@ -73,8 +73,8 @@ export async function main(): Promise<void> {
 		console.error("[vet-stop] vet run failed", error);
 		emit(
 			blockStopOutput(
-				buildFollowup(1, "", error instanceof Error ? error.message : String(error), commandLabel),
-			),
+				buildFollowup(1, "", error instanceof Error ? error.message : String(error), commandLabel)
+			)
 		);
 	}
 }
@@ -83,7 +83,7 @@ async function hasRelevantCodeChanges(): Promise<boolean> {
 		const proc = Bun.spawn(["git", "status", "--porcelain", "--untracked-files=all"], {
 			cwd: process.cwd(),
 			stdout: "pipe",
-			stderr: "pipe",
+			stderr: "pipe"
 		});
 		const [stdout, exitCode] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
 		if (exitCode !== 0) {
@@ -120,7 +120,7 @@ export function buildFollowup(
 	exitCode: number,
 	stdout: string,
 	stderr: string,
-	commandLabel = "bun vet",
+	commandLabel = "bun vet"
 ): string {
 	const combined = [stdout, stderr]
 		.filter((s) => s.trim().length > 0)
@@ -135,7 +135,7 @@ export function buildFollowup(
 		"",
 		"```text",
 		truncated,
-		"```",
+		"```"
 	].join("\n");
 	return scrubEnvSecrets(message, process.env);
 }
@@ -149,7 +149,7 @@ async function runVet(): Promise<{
 		cwd: process.cwd(),
 		stdout: "pipe",
 		stderr: "pipe",
-		env: process.env,
+		env: process.env
 	});
 	const timer = setTimeout(() => {
 		proc.kill();
@@ -158,7 +158,7 @@ async function runVet(): Promise<{
 		const [stdout, stderr, exitCode] = await Promise.all([
 			readTail(proc.stdout, MAX_OUTPUT_CHARS),
 			readTail(proc.stderr, MAX_OUTPUT_CHARS),
-			proc.exited,
+			proc.exited
 		]);
 		return { exitCode: exitCode ?? 1, stdout, stderr };
 	} finally {
@@ -167,7 +167,7 @@ async function runVet(): Promise<{
 }
 async function readTail(
 	stream: ReadableStream<Uint8Array> | null,
-	maxChars: number,
+	maxChars: number
 ): Promise<string> {
 	if (!stream) {
 		return "";
@@ -207,7 +207,7 @@ function sanitizeFence(text: string): string {
 }
 export function scrubEnvSecrets(
 	text: string,
-	env: Record<string, string | undefined> = process.env,
+	env: Record<string, string | undefined> = process.env
 ): string {
 	if (env[ENV_SCRUB_ENV] !== "1") {
 		return text;

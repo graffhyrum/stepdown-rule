@@ -16,7 +16,7 @@ export interface FixOutcome {
 export async function applyFixes(
 	ctx: MutateContext,
 	findings: Finding[],
-	dryRun: boolean,
+	dryRun: boolean
 ): Promise<FixOutcome[]> {
 	const outcomes: FixOutcome[] = [];
 
@@ -27,7 +27,7 @@ export async function applyFixes(
 				fmId: readOwned_src_doctor_types(f, "fmId"),
 				fixed: false,
 				skipped: true,
-				reason: "not auto-fixable",
+				reason: "not auto-fixable"
 			});
 
 			continue;
@@ -42,7 +42,7 @@ export async function applyFixes(
 					fmId: readOwned_src_doctor_types(f, "fmId"),
 					fixed: false,
 					skipped: true,
-					reason: "dry-run: would append .doctor/ to .gitignore",
+					reason: "dry-run: would append .doctor/ to .gitignore"
 				});
 
 				continue;
@@ -59,7 +59,7 @@ export async function applyFixes(
 				fmId: readOwned_src_doctor_types(f, "fmId"),
 				fixed: true,
 				skipped: false,
-				action,
+				action
 			});
 		} else if (readOwned_src_doctor_types(f, "fmId") === "stale_runs") {
 			outcomes.push({
@@ -67,7 +67,7 @@ export async function applyFixes(
 				fmId: readOwned_src_doctor_types(f, "fmId"),
 				fixed: false,
 				skipped: true,
-				reason: "use 'doctor gc --before <date> --yes'",
+				reason: "use 'doctor gc --before <date> --yes'"
 			});
 		} else {
 			outcomes.push({
@@ -75,7 +75,7 @@ export async function applyFixes(
 				fmId: readOwned_src_doctor_types(f, "fmId"),
 				fixed: false,
 				skipped: true,
-				reason: "no fixer implemented",
+				reason: "no fixer implemented"
 			});
 		}
 	}
@@ -86,7 +86,7 @@ export async function applyFixes(
 export function gcRuns(
 	before: string,
 	yes: boolean,
-	dryRun = false,
+	dryRun = false
 ): { removed: string[]; refused: boolean } {
 	if (!yes) return { removed: [], refused: true };
 
@@ -128,7 +128,7 @@ export function gcRuns(
 
 export function readOwned_src_doctor_fixers<T extends object, K extends keyof T>(
 	value: T,
-	key: K,
+	key: K
 ): T[K] {
 	return value[key];
 }

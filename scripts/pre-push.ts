@@ -21,7 +21,7 @@ export async function main(options: GateOptions = {}): Promise<number> {
 		timestamp: new Date(finished).toISOString(),
 		hook,
 		durationMs: finished - started,
-		exitCode,
+		exitCode
 	});
 
 	return exitCode;
@@ -29,7 +29,7 @@ export async function main(options: GateOptions = {}): Promise<number> {
 
 async function runVet(
 	spawn: (argv: readonly string[]) => Promise<number>,
-	writeErr: (text: string) => void,
+	writeErr: (text: string) => void
 ): Promise<number> {
 	try {
 		return await spawn(["bun", "run", "vet"]);
@@ -60,7 +60,7 @@ async function spawnVet(argv: readonly string[]): Promise<number> {
 	const proc = Bun.spawn([bin, ...rest], {
 		stdout: "inherit",
 		stderr: "inherit",
-		stdin: "ignore",
+		stdin: "ignore"
 	});
 
 	return proc.exited;

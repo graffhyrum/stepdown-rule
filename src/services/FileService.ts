@@ -23,7 +23,7 @@ export class FileService implements IFileService {
 
 		// glob ignore skips trees when patterns are relative; post-filter covers absolute Windows paths.
 		const results = await Promise.all(
-			expanded.map((p) => glob(p, { ignore: builtInIgnore, windowsPathsNoEscape: true })),
+			expanded.map((p) => glob(p, { ignore: builtInIgnore, windowsPathsNoEscape: true }))
 		);
 
 		const unique = [...new Set(results.flat().map(toPosixPath))].sort((a, b) => a.localeCompare(b));
@@ -90,9 +90,9 @@ function buildIgnore(): string[] {
 }
 
 function assertWriteSafe(filePath: string): void {
-	const segments = resolve(filePath).split(sep);
+	const segments = new Set(resolve(filePath).split(sep));
 
-	if (segments.includes("node_modules") || segments.includes(".git")) {
+	if (segments.has("node_modules") || segments.has(".git")) {
 		throw new Error(`Refusing to write to protected path: ${filePath}`);
 	}
 }

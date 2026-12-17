@@ -28,7 +28,7 @@ export type TargetingInputs = {
 export async function buildFileSelection(
 	inputs: TargetingInputs,
 	literalPaths: string[],
-	fileService: IFileService,
+	fileService: IFileService
 ): Promise<FileSelection> {
 	const mode = resolveSelectionMode(inputs);
 
@@ -38,7 +38,7 @@ export async function buildFileSelection(
 			patterns: [DEFAULT_SCAN_PATTERN],
 			scopedKeys: [],
 			legacyPatternsPresent: false,
-			legacyExpandedEmpty: false,
+			legacyExpandedEmpty: false
 		};
 	}
 
@@ -64,7 +64,7 @@ export async function buildFileSelection(
 		patterns: inputs.legacyPatterns.length > 0 ? inputs.legacyPatterns : [DEFAULT_SCAN_PATTERN],
 		scopedKeys,
 		legacyPatternsPresent: inputs.legacyPatternsPresent,
-		legacyExpandedEmpty,
+		legacyExpandedEmpty
 	};
 }
 
@@ -100,7 +100,7 @@ async function filterScopedKeys(keys: string[]): Promise<string[]> {
 
 export async function discoverFullScanKeys(
 	patterns: string[],
-	fileService: IFileService,
+	fileService: IFileService
 ): Promise<string[]> {
 	const files = await fileService.resolveFiles(patterns);
 
@@ -109,7 +109,7 @@ export async function discoverFullScanKeys(
 
 export function readOwned_src_file_contract_scan_selection<T extends object, K extends keyof T>(
 	value: T,
-	key: K,
+	key: K
 ): T[K] {
 	return value[key];
 }

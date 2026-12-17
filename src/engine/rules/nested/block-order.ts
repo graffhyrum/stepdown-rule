@@ -1,6 +1,9 @@
-import { readOwned_src_engine_graph_ast_utils } from "../../graph/ast-utils";
 import ts from "typescript";
-import { getPosition, isFunctionLike } from "../../graph/ast-utils";
+import {
+	getPosition,
+	isFunctionLike,
+	readOwned_src_engine_graph_ast_utils
+} from "../../graph/ast-utils";
 import { topologicalSort } from "../../graph/algorithms";
 
 export type BlockStmtKind = "logic" | "nestedFunc" | "other";
@@ -41,11 +44,11 @@ export function reorderBlockFromModel(block: ts.Block, sourceFile: ts.SourceFile
 
 	const nestedFuncs = model.stmts.filter(
 		(
-			s,
+			s
 		): s is BlockStmt & {
 			kind: "nestedFunc";
 			name: string;
-		} => s.kind === "nestedFunc" && s.name !== undefined,
+		} => s.kind === "nestedFunc" && s.name !== undefined
 	);
 
 	if (nestedFuncs.length === 0) return null;
@@ -75,7 +78,7 @@ export function reorderBlockFromModel(block: ts.Block, sourceFile: ts.SourceFile
 
 		dependencies.set(
 			name,
-			model.nestedDeps.filter((e) => e.from === name).map((e) => e.to),
+			model.nestedDeps.filter((e) => e.from === name).map((e) => e.to)
 		);
 	}
 
@@ -109,7 +112,7 @@ export function buildBlockOrderModel(block: ts.Block, sourceFile: ts.SourceFile)
 				kind: "nestedFunc",
 				name,
 				node,
-				startLine: readOwned_src_engine_graph_ast_utils(getPosition(sourceFile, node), "line"),
+				startLine: readOwned_src_engine_graph_ast_utils(getPosition(sourceFile, node), "line")
 			});
 
 			continue;
@@ -118,7 +121,7 @@ export function buildBlockOrderModel(block: ts.Block, sourceFile: ts.SourceFile)
 		stmts.push({
 			kind: "logic",
 			node,
-			startLine: readOwned_src_engine_graph_ast_utils(getPosition(sourceFile, node), "line"),
+			startLine: readOwned_src_engine_graph_ast_utils(getPosition(sourceFile, node), "line")
 		});
 	}
 
@@ -155,7 +158,7 @@ export function buildBlockOrderModel(block: ts.Block, sourceFile: ts.SourceFile)
 function collectReferencedNested(
 	stmts: BlockStmt[],
 	nestedNames: Map<string, ts.Node>,
-	sourceFile: ts.SourceFile,
+	sourceFile: ts.SourceFile
 ): Set<string> {
 	const referenced = new Set<string>();
 	const known = new Set(nestedNames.keys());
@@ -179,12 +182,12 @@ function collectReferencedNested(
 function pinUninitializedReached(
 	direct: Set<string>,
 	stmts: BlockStmt[],
-	nestedDeps: NestedFuncEdge[],
+	nestedDeps: NestedFuncEdge[]
 ): Set<string> {
 	const hoisted = new Set(
 		stmts
 			.filter((s) => s.kind === "nestedFunc" && ts.isFunctionDeclaration(s.node))
-			.map((s) => s.name),
+			.map((s) => s.name)
 	);
 
 	const pinned = new Set(direct);
@@ -210,7 +213,7 @@ function collectIdents(
 	node: ts.Node,
 	sourceFile: ts.SourceFile,
 	known: Set<string>,
-	out: Set<string>,
+	out: Set<string>
 ): void {
 	if (ts.isIdentifier(node)) {
 		const text = node.getText(sourceFile);
@@ -277,7 +280,7 @@ function nestedFuncName(stmt: ts.Statement, sourceFile: ts.SourceFile): string |
 
 export function readOwned_src_engine_rules_nested_block_order<T extends object, K extends keyof T>(
 	value: T,
-	key: K,
+	key: K
 ): T[K] {
 	return value[key];
 }

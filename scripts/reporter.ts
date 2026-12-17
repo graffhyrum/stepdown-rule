@@ -65,7 +65,7 @@ export function createReporter(options: ReporterOptions = {}): Reporter {
 		onEvent: (event) => {
 			if (!state.disposed) handleEvent(state, event);
 		},
-		dispose: () => disposeReporter(state),
+		dispose: () => disposeReporter(state)
 	};
 }
 
@@ -90,7 +90,7 @@ function createState(options: ReporterOptions): ReporterState {
 		renderedLineCount: 0,
 		spinnerIndex: 0,
 		cursorHidden: false,
-		disposed: false,
+		disposed: false
 	};
 }
 
@@ -123,13 +123,13 @@ function handleEvent(state: ReporterState, event: GateEvent): void {
 
 function startGate(
 	state: ReporterState,
-	event: Extract<GateEvent, { readonly type: "gate:started" }>,
+	event: Extract<GateEvent, { readonly type: "gate:started" }>
 ): void {
 	state.mode = resolveDisplayMode({
 		requested: state.options.mode,
 		stream: state.stream,
 		env: state.env,
-		stepCount: event.steps.length,
+		stepCount: event.steps.length
 	});
 
 	state.gateStartedAtNs = state.nowNs();
@@ -157,7 +157,7 @@ function startTty(state: ReporterState): void {
 
 function handleStepStarted(
 	state: ReporterState,
-	event: Extract<GateEvent, { readonly type: "step:started" }>,
+	event: Extract<GateEvent, { readonly type: "step:started" }>
 ): void {
 	const row = state.rowsById.get(event.id);
 
@@ -173,7 +173,7 @@ function handleStepStarted(
 
 function handleStepFinished(
 	state: ReporterState,
-	event: Extract<GateEvent, { readonly type: "step:finished" }>,
+	event: Extract<GateEvent, { readonly type: "step:finished" }>
 ): void {
 	const row = state.rowsById.get(event.id);
 
@@ -187,13 +187,13 @@ function handleStepFinished(
 	if (state.mode === "tty") renderTty(state);
 	else if (state.mode === "stream")
 		state.stream.write(
-			`${statusGlyph(event.status)} ${event.label} (${formatDuration(event.durationMs)})\n`,
+			`${statusGlyph(event.status)} ${event.label} (${formatDuration(event.durationMs)})\n`
 		);
 }
 
 function handleStepSkipped(
 	state: ReporterState,
-	event: Extract<GateEvent, { readonly type: "step:skipped" }>,
+	event: Extract<GateEvent, { readonly type: "step:skipped" }>
 ): void {
 	const row = state.rowsById.get(event.id);
 
@@ -225,7 +225,7 @@ function finishGate(state: ReporterState, outcome: GateOutcome): void {
 			outcome,
 			stream: state.stream,
 			stdout: state.stdout,
-			completeFailureOutputStepIds: state.completeFailureOutputStepIds,
+			completeFailureOutputStepIds: state.completeFailureOutputStepIds
 		});
 	} else if (state.mode === "stream") {
 		state.stream.write(`${summary}\n`);
@@ -236,7 +236,7 @@ function finishGate(state: ReporterState, outcome: GateOutcome): void {
 			outcome,
 			stream: state.stream,
 			stdout: state.stdout,
-			completeFailureOutputStepIds: state.completeFailureOutputStepIds,
+			completeFailureOutputStepIds: state.completeFailureOutputStepIds
 		});
 	} else if (!outcome.ok) {
 		writeNotRunSummary(outcome, state.stream);
@@ -245,7 +245,7 @@ function finishGate(state: ReporterState, outcome: GateOutcome): void {
 			outcome,
 			stream: state.stream,
 			stdout: state.stdout,
-			completeFailureOutputStepIds: state.completeFailureOutputStepIds,
+			completeFailureOutputStepIds: state.completeFailureOutputStepIds
 		});
 	}
 }
@@ -259,7 +259,7 @@ function renderTty(state: ReporterState, summary?: string): void {
 		maxWidth: Math.max(20, (state.stream.columns ?? 80) - 1),
 		useColor: state.useColor,
 		renderedLineCount: state.renderedLineCount,
-		summary,
+		summary
 	});
 
 	state.stream.write(frame.output);
@@ -313,7 +313,7 @@ function writeFailures({
 	outcome,
 	stream,
 	stdout,
-	completeFailureOutputStepIds,
+	completeFailureOutputStepIds
 }: {
 	outcome: GateOutcome;
 	stream: WritableTarget;
@@ -343,7 +343,7 @@ function writeNotRunSummary(outcome: GateOutcome, stream: WritableTarget): void 
 
 	const parts = [
 		...(skipped > 0 ? [notRunText(skipped, "skipped")] : []),
-		...(cancelled > 0 ? [notRunText(cancelled, "cancelled")] : []),
+		...(cancelled > 0 ? [notRunText(cancelled, "cancelled")] : [])
 	];
 
 	if (parts.length > 0) stream.write(`vet: ${parts.join(", ")}\n`);
@@ -352,7 +352,7 @@ function writeNotRunSummary(outcome: GateOutcome, stream: WritableTarget): void 
 function writeCapturedOutput(
 	output: string,
 	write: (chunk: string) => unknown,
-	policy: FailureOutputPolicy,
+	policy: FailureOutputPolicy
 ): void {
 	if (policy === "complete") {
 		write(output);
@@ -374,7 +374,7 @@ function writeCapturedOutput(
 		const concise = [
 			...lines.slice(0, FAILURE_OUTPUT_EDGE_LINES),
 			`… ${omitted} lines omitted …`,
-			...lines.slice(-FAILURE_OUTPUT_EDGE_LINES),
+			...lines.slice(-FAILURE_OUTPUT_EDGE_LINES)
 		].join("\n");
 
 		formattedOutput = `${concise}\n`;
@@ -392,7 +392,7 @@ function writeCapturedOutput(
 	const omitted = characters.length - FAILURE_OUTPUT_MAX_CHARACTERS;
 
 	write(
-		`${characters.slice(0, edgeCharacters).join("")}\n… ${omitted} characters omitted …\n${characters.slice(-edgeCharacters).join("")}\n`,
+		`${characters.slice(0, edgeCharacters).join("")}\n… ${omitted} characters omitted …\n${characters.slice(-edgeCharacters).join("")}\n`
 	);
 }
 
@@ -429,13 +429,13 @@ function formatTtyFrame(input: {
 
 	return {
 		output: `${moveUp}${lines.map((line) => `\x1b[2K${line}\n`).join("")}${clearRemainder}`,
-		lineCount: lines.length,
+		lineCount: lines.length
 	};
 }
 
 function summarizeRows(
 	rows: readonly StepRowState[],
-	final: boolean,
+	final: boolean
 ): {
 	readonly rows: readonly StepRowState[];
 	readonly skipped: number;
@@ -446,7 +446,7 @@ function summarizeRows(
 	return {
 		rows: rows.filter((row) => row.status !== "skipped" && row.status !== "cancelled"),
 		skipped: rows.filter((row) => row.status === "skipped").length,
-		cancelled: rows.filter((row) => row.status === "cancelled").length,
+		cancelled: rows.filter((row) => row.status === "cancelled").length
 	};
 }
 
@@ -469,7 +469,7 @@ function formatSummaryLine(outcome: GateOutcome, stepCount: number): string {
 
 function formatLiveHeader(rows: readonly StepRowState[], elapsedMs: number): string {
 	const doneCount = rows.filter(
-		(row) => row.status !== "pending" && row.status !== "running",
+		(row) => row.status !== "pending" && row.status !== "running"
 	).length;
 
 	return `vet: ${doneCount}/${rows.length} checks (${formatDuration(elapsedMs)})`;

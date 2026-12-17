@@ -14,7 +14,7 @@ export const EXIT_CODES: Record<number, string> = {
 	64: "usage error",
 	66: "no input",
 	73: "cannot create output",
-	74: "I/O error",
+	74: "I/O error"
 };
 
 export function buildCapabilities() {
@@ -31,7 +31,7 @@ export function buildCapabilities() {
 			"gitignore_doctor_missing",
 			"no_files_matched",
 			"parse_error",
-			"stale_runs",
+			"stale_runs"
 		],
 		fixers: ["gitignore_doctor_missing"],
 		exitCodes: EXIT_CODES,
@@ -45,8 +45,8 @@ export function buildCapabilities() {
 				"backups/",
 				"stdout.json",
 				"stderr.log",
-				"undo.sh",
-			],
-		},
+				"undo.sh"
+			]
+		}
 	};
 }

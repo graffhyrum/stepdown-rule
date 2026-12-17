@@ -5,8 +5,8 @@ const proc = Bun.spawn(
 	{
 		stdout: "inherit",
 		stderr: "inherit",
-		stdin: "inherit",
-	},
+		stdin: "inherit"
+	}
 );
 
 process.exit(await proc.exited);

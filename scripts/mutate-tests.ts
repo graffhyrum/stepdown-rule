@@ -13,7 +13,7 @@ const proc = Bun.spawn([process.execPath, "test", join(root, "tests", "unified-m
 	cwd: configDir,
 	stdout: "inherit",
 	stderr: "inherit",
-	stdin: "inherit",
+	stdin: "inherit"
 });
 
 process.exit(await proc.exited);

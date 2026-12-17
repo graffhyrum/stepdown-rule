@@ -11,7 +11,7 @@ export type CliRunResult = {
 type WriteFn = typeof process.stdout.write;
 
 /** Picocolors caches color support at import; FORCE_COLOR/TTY can still emit ANSI. */
-const ESC = String.fromCharCode(0x1b);
+const ESC = String.fromCodePoint(0x1b);
 const ANSI_RE = new RegExp(`${ESC}\\[[0-9;]*m`, "g");
 
 export async function runCli(argv: string[]): Promise<CliRunResult> {
@@ -39,7 +39,7 @@ export async function withCapturedIo<T>(
 	fn: () => T | Promise<T>,
 	options: {
 		noColor?: boolean;
-	} = {},
+	} = {}
 ): Promise<{
 	result: T;
 	stdout: string;
@@ -84,7 +84,7 @@ export async function withCapturedIo<T>(
 			result,
 			exitCode: typeof process.exitCode === "number" ? process.exitCode : 0,
 			stdout: joinCapturedOutput(stdoutChunks),
-			stderr: joinCapturedOutput(stderrChunks),
+			stderr: joinCapturedOutput(stderrChunks)
 		};
 	} finally {
 		console.log = originalLog;

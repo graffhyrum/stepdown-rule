@@ -16,7 +16,7 @@ export interface Reporter {
 	reportEarlyFailure(
 		kind: "analyze" | "fix",
 		errors: CliErrorPayload[],
-		options?: AnalyzeReportOptions & FixReportOptions,
+		options?: AnalyzeReportOptions & FixReportOptions
 	): number;
 }
 
@@ -51,7 +51,7 @@ export { createHumanReporter };
 
 export function readOwned_src_engine_rules_shared_reporter<T extends object, K extends keyof T>(
 	value: T,
-	key: K,
+	key: K
 ): T[K] {
 	return value[key];
 }

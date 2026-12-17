@@ -26,26 +26,26 @@ const RULES: Rule[] = [
 		pattern: /\bwaitForTimeout\s*\(/g,
 		message:
 			"AVOID STATIC TIMEOUTS: Use Playwright's auto-waiting and web-first assertions instead of waitForTimeout(). See https://playwright.dev/docs/actionability and https://playwright.dev/docs/best-practices#use-web-first-assertions",
-		severity: "error",
+		severity: "error"
 	},
 	{
 		name: "no-any-types",
 		pattern: /:\s*any\b/g,
 		message: "STRICT MODE: No any types, use ArkType and validator functions.",
-		severity: "error",
+		severity: "error"
 	},
 	{
 		name: "template-literals-only",
 		pattern: /"\s*\+\s*[^"]|\+\s*"[^"]*"/g,
 		message: "TEMPLATE LITERALS ONLY: Use template literal syntax not string concatenation",
-		severity: "error",
+		severity: "error"
 	},
 	{
 		name: "no-static-classes",
 		pattern: /export\s+class\s+\w+Impl/g,
 		message: "AVOID STATIC-ONLY CLASSES: Convert to module functions",
-		severity: "error",
-	},
+		severity: "error"
+	}
 ];
 
 interface CheckLineParams {
@@ -123,7 +123,7 @@ async function scanFile(filePath: string): Promise<Violation[]> {
 			line: thisLine,
 			lineIndex,
 			filePath,
-			violations,
+			violations
 		});
 	}
 
@@ -148,7 +148,7 @@ function checkLineForViolations(params: CheckLineParams): void {
 				line: lineIndex + 1,
 				column: match.index || 0,
 				rule,
-				match: match[0],
+				match: match[0]
 			});
 		}
 	}
@@ -186,10 +186,10 @@ function printViolations(file: string, violations: Violation[]): void {
 function printSummaryReport(
 	totalViolations: number,
 	errorCount: number,
-	warningCount: number,
+	warningCount: number
 ): void {
 	console.log(
-		`📊 Summary: ${totalViolations} violations (${errorCount} errors, ${warningCount} warnings)`,
+		`📊 Summary: ${totalViolations} violations (${errorCount} errors, ${warningCount} warnings)`
 	);
 }
 

@@ -1,11 +1,19 @@
+import type { RenamePair } from "../types";
 import { readOwned_src_file_contract_types } from "../types";
-import { readOwned_src_cli_io_runners } from "../../cli/io/runners";
-import { readOwned_src_file_contract_scan_selection } from "../scan/selection";
-import { readOwned_src_cli_io_errors } from "../../cli/io/errors";
-import { emitCliError, type CliErrorPayload } from "../../cli/io/errors";
-import { buildConfigFromCliSafe } from "../../cli/io/runners";
+import { buildConfigFromCliSafe, readOwned_src_cli_io_runners } from "../../cli/io/runners";
+import {
+	buildFileSelection,
+	type FileSelection,
+	readOwned_src_file_contract_scan_selection,
+	type TargetingInputs
+} from "../scan/selection";
+import {
+	type CliErrorPayload,
+	emitCliError,
+	readOwned_src_cli_io_errors
+} from "../../cli/io/errors";
 import { ExitUsage } from "../../engine/rules/shared/exit-codes";
-import { createReporter, resolveFormat, type Reporter } from "../../engine/rules/shared/reporter";
+import { createReporter, type Reporter, resolveFormat } from "../../engine/rules/shared/reporter";
 import { FileService } from "../../services/FileService";
 import type { Config } from "../../engine/types";
 import { DEFAULT_BASELINE_PATH } from "../baseline/baseline";
@@ -13,8 +21,6 @@ import type { ContractInvocation, ContractRunOptions } from "../contract-runner"
 import { handleFatal } from "./contract-usage";
 import { normalizeBaselineKey } from "../scan/path-key";
 import { readPathLines, readRenamePairs } from "../scan/read-inputs";
-import { buildFileSelection, type FileSelection, type TargetingInputs } from "../scan/selection";
-import type { RenamePair } from "../types";
 
 export type PreparedContract = {
 	command: "analyze" | "fix";
@@ -30,15 +36,13 @@ export type PreparedContract = {
 };
 
 export async function prepareContractRun(
-	invocation: ContractInvocation,
+	invocation: ContractInvocation
 ): Promise<PreparedContract | undefined> {
 	const { command, patterns, options } = invocation;
 	const reportJson = readOwned_src_file_contract_types(options, "report") === "json";
 
 	const reporter = createReporter(
-		readOwned_src_file_contract_types(options, "agentsEnvelope")
-			? "agents"
-			: resolveFormat(options),
+		readOwned_src_file_contract_types(options, "agentsEnvelope") ? "agents" : resolveFormat(options)
 	);
 
 	const agentsCommand =
@@ -59,14 +63,14 @@ export async function prepareContractRun(
 		process.exitCode = reportJson
 			? ExitUsage
 			: reporter.reportEarlyFailure(command, [readOwned_src_cli_io_runners(built, "error")], {
-					command: agentsCommand,
+					command: agentsCommand
 				});
 
 		return undefined;
 	}
 
 	const fileService = new FileService({
-		ignore: readOwned_src_cli_io_runners(built, "config").ignore,
+		ignore: readOwned_src_cli_io_runners(built, "config").ignore
 	});
 
 	const loaded = await loadContractInputs(patterns, options, reportJson, fileService);
@@ -89,7 +93,7 @@ export async function prepareContractRun(
 		baselinePath: readOwned_src_file_contract_types(options, "baseline") ?? DEFAULT_BASELINE_PATH,
 		selection: loaded.selection,
 		renamePairs: loaded.renamePairs,
-		fileService,
+		fileService
 	};
 }
 
@@ -97,7 +101,7 @@ async function loadContractInputs(
 	patterns: string[],
 	options: ContractRunOptions,
 	reportJson: boolean,
-	fileService: FileService,
+	fileService: FileService
 ): Promise<{ selection: FileSelection; renamePairs: RenamePair[] } | undefined> {
 	const literalPaths = await readLiteralPaths(options, reportJson);
 
@@ -108,7 +112,7 @@ async function loadContractInputs(
 		filesFromPresent: Boolean(readOwned_src_file_contract_types(options, "filesFrom")),
 		filesFromEmpty,
 		legacyPatternsPresent: patterns.length > 0,
-		legacyPatterns: patterns,
+		legacyPatterns: patterns
 	};
 
 	const renamePairs = await readRenames(options, reportJson);
@@ -126,7 +130,7 @@ async function loadContractInputs(
 
 async function readLiteralPaths(
 	options: ContractRunOptions,
-	reportJson: boolean,
+	reportJson: boolean
 ): Promise<string[]> {
 	const literalPaths: string[] = [];
 
@@ -144,7 +148,7 @@ async function readLiteralPaths(
 async function readFilesFrom(
 	options: ContractRunOptions,
 	literalPaths: string[],
-	reportJson: boolean,
+	reportJson: boolean
 ): Promise<boolean> {
 	const filesFrom = readOwned_src_file_contract_types(options, "filesFrom");
 
@@ -163,7 +167,7 @@ async function readFilesFrom(
 
 async function readRenames(
 	options: ContractRunOptions,
-	reportJson: boolean,
+	reportJson: boolean
 ): Promise<RenamePair[]> {
 	const renamesFrom = readOwned_src_file_contract_types(options, "renamesFrom");
 
@@ -181,12 +185,12 @@ function reportNoFiles(
 	reportJson: boolean,
 	command: "analyze" | "fix",
 	reporter: Reporter,
-	agentsCommand: string,
+	agentsCommand: string
 ): void {
 	const noFiles: CliErrorPayload = {
 		code: "NO_FILES",
 		message: `No files matched: ${patterns.join(", ")}`,
-		hint: "Quote globs for the shell, e.g. 'src/**/*.ts'. Check --ignore patterns.",
+		hint: "Quote globs for the shell, e.g. 'src/**/*.ts'. Check --ignore patterns."
 	};
 
 	if (reportJson) {
@@ -204,7 +208,7 @@ function reportNoFiles(
 
 export function readOwned_src_file_contract_run_contract_prepare<
 	T extends object,
-	K extends keyof T,
+	K extends keyof T
 >(value: T, key: K): T[K] {
 	return value[key];
 }

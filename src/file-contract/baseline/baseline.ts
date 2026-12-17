@@ -10,7 +10,7 @@ export const DEFAULT_BASELINE_PATH = ".quality/stepdown-rule-baseline.json";
 
 export async function writeBaselineIfChanged(
 	baselinePath: string,
-	doc: BaselineDocument,
+	doc: BaselineDocument
 ): Promise<void> {
 	const next = serializeBaseline(doc);
 	let previous = "";
@@ -30,18 +30,18 @@ export async function writeBaselineIfChanged(
 
 export async function applyRenamesInMemory(
 	baseline: BaselineDocument,
-	pairs: RenamePair[],
+	pairs: RenamePair[]
 ): Promise<BaselineDocument> {
 	const sorted = [...pairs].sort(
 		(a, b) =>
 			comparePath(
 				readOwned_src_file_contract_types(a, "to"),
-				readOwned_src_file_contract_types(b, "to"),
+				readOwned_src_file_contract_types(b, "to")
 			) ||
 			comparePath(
 				readOwned_src_file_contract_types(a, "from"),
-				readOwned_src_file_contract_types(b, "from"),
-			),
+				readOwned_src_file_contract_types(b, "from")
+			)
 	);
 
 	validateRenameGraph(sorted);
@@ -137,7 +137,7 @@ function validateRenameGraph(pairs: RenamePair[]): void {
 	for (const pair of pairs) {
 		toCounts.set(
 			readOwned_src_file_contract_types(pair, "to"),
-			(toCounts.get(readOwned_src_file_contract_types(pair, "to")) ?? 0) + 1,
+			(toCounts.get(readOwned_src_file_contract_types(pair, "to")) ?? 0) + 1
 		);
 
 		if ((toCounts.get(readOwned_src_file_contract_types(pair, "to")) ?? 0) > 1) {
@@ -151,7 +151,7 @@ async function applyRenamePair(files: Record<string, number>, pair: RenamePair):
 
 	if (!toExists) {
 		throw new UsageError(
-			`rename map: to path does not exist: ${readOwned_src_file_contract_types(pair, "to")}`,
+			`rename map: to path does not exist: ${readOwned_src_file_contract_types(pair, "to")}`
 		);
 	}
 
@@ -161,7 +161,7 @@ async function applyRenamePair(files: Record<string, number>, pair: RenamePair):
 
 	if (readOwned_src_file_contract_types(pair, "to") in files) {
 		throw new UsageError(
-			`rename map: to path already has a baseline key: ${readOwned_src_file_contract_types(pair, "to")}`,
+			`rename map: to path already has a baseline key: ${readOwned_src_file_contract_types(pair, "to")}`
 		);
 	}
 
@@ -201,7 +201,7 @@ export function buildSeedBaseline(violationsByFile: Map<string, number>): Baseli
 
 export function pruneMissingKeys(
 	baseline: BaselineDocument,
-	existingKeys: Set<string>,
+	existingKeys: Set<string>
 ): BaselineDocument {
 	const files: Record<string, number> = {};
 
@@ -219,7 +219,7 @@ export async function assertBaselineAbsent(baselinePath: string): Promise<void> 
 }
 
 export function assertBaselinePresent(
-	baseline: BaselineDocument | null,
+	baseline: BaselineDocument | null
 ): asserts baseline is BaselineDocument {
 	if (!baseline) {
 		throw new UsageError("baseline file missing; run a full scan with --seed first");

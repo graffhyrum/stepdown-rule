@@ -5,7 +5,7 @@ import {
 	toStepReport,
 	type FailedStep,
 	type StepReport,
-	type StepResult,
+	type StepResult
 } from "./step-result";
 
 export type RunGateOptions = {
@@ -24,7 +24,7 @@ type PhaseContext = {
 
 export function runGate(
 	steps: readonly GateStep[],
-	options: RunGateOptions = {},
+	options: RunGateOptions = {}
 ): Promise<GateOutcome> {
 	const emit = safeEmitter(options.onEvent);
 	const nowNs = options.nowNs ?? defaultNowNs;
@@ -43,7 +43,7 @@ function reportInvalidPlan(error: string, emit: (event: GateEvent) => void): Gat
 		totalDurationMs: 0,
 		steps: [],
 		failures: [],
-		planError: error,
+		planError: error
 	};
 
 	emit({ type: "gate:finished", outcome });
@@ -68,7 +68,7 @@ async function runValidPlan({ steps, signal, nowNs, emit }: ValidPlanInput): Pro
 		nowNs,
 		emit,
 		reportsById: new Map(),
-		failures: [],
+		failures: []
 	};
 
 	const prepareSteps = steps.filter(isPrepareStep);
@@ -86,7 +86,7 @@ async function runValidPlan({ steps, signal, nowNs, emit }: ValidPlanInput): Pro
 		steps: collectOrderedReports(steps, ctx.reportsById),
 		failures: ctx.failures,
 		aborted: (signal?.aborted ?? false) || (ctx.failures.length === 0 && hasCancelledStep(ctx)),
-		totalDurationMs: nsToMs(nowNs() - gateStartNs),
+		totalDurationMs: nsToMs(nowNs() - gateStartNs)
 	});
 
 	emit({ type: "gate:finished", outcome });
@@ -100,7 +100,7 @@ function canRunConcurrentPhase(ctx: PhaseContext, signal: AbortSignal | undefine
 
 async function runPreparePhase(
 	steps: readonly Extract<GateStep, { readonly kind: "prepare" }>[],
-	ctx: PhaseContext,
+	ctx: PhaseContext
 ): Promise<void> {
 	for (const step of steps) {
 		if (ctx.externalSignal?.aborted) break;
@@ -110,7 +110,7 @@ async function runPreparePhase(
 		const result = await runSingleStep(
 			step,
 			ctx.externalSignal ?? new AbortController().signal,
-			ctx.nowNs,
+			ctx.nowNs
 		);
 
 		recordStepResult(ctx, result);
@@ -121,7 +121,7 @@ async function runPreparePhase(
 
 async function runConcurrentPhase(
 	steps: readonly Extract<GateStep, { readonly kind: "concurrent" }>[],
-	ctx: PhaseContext,
+	ctx: PhaseContext
 ): Promise<void> {
 	if (steps.length === 0) return;
 
@@ -184,7 +184,7 @@ async function runConcurrentPhase(
 async function runSingleStep(
 	step: GateStep,
 	signal: AbortSignal,
-	nowNs: () => number,
+	nowNs: () => number
 ): Promise<StepResult> {
 	const startedAt = nowNs();
 	let outcome;
@@ -196,7 +196,7 @@ async function runSingleStep(
 			kind: "failed" as const,
 			exitCode: EXIT_CODES.unexpectedError,
 			stdout: "",
-			stderr: `${error instanceof Error ? error.message : String(error)}\n`,
+			stderr: `${error instanceof Error ? error.message : String(error)}\n`
 		};
 	}
 
@@ -234,7 +234,7 @@ function markUnstartedSkipped(steps: readonly GateStep[], ctx: PhaseContext): vo
 			id: step.id,
 			label: step.label,
 			status: "skipped",
-			durationMs: 0,
+			durationMs: 0
 		});
 
 		ctx.emit({ type: "step:skipped", id: step.id, label: step.label });
@@ -243,7 +243,7 @@ function markUnstartedSkipped(steps: readonly GateStep[], ctx: PhaseContext): vo
 
 function collectOrderedReports(
 	steps: readonly GateStep[],
-	reportsById: ReadonlyMap<string, StepReport>,
+	reportsById: ReadonlyMap<string, StepReport>
 ): StepReport[] {
 	const reports: StepReport[] = [];
 
@@ -273,7 +273,7 @@ function buildGateOutcome(input: {
 			exitCode: EXIT_CODES.aborted,
 			totalDurationMs: input.totalDurationMs,
 			steps: input.steps,
-			failures: input.failures,
+			failures: input.failures
 		};
 	}
 
@@ -286,7 +286,7 @@ function buildGateOutcome(input: {
 			exitCode: firstFailure.exitCode,
 			totalDurationMs: input.totalDurationMs,
 			steps: input.steps,
-			failures: [firstFailure, ...restFailures],
+			failures: [firstFailure, ...restFailures]
 		};
 	}
 
@@ -294,7 +294,7 @@ function buildGateOutcome(input: {
 		ok: true,
 		exitCode: EXIT_CODES.ok,
 		totalDurationMs: input.totalDurationMs,
-		steps: input.steps,
+		steps: input.steps
 	};
 }
 
@@ -303,7 +303,7 @@ function isPrepareStep(step: GateStep): step is Extract<GateStep, { readonly kin
 }
 
 function isConcurrentStep(
-	step: GateStep,
+	step: GateStep
 ): step is Extract<GateStep, { readonly kind: "concurrent" }> {
 	return step.kind === "concurrent";
 }
@@ -317,7 +317,7 @@ function nsToMs(ns: number): number {
 }
 
 function safeEmitter(
-	onEvent: ((event: GateEvent) => void) | undefined,
+	onEvent: ((event: GateEvent) => void) | undefined
 ): (event: GateEvent) => void {
 	return (event) => {
 		try {

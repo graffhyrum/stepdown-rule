@@ -7,7 +7,7 @@ export type JsonAnalysisResult = Omit<AnalysisResult, "dependencyGraph"> & {
 
 export function sanitizeForJson(
 	results: AnalysisResult[],
-	includeGraph = true,
+	includeGraph = true
 ): JsonAnalysisResult[] {
 	return results.map((r) => ({
 		...r,
@@ -20,17 +20,17 @@ export function sanitizeForJson(
 			function: {
 				...readOwned_src_engine_types(v, "function"),
 				parentFunction: stripAnonymousScope(
-					readOwned_src_engine_types(readOwned_src_engine_types(v, "function"), "parentFunction"),
-				),
+					readOwned_src_engine_types(readOwned_src_engine_types(v, "function"), "parentFunction")
+				)
 			},
 			dependency: {
 				...readOwned_src_engine_types(v, "dependency"),
 				parentFunction: stripAnonymousScope(
-					readOwned_src_engine_types(readOwned_src_engine_types(v, "dependency"), "parentFunction"),
-				),
+					readOwned_src_engine_types(readOwned_src_engine_types(v, "dependency"), "parentFunction")
+				)
 			},
 			message: readOwned_src_engine_types(v, "message"),
-			callSite: readOwned_src_engine_types(v, "callSite"),
+			callSite: readOwned_src_engine_types(v, "callSite")
 		})),
 		nestedFunctionViolations: readOwned_src_engine_types(r, "nestedFunctionViolations").map(
 			(v) => ({
@@ -39,18 +39,18 @@ export function sanitizeForJson(
 				parent: {
 					...readOwned_src_engine_types(v, "parent"),
 					parentFunction: stripAnonymousScope(
-						readOwned_src_engine_types(readOwned_src_engine_types(v, "parent"), "parentFunction"),
-					),
+						readOwned_src_engine_types(readOwned_src_engine_types(v, "parent"), "parentFunction")
+					)
 				},
 				nested: {
 					...readOwned_src_engine_types(v, "nested"),
 					parentFunction: stripAnonymousScope(
-						readOwned_src_engine_types(readOwned_src_engine_types(v, "nested"), "parentFunction"),
-					),
+						readOwned_src_engine_types(readOwned_src_engine_types(v, "nested"), "parentFunction")
+					)
 				},
-				message: readOwned_src_engine_types(v, "message"),
-			}),
-		),
+				message: readOwned_src_engine_types(v, "message")
+			})
+		)
 	}));
 }
 

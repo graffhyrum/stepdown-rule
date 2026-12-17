@@ -10,7 +10,7 @@ coveragePathIgnorePatterns = [
 	".cursor/**",
 	"scripts/**",
 	"node_modules/**",
-	"dist/**",
+	"dist/**"
 ]
 
 [fmt]
@@ -31,5 +31,6 @@ ignorePatterns = [
 	"documents/**",
 	"plans/**",
 	"**/*.md",
-	"**/*.test.ts",
+	"**/*.test.ts"
 ]
+trailingComma = "none"

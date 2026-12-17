@@ -21,9 +21,9 @@ export const stepdownRule = {
 
 		return reorderTopLevelOnly(
 			readOwned_src_services_types(parsedFile, "sourceFile"),
-			readOwned_src_engine_rules_shared_rule_context(ctx, "dependencyGraph"),
+			readOwned_src_engine_rules_shared_rule_context(ctx, "dependencyGraph")
 		);
-	},
+	}
 };
 
 function assertNoModuleScopeConstCallee(ctx: RuleContext): void {
@@ -37,11 +37,11 @@ function assertNoModuleScopeConstCallee(ctx: RuleContext): void {
 
 		const declaredAt = readOwned_src_engine_types(
 			readOwned_src_engine_types(callee, "position"),
-			"line",
+			"line"
 		);
 
 		throw new Error(
-			`Cannot fix module-scope call to ${calledFunction} at line ${readOwned_src_engine_types(callSite, "line")}: ${calledFunction} is a const/let arrow or function expression declared at line ${declaredAt} and would be initialized after the call`,
+			`Cannot fix module-scope call to ${calledFunction} at line ${readOwned_src_engine_types(callSite, "line")}: ${calledFunction} is a const/let arrow or function expression declared at line ${declaredAt} and would be initialized after the call`
 		);
 	}
 }

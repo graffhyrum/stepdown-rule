@@ -1,7 +1,7 @@
 import {
 	ExitConfig,
 	ExitUsage,
-	ExitViolationsOrFixErrors,
+	ExitViolationsOrFixErrors
 } from "../../engine/rules/shared/exit-codes";
 import { UsageError } from "../scan/path-key";
 

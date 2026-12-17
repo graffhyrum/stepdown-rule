@@ -12,15 +12,15 @@ export function findNestedViolations(ctx: RuleContext): NestedFunctionViolation[
 	return findNestedFunctionViolations(
 		readOwned_src_services_types(
 			readOwned_src_engine_rules_shared_rule_context(ctx, "parsedFile"),
-			"sourceFile",
+			"sourceFile"
 		),
-		readOwned_src_engine_rules_shared_rule_context(ctx, "functions"),
+		readOwned_src_engine_rules_shared_rule_context(ctx, "functions")
 	);
 }
 
 export function findNestedFunctionViolations(
 	sourceFile: ts.SourceFile,
-	functions: FunctionInfo[],
+	functions: FunctionInfo[]
 ): NestedFunctionViolation[] {
 	const violations: NestedFunctionViolation[] = [];
 	const functionMap = new Map(functions.map((f) => [readOwned_src_engine_types(f, "name"), f]));
@@ -52,7 +52,7 @@ function visitForNestedViolations(node: ts.Node, context: NestedViolationContext
 		checkFunctionBodyAndProcess(
 			node as ts.ArrowFunction | ts.FunctionExpression,
 			syntheticAnonymousParent(node, sourceFile),
-			context,
+			context
 		);
 	}
 
@@ -79,16 +79,16 @@ function syntheticAnonymousParent(node: ts.Node, sourceFile: ts.SourceFile): Fun
 		position: {
 			...pos,
 			start: node.getStart(),
-			end: node.getEnd(),
+			end: node.getEnd()
 		},
 		isExported: false,
-		parentFunction: null,
+		parentFunction: null
 	};
 }
 
 function processVariableStatement(
 	node: ts.VariableStatement,
-	context: NestedViolationContext,
+	context: NestedViolationContext
 ): void {
 	const { sourceFile, functionMap } = context;
 
@@ -106,7 +106,7 @@ function processVariableStatement(
 				checkFunctionBodyAndProcess(
 					decl.initializer as ts.FunctionLikeDeclaration,
 					funcInfo,
-					context,
+					context
 				);
 			}
 		}
@@ -116,7 +116,7 @@ function processVariableStatement(
 function checkFunctionBodyAndProcess(
 	func: ts.FunctionLikeDeclaration,
 	funcInfo: FunctionInfo,
-	context: NestedViolationContext,
+	context: NestedViolationContext
 ): void {
 	const { sourceFile, functionMap, violations } = context;
 
@@ -135,7 +135,7 @@ function checkFunctionBodyAndProcess(
 			kind: "nested",
 			parent: funcInfo,
 			nested: nestedInfo,
-			message: `Nested function violation: ${nestedName} should appear after all logic in ${readOwned_src_engine_types(funcInfo, "name")}`,
+			message: `Nested function violation: ${nestedName} should appear after all logic in ${readOwned_src_engine_types(funcInfo, "name")}`
 		});
 	}
 
@@ -143,7 +143,7 @@ function checkFunctionBodyAndProcess(
 		if (readOwned_src_engine_rules_nested_block_order(stmt, "kind") !== "nestedFunc") continue;
 
 		const nestedFunc = extractNestedFunctionLike(
-			readOwned_src_engine_rules_nested_block_order(stmt, "node"),
+			readOwned_src_engine_rules_nested_block_order(stmt, "node")
 		);
 
 		if (!nestedFunc) continue;

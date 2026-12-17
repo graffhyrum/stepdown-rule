@@ -19,7 +19,7 @@ export async function mutate(
 	ctx: MutateContext,
 	targetPath: string,
 	op: string,
-	apply: (current: string) => string,
+	apply: (current: string) => string
 ): Promise<ActionRecord> {
 	if (!isPathAllowed(targetPath, ctx.allowedRoots)) {
 		throw new Error(`mutate refused: path outside allowed roots: ${targetPath}`);
@@ -70,7 +70,7 @@ export async function mutate(
 		beforeHash,
 		afterHash,
 		timestamp: new Date().toISOString(),
-		runId: ctx.runId,
+		runId: ctx.runId
 	};
 
 	// Log before writing: a changed target always has its action, and undo skips
@@ -91,7 +91,7 @@ async function appendLine(path: string, line: string): Promise<void> {
 			const f = Bun.file(path);
 
 			return (await f.exists()) ? await f.text() : "";
-		})()) + line,
+		})()) + line
 	);
 }
 
@@ -122,7 +122,7 @@ export function ensureDir(path: string): void {
 }
 
 export async function acquireLock(
-	lockPath: string,
+	lockPath: string
 ): Promise<{ release: () => Promise<void> } | null> {
 	try {
 		const handle = await open(lockPath, "wx");
@@ -142,7 +142,7 @@ export async function acquireLock(
 				} catch {
 					// ignore
 				}
-			},
+			}
 		};
 	} catch {
 		return null;
@@ -161,7 +161,7 @@ export function isPathAllowed(targetPath: string, allowedRoots: string[]): boole
 
 export function readOwned_src_doctor_mutate<T extends object, K extends keyof T>(
 	value: T,
-	key: K,
+	key: K
 ): T[K] {
 	return value[key];
 }

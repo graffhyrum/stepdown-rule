@@ -19,7 +19,7 @@ export interface CliOptions {
  */
 export async function prepareFix(
 	patterns: string[],
-	options: CliOptions,
+	options: CliOptions
 ): Promise<
 	| { ok: true; config: Config; fileService: FileService; files: string[] }
 	| { ok: false; errors: CliErrorPayload[] }
@@ -32,7 +32,7 @@ export async function prepareFix(
  */
 export async function prepareAnalyze(
 	patterns: string[],
-	options: CliOptions,
+	options: CliOptions
 ): Promise<
 	| { ok: true; config: Config; fileService: FileService; files: string[] }
 	| { ok: false; errors: CliErrorPayload[] }
@@ -73,14 +73,14 @@ export async function buildConfigFromCliSafe(options: CliOptions): Promise<
 			error: {
 				code: "CONFIG_ERROR",
 				message,
-				hint: "Fix .stepdownrc.json or pass --config with a valid JSON file.",
-			},
+				hint: "Fix .stepdownrc.json or pass --config with a valid JSON file."
+			}
 		};
 	}
 }
 
 export async function buildConfigFromCli(
-	options: CliOptions & { format?: string },
+	options: CliOptions & { format?: string }
 ): Promise<Config> {
 	const fileConfig = await loadConfig(options.config);
 
@@ -96,13 +96,13 @@ export async function buildConfigFromCli(
 	return {
 		ignore: options.ignore ?? fileConfig.ignore,
 		json,
-		enabledRuleIds,
+		enabledRuleIds
 	};
 }
 
 export async function resolvePatterns(
 	fileService: IFileService,
-	patterns: string[],
+	patterns: string[]
 ): Promise<
 	| {
 			files: string[];
@@ -118,8 +118,8 @@ export async function resolvePatterns(
 			error: {
 				code: "NO_FILES",
 				message: `No files matched: ${patterns.join(", ")}`,
-				hint: "Quote globs for the shell, e.g. 'src/**/*.ts'. Check --ignore patterns.",
-			},
+				hint: "Quote globs for the shell, e.g. 'src/**/*.ts'. Check --ignore patterns."
+			}
 		};
 	}
 
@@ -130,7 +130,7 @@ export async function runAnalyze(
 	patterns: string[],
 	config: Config,
 	fileService?: IFileService,
-	resolvedFiles?: string[],
+	resolvedFiles?: string[]
 ): Promise<AnalysisResult[]> {
 	const service = fileService ?? new FileService({ ignore: config.ignore });
 
@@ -139,7 +139,7 @@ export async function runAnalyze(
 		config,
 		fileService: service,
 		mode: "analyze",
-		resolvedFiles,
+		resolvedFiles
 	});
 
 	return analysisResults;
@@ -149,7 +149,7 @@ export async function runFix(
 	patterns: string[],
 	config: Config,
 	fileService?: IFileService,
-	fixOptions: Pick<FixFilesParams, "dryRun" | "resolvedFiles"> = {},
+	fixOptions: Pick<FixFilesParams, "dryRun" | "resolvedFiles"> = {}
 ): Promise<FixResult[]> {
 	const service = fileService ?? new FileService({ ignore: config.ignore });
 
@@ -159,7 +159,7 @@ export async function runFix(
 		fileService: service,
 		mode: "fix",
 		resolvedFiles: readOwned_src_engine_fixer(fixOptions, "resolvedFiles"),
-		dryRun: readOwned_src_engine_fixer(fixOptions, "dryRun"),
+		dryRun: readOwned_src_engine_fixer(fixOptions, "dryRun")
 	});
 
 	return fixResults;
@@ -167,7 +167,7 @@ export async function runFix(
 
 export function readOwned_src_cli_io_runners<T extends object, K extends keyof T>(
 	value: T,
-	key: K,
+	key: K
 ): T[K] {
 	return value[key];
 }

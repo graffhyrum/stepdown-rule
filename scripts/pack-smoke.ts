@@ -7,7 +7,7 @@ const repoRoot = resolve(import.meta.dir, "..");
 const importCheck = [
 	'import * as stepdown from "@graffhyrum/stepdown-rule";',
 	'if (typeof stepdown.analyzeFiles !== "function") process.exit(1);',
-	"",
+	""
 ].join("\n");
 
 if (import.meta.main) {
@@ -38,7 +38,7 @@ async function main(): Promise<number> {
 
 		await Bun.write(
 			join(dir, "package.json"),
-			`${JSON.stringify({ name: "stepdown-pack-smoke", private: true })}\n`,
+			`${JSON.stringify({ name: "stepdown-pack-smoke", private: true })}\n`
 		);
 
 		const installed = await run(dir, ["npm", "install", "--no-audit", "--no-fund", tarball]);
@@ -83,7 +83,7 @@ async function capture(cwd: string, argv: string[]): Promise<Captured> {
 	const [stdout, stderr, code] = await Promise.all([
 		new Response(proc.stdout).text(),
 		new Response(proc.stderr).text(),
-		proc.exited,
+		proc.exited
 	]);
 
 	return { code, stdout, stderr };

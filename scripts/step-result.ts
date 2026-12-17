@@ -55,7 +55,7 @@ export function toStepReport(result: StepResult): StepReport {
 		id: result.id,
 		label: result.label,
 		status: result.status,
-		durationMs: result.durationMs,
+		durationMs: result.durationMs
 	};
 }
 

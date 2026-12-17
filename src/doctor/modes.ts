@@ -12,7 +12,7 @@ import {
 	exitCodeAt,
 	printJson,
 	restoreUndoActions,
-	runIdFromArg,
+	runIdFromArg
 } from "./support/mode-io";
 import { diagnose, detectContextFor, needsFixLock } from "./support/mode-diagnose";
 
@@ -29,7 +29,7 @@ export async function runHealth(options: DoctorOptions): Promise<number> {
 		cwd: process.cwd(),
 		patterns: ["src/**/*.ts"],
 		quick: true,
-		online: readOwned_src_doctor_types(options, "online"),
+		online: readOwned_src_doctor_types(options, "online")
 	});
 
 	const unhealthy = findings.some(isBlockingSeverity);

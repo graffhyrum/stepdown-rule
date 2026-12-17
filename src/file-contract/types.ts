@@ -54,7 +54,7 @@ export type ContractRunOptions = {
 
 export function readOwned_src_file_contract_types<T extends object, K extends keyof T>(
 	value: T,
-	key: K,
+	key: K
 ): T[K] {
 	return value[key];
 }

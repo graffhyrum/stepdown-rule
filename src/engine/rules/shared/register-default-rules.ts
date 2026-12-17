@@ -10,7 +10,7 @@ export function registerDefaultRules(registry?: RuleRegistry): void {
 	const target: RuleRegistry = registry ?? { register, list, getEnabled, clear };
 
 	const existing = new Set(
-		target.list().map((r) => readOwned_src_engine_rules_shared_rule_context(r, "id")),
+		target.list().map((r) => readOwned_src_engine_rules_shared_rule_context(r, "id"))
 	);
 
 	if (!existing.has(stepdownRule.id)) {

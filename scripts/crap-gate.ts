@@ -11,13 +11,13 @@ const proc = Bun.spawn(
 		"src/**/*.ts",
 		"--exclude",
 		"**/*.test.ts",
-		"--quiet",
+		"--quiet"
 	],
 	{
 		stdout: "inherit",
 		stderr: "inherit",
-		stdin: "inherit",
-	},
+		stdin: "inherit"
+	}
 );
 
 process.exit(await proc.exited);

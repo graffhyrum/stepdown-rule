@@ -1,7 +1,5 @@
 import { readOwned_src_file_contract_types } from "../types";
 import { readOwned_src_file_contract_run_contract_prepare } from "./contract-prepare";
-import { readOwned_src_file_contract_scan_selection } from "../scan/selection";
-import { readOwned_src_file_contract_report_evaluate } from "../report/evaluate";
 import { readOwned_src_engine_rules_shared_reporter } from "../../engine/rules/shared/reporter";
 import { runAnalyze, runFix } from "../../cli/io/runners";
 import type { Reporter } from "../../engine/rules/shared/reporter";
@@ -11,15 +9,22 @@ import {
 	assertBaselineAbsent,
 	assertBaselinePresent,
 	readBaselineFile,
-	writeBaselineIfChanged,
+	writeBaselineIfChanged
 } from "../baseline/baseline";
 import type { PreparedContract } from "./contract-prepare";
 import { handleFatal } from "./contract-usage";
-import { evaluateAgainstBaseline, exitCodeWithoutBaseline } from "../report/evaluate";
 import { printQualityReport } from "../report/quality-report";
-import { discoverFullScanKeys } from "../scan/selection";
+import {
+	discoverFullScanKeys,
+	readOwned_src_file_contract_scan_selection
+} from "../scan/selection";
 import type { BaselineDocument } from "../types";
 import { buildViolationCountMap } from "../report/violation-count";
+import {
+	evaluateAgainstBaseline,
+	exitCodeWithoutBaseline,
+	readOwned_src_file_contract_report_evaluate
+} from "../report/evaluate";
 
 export async function executeContractRun(prepared: PreparedContract): Promise<void> {
 	const { options, reportJson, baselinePath, selection, fileService } = prepared;
@@ -41,7 +46,7 @@ export async function executeContractRun(prepared: PreparedContract): Promise<vo
 		const effectiveBaseline = await baselineAfterRenames(
 			baselineOnDisk,
 			readOwned_src_file_contract_run_contract_prepare(prepared, "renamePairs"),
-			reportJson,
+			reportJson
 		);
 
 		const reportKeys = await reportKeysFor(selection, fileService);
@@ -62,7 +67,7 @@ export async function executeContractRun(prepared: PreparedContract): Promise<vo
 			reportKeys,
 			violationCountByFile,
 			analysisResults,
-			fixResults,
+			fixResults
 		});
 	} catch (error) {
 		handleFatal(error, reportJson);
@@ -71,7 +76,7 @@ export async function executeContractRun(prepared: PreparedContract): Promise<vo
 
 async function readBaseline(
 	baselinePath: string,
-	reportJson: boolean,
+	reportJson: boolean
 ): Promise<BaselineDocument | null> {
 	try {
 		return await readBaselineFile(baselinePath);
@@ -83,7 +88,7 @@ async function readBaseline(
 async function baselineAfterRenames(
 	baselineOnDisk: BaselineDocument | null,
 	renamePairs: PreparedContract["renamePairs"],
-	reportJson: boolean,
+	reportJson: boolean
 ): Promise<BaselineDocument | null> {
 	if (!baselineOnDisk || renamePairs.length === 0) return baselineOnDisk;
 
@@ -96,12 +101,12 @@ async function baselineAfterRenames(
 
 async function reportKeysFor(
 	selection: PreparedContract["selection"],
-	fileService: PreparedContract["fileService"],
+	fileService: PreparedContract["fileService"]
 ): Promise<string[]> {
 	if (readOwned_src_file_contract_scan_selection(selection, "mode") === "full")
 		return discoverFullScanKeys(
 			readOwned_src_file_contract_scan_selection(selection, "patterns"),
-			fileService,
+			fileService
 		);
 
 	return readOwned_src_file_contract_scan_selection(selection, "scopedKeys");
@@ -109,7 +114,7 @@ async function reportKeysFor(
 
 async function analyzeOrFix(
 	prepared: PreparedContract,
-	reportKeys: string[],
+	reportKeys: string[]
 ): Promise<{ analysisResults: AnalysisResult[]; fixResults: FixResult[] | undefined }> {
 	const { command, options, config, fileService, selection } = prepared;
 	const legacyPatterns = readOwned_src_file_contract_scan_selection(selection, "patterns");
@@ -117,25 +122,25 @@ async function analyzeOrFix(
 	if (command === "analyze") {
 		return {
 			analysisResults: await runAnalyze(legacyPatterns, config, fileService, reportKeys),
-			fixResults: undefined,
+			fixResults: undefined
 		};
 	}
 
 	const fixResults = await runFix(legacyPatterns, config, fileService, {
 		resolvedFiles: reportKeys,
-		dryRun: readOwned_src_file_contract_types(options, "dryRun"),
+		dryRun: readOwned_src_file_contract_types(options, "dryRun")
 	});
 
 	return {
 		analysisResults: await runAnalyze(legacyPatterns, config, fileService, reportKeys),
-		fixResults,
+		fixResults
 	};
 }
 
 async function finishSeed(
 	prepared: PreparedContract,
 	reportKeys: string[],
-	violationCountByFile: Map<string, number>,
+	violationCountByFile: Map<string, number>
 ): Promise<void> {
 	const { reportJson, baselinePath, selection } = prepared;
 
@@ -148,9 +153,9 @@ async function finishSeed(
 			updateBaseline: false,
 			seed: true,
 			fullScan: readOwned_src_file_contract_scan_selection(selection, "mode") === "full",
-			baselinePath,
+			baselinePath
 		}),
-		"seedBaseline",
+		"seedBaseline"
 	);
 
 	if (seedDoc) await writeBaselineIfChanged(baselinePath, seedDoc);
@@ -164,13 +169,13 @@ async function finishSeed(
 			updateBaseline: false,
 			seed: false,
 			fullScan: readOwned_src_file_contract_scan_selection(selection, "mode") === "full",
-			baselinePath,
+			baselinePath
 		});
 
 		printQualityReport({
 			...readOwned_src_file_contract_report_evaluate(seeded, "report"),
 			exitCode: 0,
-			ok: true,
+			ok: true
 		});
 
 		process.exit(0);
@@ -188,7 +193,7 @@ async function finishEvaluated(
 		violationCountByFile: Map<string, number>;
 		analysisResults: AnalysisResult[];
 		fixResults: FixResult[] | undefined;
-	},
+	}
 ): Promise<void> {
 	const { options, reportJson, baselinePath, selection, command, reporter, agentsCommand } =
 		prepared;
@@ -201,21 +206,21 @@ async function finishEvaluated(
 		updateBaseline: Boolean(readOwned_src_file_contract_types(options, "updateBaseline")),
 		seed: false,
 		fullScan: readOwned_src_file_contract_scan_selection(selection, "mode") === "full",
-		baselinePath,
+		baselinePath
 	});
 
 	const exitCode = resolveExitCode({
 		baselineOnDisk: context.baselineOnDisk,
 		evaluatedExit: readOwned_src_file_contract_report_evaluate(evaluated, "exitCode"),
 		violationCountByFile: context.violationCountByFile,
-		reportKeys: context.reportKeys,
+		reportKeys: context.reportKeys
 	});
 
 	if (reportJson) {
 		printQualityReport({
 			...readOwned_src_file_contract_report_evaluate(evaluated, "report"),
 			exitCode,
-			ok: exitCode === 0,
+			ok: exitCode === 0
 		});
 
 		process.exit(exitCode);
@@ -229,7 +234,7 @@ async function finishEvaluated(
 		options,
 		agentsCommand,
 		exitCode,
-		baselineOnDisk: context.baselineOnDisk,
+		baselineOnDisk: context.baselineOnDisk
 	});
 }
 
@@ -261,7 +266,7 @@ function emitLegacyOutput(context: {
 		const code = reporter.reportFix(fixResults, {
 			dryRun: readOwned_src_file_contract_types(options, "dryRun"),
 			includeContent: readOwned_src_file_contract_types(options, "includeContent"),
-			command: agentsCommand,
+			command: agentsCommand
 		});
 
 		if (baselineOnDisk) return context.exitCode;
@@ -276,7 +281,7 @@ function emitLegacyOutput(context: {
 	const code = reporter.reportAnalyze(analysisResults, {
 		verbose,
 		includeGraph: readOwned_src_file_contract_types(options, "includeGraph"),
-		command: agentsCommand,
+		command: agentsCommand
 	});
 
 	if (baselineOnDisk) return context.exitCode;

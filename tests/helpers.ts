@@ -12,7 +12,7 @@ import type { AnalysisResult, Config, FixResult } from "../src/engine/types";
 
 export const defaultConfig: Config = {
 	ignore: [],
-	json: false,
+	json: false
 };
 
 /** Same as defaultConfig — fix is mode on Pipeline, not a Config flag. */
@@ -32,7 +32,7 @@ export function defaultRulesRegistry() {
 
 export function parseRuleContext(
 	code: string,
-	filePath = "test.ts",
+	filePath = "test.ts"
 ): {
 	service: InMemoryFileService;
 	ctx: RuleContext;
@@ -58,7 +58,7 @@ export async function withTempFile(
 	code: string,
 	fn: (file: string) => Promise<void>,
 	dirname = `temp-${randomUUID().slice(0, 8)}`,
-	filename = "test.ts",
+	filename = "test.ts"
 ): Promise<void> {
 	const dir = createTempDir(dirname);
 
@@ -92,7 +92,7 @@ export function cleanupTempDir(dir: string): void {
 export async function createTestFile(
 	dir: string,
 	filename: string,
-	content: string,
+	content: string
 ): Promise<string> {
 	const filePath = join(dir, filename);
 
@@ -122,7 +122,7 @@ export function totalViolations(result: AnalysisResult | undefined): number {
  */
 export function fixCode(
 	code: string,
-	config: Config = fixConfig,
+	config: Config = fixConfig
 ): {
 	result: FixResult;
 	after: AnalysisResult;
@@ -136,7 +136,7 @@ export function fixCode(
 		filePath,
 		originalContent: code,
 		enabledRules,
-		service,
+		service
 	});
 
 	registerDefaultRules();

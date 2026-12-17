@@ -3,7 +3,7 @@ import type {
 	CallSite,
 	FunctionInfo,
 	NestedFunctionViolation,
-	StepdownViolation,
+	StepdownViolation
 } from "../../types";
 
 export type Violation = StepdownViolation | NestedFunctionViolation;
@@ -29,7 +29,7 @@ export interface ViolationRule {
 
 export function readOwned_src_engine_rules_shared_rule_context<T extends object, K extends keyof T>(
 	value: T,
-	key: K,
+	key: K
 ): T[K] {
 	return value[key];
 }

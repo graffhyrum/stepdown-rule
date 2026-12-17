@@ -20,7 +20,7 @@ export interface IFileService {
 
 export function readOwned_src_services_types<T extends object, K extends keyof T>(
 	value: T,
-	key: K,
+	key: K
 ): T[K] {
 	return value[key];
 }

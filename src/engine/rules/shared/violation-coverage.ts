@@ -16,7 +16,7 @@ function parent() {
   function nestedHelper() { return "h"; }
   console.log("logic");
   return "done";
-}`,
+}`
 };
 
 export function getViolationFixture(type: ViolationType): string {

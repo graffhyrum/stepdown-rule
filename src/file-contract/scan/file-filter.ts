@@ -3,7 +3,7 @@ import { toPosixPath } from "../../services/file-service-common";
 
 export function shouldProcessExplicitListFile(
 	file: string,
-	excludeName = "stepdown-rule",
+	excludeName = "stepdown-rule"
 ): boolean {
 	return hasExplicitListExtension(file) && !isSelfPath(file, excludeName);
 }

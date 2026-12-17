@@ -9,7 +9,7 @@ registerDefaultRules();
 
 const cases = [
 	["clean", "fixtures/clean.ts"],
-	["stepdown-violation", "fixtures/stepdown-violation.ts"],
+	["stepdown-violation", "fixtures/stepdown-violation.ts"]
 ] as const;
 
 const formats = ["human", "json", "agents"] as const;

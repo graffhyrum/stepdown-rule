@@ -11,7 +11,7 @@ export function main(cwd = process.cwd()): number {
 	const set = Bun.spawnSync(["git", "config", "core.hooksPath", ".githooks"], {
 		cwd,
 		stdout: "inherit",
-		stderr: "inherit",
+		stderr: "inherit"
 	});
 
 	return set.exitCode ?? 1;

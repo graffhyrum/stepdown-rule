@@ -24,7 +24,7 @@ function visitForNestedBlocks(node: ts.Node, sourceFile: ts.SourceFile): ts.Node
 	if (ts.isSourceFile(node)) {
 		return ts.factory.updateSourceFile(
 			node,
-			node.statements.map((s) => visitForNestedBlocks(s, sourceFile) as ts.Statement),
+			node.statements.map((s) => visitForNestedBlocks(s, sourceFile) as ts.Statement)
 		);
 	}
 
@@ -63,7 +63,7 @@ function visitCallExpressionNested(node: ts.CallExpression, sourceFile: ts.Sourc
 
 function visitVariableStatementNested(
 	node: ts.VariableStatement,
-	sourceFile: ts.SourceFile,
+	sourceFile: ts.SourceFile
 ): ts.Node {
 	const newDecls = node.declarationList.declarations.map((d) => {
 		if (!d.initializer) return d;
@@ -81,7 +81,7 @@ function visitVariableStatementNested(
 		? ts.factory.updateVariableStatement(
 				node,
 				node.modifiers,
-				ts.factory.updateVariableDeclarationList(node.declarationList, newDecls),
+				ts.factory.updateVariableDeclarationList(node.declarationList, newDecls)
 			)
 		: node;
 }
@@ -105,7 +105,7 @@ function tryReorderFunctionDeclaration(node: ts.Node, sourceFile: ts.SourceFile)
 		node.typeParameters,
 		node.parameters,
 		node.type,
-		reordered,
+		reordered
 	);
 }
 
@@ -129,7 +129,7 @@ function tryReorderArrowOrFunctionExpr(node: ts.Node, sourceFile: ts.SourceFile)
 			fn.parameters,
 			fn.type,
 			fn.equalsGreaterThanToken,
-			reordered,
+			reordered
 		);
 	}
 
@@ -141,6 +141,6 @@ function tryReorderArrowOrFunctionExpr(node: ts.Node, sourceFile: ts.SourceFile)
 		fn.typeParameters,
 		fn.parameters,
 		fn.type,
-		reordered,
+		reordered
 	);
 }

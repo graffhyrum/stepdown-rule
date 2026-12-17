@@ -26,14 +26,14 @@ interface CircularDepsContext {
  */
 export function topologicalSort(
 	dependencies: Map<string, string[]>,
-	sourceOrder: Map<string, number>,
+	sourceOrder: Map<string, number>
 ): string[] {
 	const visited = new Set<string>();
 	const temp = new Set<string>();
 	const result: string[] = [];
 
 	const names = [...dependencies.keys()].sort(
-		(a, b) => (sourceOrder.get(a) ?? 999) - (sourceOrder.get(b) ?? 999),
+		(a, b) => (sourceOrder.get(a) ?? 999) - (sourceOrder.get(b) ?? 999)
 	);
 
 	for (const name of names) {
@@ -55,7 +55,7 @@ export function topologicalSort(
  */
 export function findAndRemoveLeafFunctions(
 	dependencies: Map<string, string[]>,
-	sourceOrder: Map<string, number>,
+	sourceOrder: Map<string, number>
 ): { leafNames: string[]; remaining: Map<string, string[]> } {
 	const remaining = new Map([...dependencies].map(([k, v]): [string, string[]] => [k, [...v]]));
 	const leafNames: string[] = [];
@@ -81,14 +81,14 @@ export function findAndRemoveLeafFunctions(
  */
 export function detectCircularDependencies(
 	callGraph: Map<string, Array<{ calledFunction: string }>>,
-	functionNames: Set<string>,
+	functionNames: Set<string>
 ): string[][] {
 	const context: CircularDepsContext = {
 		cycles: [],
 		visited: new Set<string>(),
 		recursionStack: new Set<string>(),
 		path: [],
-		callGraph,
+		callGraph
 	};
 
 	for (const funcName of functionNames) {
@@ -114,7 +114,7 @@ function visitDependencyNode(name: string, context: SortContext): void {
 	const deps = context.dependencies.get(name) || [];
 
 	const orderedDeps = [...deps].sort(
-		(a, b) => (context.sourceOrder.get(a) ?? 999) - (context.sourceOrder.get(b) ?? 999),
+		(a, b) => (context.sourceOrder.get(a) ?? 999) - (context.sourceOrder.get(b) ?? 999)
 	);
 
 	for (const dep of orderedDeps) {
