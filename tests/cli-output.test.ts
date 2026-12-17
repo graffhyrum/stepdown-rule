@@ -17,7 +17,7 @@ function fixResult(partial: Partial<FixResult>): FixResult {
 		fixed: false,
 		originalContent: "a",
 		fixedContent: "a",
-		reordered: 0,
+		changes: { functionsReordered: 0, statementsMoved: 0 },
 		errors: [],
 		...partial,
 	};
@@ -30,7 +30,7 @@ test("clean no-op fix results are not failures", () => {
 test("successful rewrite is not a failure", () => {
 	expect(
 		fixResultsIndicateFailure([
-			fixResult({ fixed: true, originalContent: "a", fixedContent: "b", reordered: 1 }),
+			fixResult({ fixed: true, originalContent: "a", fixedContent: "b", changes: { functionsReordered: 1, statementsMoved: 0 } }),
 		]),
 	).toBe(false);
 });
@@ -57,7 +57,7 @@ test("boundedPreview empty when identical", () => {
 
 test("toAgentsFixResults includes content when requested", () => {
 	const results = toAgentsFixResults(
-		[fixResult({ fixed: true, originalContent: "old", fixedContent: "new", reordered: 1 })],
+		[fixResult({ fixed: true, originalContent: "old", fixedContent: "new", changes: { functionsReordered: 1, statementsMoved: 0 } })],
 		{ dryRun: false, includeContent: true },
 	);
 	expect(results[0]?.originalContent).toBe("old");
@@ -67,11 +67,38 @@ test("toAgentsFixResults includes content when requested", () => {
 
 test("toAgentsFixResults dry-run preview without content", () => {
 	const results = toAgentsFixResults(
-		[fixResult({ fixed: true, originalContent: "old\n", fixedContent: "new\n", reordered: 1 })],
+		[fixResult({ fixed: true, originalContent: "old\n", fixedContent: "new\n", changes: { functionsReordered: 1, statementsMoved: 0 } })],
 		{ dryRun: true, includeContent: false },
 	);
 	expect(results[0]?.preview).toBeDefined();
 	expect(results[0]?.originalContent).toBeUndefined();
+});
+
+test("agents fix includes change breakdown and summary", () => {
+	const results = toAgentsFixResults(
+		[
+			fixResult({
+				fixed: true,
+				changes: { functionsReordered: 1, statementsMoved: 2 },
+			}),
+		],
+		{ dryRun: false, includeContent: false },
+	);
+	expect(results[0]?.changes).toEqual({ functionsReordered: 1, statementsMoved: 2 });
+	expect(results[0]?.summary).toBe("1 function reordered, 2 statements moved");
+});
+
+test("human reporter names each change kind", async () => {
+	const { stdout } = await withCapturedIo(() =>
+		createHumanReporter().reportFix([
+			fixResult({
+				file: "x.ts",
+				fixed: true,
+				changes: { functionsReordered: 1, statementsMoved: 2 },
+			}),
+		]),
+	);
+	expect(stdout).toContain("Fixed: x.ts (1 function reordered, 2 statements moved)");
 });
 
 test("human reporter prints fix failures", async () => {

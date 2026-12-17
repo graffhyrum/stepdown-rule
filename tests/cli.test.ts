@@ -341,7 +341,7 @@ test("fix --json emits FixResult array", async () => {
 		const data = JSON.parse(result.stdout) as {
 			file: string;
 			fixed: boolean;
-			reordered: number;
+			changes: { functionsReordered: number; statementsMoved: number };
 			errors: string[];
 		}[];
 		expect(Array.isArray(data)).toBe(true);

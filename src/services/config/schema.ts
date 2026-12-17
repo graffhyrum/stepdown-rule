@@ -36,10 +36,16 @@ export const AgentsFixSummarySchema = type({
 	failed: "number",
 });
 
+export const FixChangesSchema = type({
+	functionsReordered: "number",
+	statementsMoved: "number",
+});
+
 export const AgentsFixResultSchema = type({
 	file: "string",
 	fixed: "boolean",
-	reordered: "number",
+	changes: FixChangesSchema,
+	summary: "string",
 	errors: "string[]",
 	preview: "string?",
 	originalContent: "string?",

@@ -11,6 +11,7 @@ import {
 	fixResultsIndicateFailure,
 	toAgentsFixResults,
 } from "../../../cli/io/output";
+import { formatFixChanges } from "../../../cli/io/change-format";
 import type { AnalysisResult, CallSite, FixResult, FunctionInfo } from "../../types";
 import { ExitSuccess, ExitViolationsOrFixErrors } from "./exit-codes";
 import type { Reporter } from "./reporter";
@@ -188,10 +189,10 @@ function outputFixResults(results: FixResult[], dryRun: boolean): void {
 function formatFixResult(result: FixResult, dryRun: boolean): string {
 	if (readOwned_src_engine_types(result, "fixed")) {
 		const verb = dryRun ? "Would fix" : "Fixed";
+		const summary = formatFixChanges(readOwned_src_engine_types(result, "changes"));
+		const detail = summary ? ` (${summary})` : "";
 
-		return picocolors.green(
-			`✓ ${verb}: ${readOwned_src_engine_types(result, "file")} (reordered ${readOwned_src_engine_types(result, "reordered")} functions)`,
-		);
+		return picocolors.green(`✓ ${verb}: ${readOwned_src_engine_types(result, "file")}${detail}`);
 	}
 
 	const errors = readOwned_src_engine_types(result, "errors")

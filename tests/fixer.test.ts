@@ -25,6 +25,21 @@ function main() { return helper(); }`;
 	);
 });
 
+test("counts exported functions that changed order", () => {
+	const code = `export function callee() { return 1; }
+export function caller() { return callee(); }`;
+	const { result } = fixCode(code);
+	expect(result.changes.functionsReordered).toBe(2);
+});
+
+test("counts non-function statements moved above functions", () => {
+	const code = `export function callee() { return 1; }
+export type Thing = { n: number };
+export function caller() { return callee(); }`;
+	const { result } = fixCode(code);
+	expect(result.changes.statementsMoved).toBe(1);
+});
+
 test("fixes stepdown when callee-only helper is defined first (multiple callers)", () => {
 	const code = `function sharedHelper() { return "ok"; }
 function callerA() { return sharedHelper(); }
@@ -51,7 +66,7 @@ test("does not modify files with no violations", () => {
 function helper() { return "helper"; }`;
 	const { result, fixedContent } = fixCode(code);
 	expect(result.fixed).toBe(false);
-	expect(result.reordered).toBe(0);
+	expect(result.changes).toEqual({ functionsReordered: 0, statementsMoved: 0 });
 	expect(fixedContent).toBe(code);
 });
 
@@ -148,7 +163,7 @@ test("returns empty for non-matching patterns", async () => {
 test("handles files with no functions", () => {
 	const { result } = fixCode("const x = 42;\nconsole.log(x);");
 	expect(result.fixed).toBe(false);
-	expect(result.reordered).toBe(0);
+	expect(result.changes).toEqual({ functionsReordered: 0, statementsMoved: 0 });
 });
 
 test("circular dependencies do not throw and keep all symbols", () => {
@@ -317,7 +332,7 @@ function helper(){return 1;}`;
 		service,
 	});
 	expect(result.fixed).toBe(false);
-	expect(result.reordered).toBe(0);
+	expect(result.changes).toEqual({ functionsReordered: 0, statementsMoved: 0 });
 });
 
 test("compliant file fixFileWithRules reports fixed=false", () => {

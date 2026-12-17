@@ -2,6 +2,7 @@ import { readOwned_src_engine_types } from "../../engine/types";
 import { readOwned_src_cli_io_errors } from "./errors";
 import type { CliErrorPayload } from "./errors";
 import { sanitizeForJson, type JsonAnalysisResult } from "./json";
+import { formatFixChanges } from "./change-format";
 import {
 	ExitConfig,
 	ExitInternal,
@@ -10,7 +11,7 @@ import {
 	ExitUsage,
 	ExitViolationsOrFixErrors,
 } from "../../engine/rules/shared/exit-codes";
-import type { AnalysisResult, FixResult } from "../../engine/types";
+import type { AnalysisResult, FixChanges, FixResult } from "../../engine/types";
 
 export const AGENTS_SCHEMA_VERSION = 1;
 
@@ -44,7 +45,8 @@ export interface AgentsFixSummary {
 export interface AgentsFixResult {
 	file: string;
 	fixed: boolean;
-	reordered: number;
+	changes: FixChanges;
+	summary: string;
 	errors: string[];
 	preview?: string;
 	originalContent?: string;
@@ -59,10 +61,12 @@ export function toAgentsFixResults(
 	},
 ): AgentsFixResult[] {
 	return results.map((r) => {
+		const changes = readOwned_src_engine_types(r, "changes");
 		const base: AgentsFixResult = {
 			file: readOwned_src_engine_types(r, "file"),
 			fixed: readOwned_src_engine_types(r, "fixed"),
-			reordered: readOwned_src_engine_types(r, "reordered"),
+			changes,
+			summary: formatFixChanges(changes),
 			errors: readOwned_src_engine_types(r, "errors"),
 		};
 

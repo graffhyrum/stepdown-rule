@@ -42,12 +42,17 @@ export interface AnalysisResult {
 	dependencyGraph: Map<string, string[]>;
 }
 
+export interface FixChanges {
+	functionsReordered: number;
+	statementsMoved: number;
+}
+
 export interface FixResult {
 	file: string;
 	fixed: boolean;
 	originalContent: string;
 	fixedContent: string;
-	reordered: number;
+	changes: FixChanges;
 	errors: string[];
 }
 

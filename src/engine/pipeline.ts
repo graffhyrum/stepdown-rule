@@ -147,7 +147,7 @@ function noOpFixResult(filePath: string, content: string, errors: string[] = [])
 		fixed: false,
 		originalContent: content,
 		fixedContent: content,
-		reordered: 0,
+		changes: { functionsReordered: 0, statementsMoved: 0 },
 		errors,
 	};
 }

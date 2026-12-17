@@ -1,6 +1,6 @@
 import ts from "typescript";
 import { buildRuleContext } from "../../analyzer";
-import { countFunctionMovements } from "../../graph/function-movement";
+import { summarizeChanges } from "../../graph/change-summary";
 import type { ViolationRule } from "./rule-context";
 import type { IFileService } from "../../../services/types";
 import type { FixResult } from "../../types";
@@ -37,7 +37,9 @@ export function fixFileWithRules(params: {
 		fixed,
 		originalContent,
 		fixedContent: content,
-		reordered: fixed ? countFunctionMovements(originalContent, content) : 0,
+		changes: fixed
+			? summarizeChanges(originalContent, content, filePath, service)
+			: { functionsReordered: 0, statementsMoved: 0 },
 		errors: [],
 	};
 }
