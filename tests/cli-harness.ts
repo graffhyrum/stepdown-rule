@@ -51,8 +51,7 @@ export async function withCapturedIo<T>(
 	const previousExitCode = process.exitCode;
 	const previousNoColor = process.env.NO_COLOR;
 	const previousForceColor = process.env.FORCE_COLOR;
-	const originalLog = console.log;
-	const originalError = console.error;
+	const originalConsole = { log: console.log, error: console.error };
 	const originalStdoutWrite = process.stdout.write.bind(process.stdout) as WriteFn;
 	const originalStderrWrite = process.stderr.write.bind(process.stderr) as WriteFn;
 
@@ -87,8 +86,8 @@ export async function withCapturedIo<T>(
 			stderr: joinCapturedOutput(stderrChunks)
 		};
 	} finally {
-		console.log = originalLog;
-		console.error = originalError;
+		console.log = originalConsole.log;
+		console.error = originalConsole.error;
 
 		process.stdout.write = originalStdoutWrite;
 
