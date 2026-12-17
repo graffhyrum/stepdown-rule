@@ -27,13 +27,13 @@ export const seedOption = new Option(
 	"create a baseline from the current violation counts (full scan)"
 );
 
-export function makeFilesOption(): Option {
+export function makeFilesOption() {
 	return new Option("--files <path>", "path to include in a scoped run (repeatable)").argParser(
 		collectPaths
 	);
 }
 
-function collectPaths(value: string, previous: string[]): string[] {
+function collectPaths(value: string, previous: string[]) {
 	return previous.concat([value]);
 }
 

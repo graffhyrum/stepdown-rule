@@ -8,7 +8,7 @@ export const CONTRACT_FLAG_PREFIXES = [
 	"--seed"
 ] as const;
 
-export function argvUsesContractFlags(argv: string[]): boolean {
+export function argvUsesContractFlags(argv: string[]) {
 	return argv.some((arg) =>
 		CONTRACT_FLAG_PREFIXES.some((prefix) => arg === prefix || arg.startsWith(`${prefix}=`))
 	);

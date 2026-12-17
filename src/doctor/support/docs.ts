@@ -1,4 +1,4 @@
-export function robotDocs(): string {
+export function robotDocs() {
 	return `# stepdown-rule doctor — agent handbook
 
 Read-only by default. Never mutates unless --fix is passed.

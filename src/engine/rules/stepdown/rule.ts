@@ -1,16 +1,16 @@
 import { readOwned_src_services_types } from "../../../services/types";
 import { readOwned_src_engine_types } from "../../types";
 import { readOwned_src_engine_rules_shared_rule_context } from "../shared/rule-context";
-import type { RuleContext, Violation } from "../shared/rule-context";
+import type { RuleContext } from "../shared/rule-context";
 import { reorderTopLevelOnly } from "./top-level-reorder";
 import { findStepdownViolations } from "./violation-detector";
 
 export const stepdownRule = {
 	id: "stepdown",
-	analyze(ctx: RuleContext): Violation[] {
+	analyze(ctx: RuleContext) {
 		return findStepdownViolations(ctx);
 	},
-	fix(ctx: RuleContext): string {
+	fix(ctx: RuleContext) {
 		const parsedFile = readOwned_src_engine_rules_shared_rule_context(ctx, "parsedFile");
 
 		if (findStepdownViolations(ctx).length === 0) {
@@ -26,7 +26,7 @@ export const stepdownRule = {
 	}
 };
 
-function assertNoModuleScopeConstCallee(ctx: RuleContext): void {
+function assertNoModuleScopeConstCallee(ctx: RuleContext) {
 	const functions = readOwned_src_engine_rules_shared_rule_context(ctx, "functions");
 	const calls = readOwned_src_engine_rules_shared_rule_context(ctx, "moduleScopeCalls");
 

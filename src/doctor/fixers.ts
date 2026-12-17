@@ -13,11 +13,7 @@ export interface FixOutcome {
 	action?: Awaited<ReturnType<typeof mutate>>;
 }
 
-export async function applyFixes(
-	ctx: MutateContext,
-	findings: Finding[],
-	dryRun: boolean
-): Promise<FixOutcome[]> {
+export async function applyFixes(ctx: MutateContext, findings: Finding[], dryRun: boolean) {
 	const outcomes: FixOutcome[] = [];
 
 	for (const f of findings) {
@@ -83,11 +79,7 @@ export async function applyFixes(
 	return outcomes;
 }
 
-export function gcRuns(
-	before: string,
-	yes: boolean,
-	dryRun = false
-): { removed: string[]; refused: boolean } {
+export function gcRuns(before: string, yes: boolean, dryRun = false) {
 	if (!yes) return { removed: [], refused: true };
 
 	const cutoff = new Date(before).getTime();
@@ -126,9 +118,6 @@ export function gcRuns(
 	return { removed, refused: false };
 }
 
-export function readOwned_src_doctor_fixers<T extends object, K extends keyof T>(
-	value: T,
-	key: K
-): T[K] {
+export function readOwned_src_doctor_fixers<T extends object, K extends keyof T>(value: T, key: K) {
 	return value[key];
 }

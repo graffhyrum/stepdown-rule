@@ -19,6 +19,6 @@ function parent() {
 }`
 };
 
-export function getViolationFixture(type: ViolationType): string {
+export function getViolationFixture(type: ViolationType) {
 	return FIXTURES[type];
 }

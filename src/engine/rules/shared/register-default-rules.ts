@@ -6,7 +6,7 @@ import { stepdownRule } from "../stepdown/rule";
 registerDefaultRules();
 
 /** Register stepdown + nested. Idempotent: skips ids already present. */
-export function registerDefaultRules(registry?: RuleRegistry): void {
+export function registerDefaultRules(registry?: RuleRegistry) {
 	const target: RuleRegistry = registry ?? { register, list, getEnabled, clear };
 
 	const existing = new Set(

@@ -29,7 +29,7 @@ export async function buildFileSelection(
 	inputs: TargetingInputs,
 	literalPaths: string[],
 	fileService: IFileService
-): Promise<FileSelection> {
+) {
 	const mode = resolveSelectionMode(inputs);
 
 	if (mode === "full") {
@@ -39,7 +39,7 @@ export async function buildFileSelection(
 			scopedKeys: [],
 			legacyPatternsPresent: false,
 			legacyExpandedEmpty: false
-		};
+		} satisfies FileSelection;
 	}
 
 	const raw = new Set<string>(literalPaths.map((p) => normalizeBaselineKey(p)));
@@ -65,10 +65,10 @@ export async function buildFileSelection(
 		scopedKeys,
 		legacyPatternsPresent: inputs.legacyPatternsPresent,
 		legacyExpandedEmpty
-	};
+	} satisfies FileSelection;
 }
 
-export function resolveSelectionMode(inputs: TargetingInputs): SelectionMode {
+export function resolveSelectionMode(inputs: TargetingInputs) {
 	const hasFiles = inputs.filesFlags.length > 0;
 	const hasLegacy = inputs.legacyPatternsPresent;
 	const hasFilesFrom = inputs.filesFromPresent;
@@ -84,7 +84,7 @@ export function resolveSelectionMode(inputs: TargetingInputs): SelectionMode {
 	return "scoped";
 }
 
-async function filterScopedKeys(keys: string[]): Promise<string[]> {
+async function filterScopedKeys(keys: string[]) {
 	const out: string[] = [];
 
 	for (const key of keys) {
@@ -98,10 +98,7 @@ async function filterScopedKeys(keys: string[]): Promise<string[]> {
 	return out;
 }
 
-export async function discoverFullScanKeys(
-	patterns: string[],
-	fileService: IFileService
-): Promise<string[]> {
+export async function discoverFullScanKeys(patterns: string[], fileService: IFileService) {
 	const files = await fileService.resolveFiles(patterns);
 
 	return files.map((f) => normalizeBaselineKey(f));
@@ -110,6 +107,6 @@ export async function discoverFullScanKeys(
 export function readOwned_src_file_contract_scan_selection<T extends object, K extends keyof T>(
 	value: T,
 	key: K
-): T[K] {
+) {
 	return value[key];
 }

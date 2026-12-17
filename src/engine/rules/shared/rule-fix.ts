@@ -16,7 +16,7 @@ export function fixFileWithRules(params: {
 	originalContent: string;
 	enabledRules: ViolationRule[];
 	service: IFileService;
-}): FixResult {
+}) {
 	const { filePath, originalContent, enabledRules, service } = params;
 	let content = originalContent;
 
@@ -41,7 +41,7 @@ export function fixFileWithRules(params: {
 			? summarizeChanges(originalContent, content, filePath, service)
 			: { functionsReordered: 0, statementsMoved: 0 },
 		errors: []
-	};
+	} satisfies FixResult;
 }
 
 /** True when printing both sides yields different text (never raw !== printed). */
@@ -49,13 +49,13 @@ function hasPrintToPrintChange(
 	originalContent: string,
 	candidateContent: string,
 	filePath: string
-): boolean {
+) {
 	if (originalContent === candidateContent) return false;
 
 	return printSource(originalContent, filePath) !== printSource(candidateContent, filePath);
 }
 
-function printSource(content: string, filePath: string): string {
+function printSource(content: string, filePath: string) {
 	return defaultPrinter.printFile(
 		ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest, true)
 	);

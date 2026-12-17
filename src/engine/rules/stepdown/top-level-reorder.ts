@@ -16,14 +16,14 @@ const printer = ts.createPrinter({ newLine: ts.NewLineKind.LineFeed });
 export function reorderTopLevelOnly(
 	sourceFile: ts.SourceFile,
 	dependencyGraph: Map<string, string[]>
-): string {
+) {
 	return printer.printFile(applyTopLevelReorder(sourceFile, dependencyGraph));
 }
 
 export function applyTopLevelReorder(
 	sourceFile: ts.SourceFile,
 	dependencyGraph: Map<string, string[]>
-): ts.SourceFile {
+) {
 	const categorized = categorizeNodes(sourceFile);
 
 	const reorderedFunctions = reorderFunctions(
@@ -41,7 +41,7 @@ function reorderFunctions(
 	functions: FunctionNode[],
 	rawDependencies: Map<string, string[]>,
 	sourceFile: ts.SourceFile
-): FunctionNode[] {
+) {
 	const sourceOrder = new Map<string, number>();
 	const nameToFunc = new Map<string, FunctionNode>();
 

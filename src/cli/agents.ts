@@ -30,7 +30,7 @@ const schemaTargetArgument = new Argument(
 
 const agentsReporter = createReporter("agents");
 
-export function registerAgentsCommand(program: Command): void {
+export function registerAgentsCommand(program: Command) {
 	const agents = new Command("agents");
 
 	agents.description("Agent-optimized commands: stable JSON envelope on stdout");
@@ -121,7 +121,7 @@ export function registerAgentsCommand(program: Command): void {
 	program.addCommand(agents);
 }
 
-function handleAgentsFailure(command: string, error: unknown): void {
+function handleAgentsFailure(command: string, error: unknown) {
 	const payload = internalErrorPayload(error);
 
 	emitCliError(payload);
@@ -141,15 +141,15 @@ function handleAgentsFailure(command: string, error: unknown): void {
 	process.exitCode = exitCodeFromErrors([payload]);
 }
 
-function internalErrorPayload(error: unknown): CliErrorPayload {
+function internalErrorPayload(error: unknown) {
 	return {
 		code: "INTERNAL_ERROR",
 		message: error instanceof Error ? error.message : String(error),
 		hint: "Report this issue with the command and file patterns used."
-	};
+	} satisfies CliErrorPayload;
 }
 
-function runAgentsSchema(target: string): void {
+function runAgentsSchema(target: string) {
 	switch (target) {
 		case "config":
 			process.stdout.write(`${JSON.stringify(FileConfigJsonSchema)}\n`);

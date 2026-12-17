@@ -72,11 +72,7 @@ try {
 	process.exit(1);
 }
 
-async function scanFiles(pattern: string): Promise<{
-	totalViolations: number;
-	errorCount: number;
-	warningCount: number;
-}> {
+async function scanFiles(pattern: string) {
 	const glob = new Glob(pattern);
 	let totalViolations = 0;
 	let errorCount = 0;
@@ -105,7 +101,7 @@ async function scanFiles(pattern: string): Promise<{
 	return { totalViolations, errorCount, warningCount };
 }
 
-async function scanFile(filePath: string): Promise<Violation[]> {
+async function scanFile(filePath: string) {
 	const violations: Violation[] = [];
 
 	const content = await Bun.file(filePath).text();
@@ -130,13 +126,13 @@ async function scanFile(filePath: string): Promise<Violation[]> {
 	return violations;
 }
 
-function shouldExclude(filePath: string): boolean {
+function shouldExclude(filePath: string) {
 	const normalized = filePath.replace(/\\/g, "/");
 
 	return EXCLUDE_PATTERNS.some((p) => normalized.includes(p));
 }
 
-function checkLineForViolations(params: CheckLineParams): void {
+function checkLineForViolations(params: CheckLineParams) {
 	const { line, lineIndex, filePath, violations } = params;
 
 	for (const rule of RULES) {
@@ -154,7 +150,7 @@ function checkLineForViolations(params: CheckLineParams): void {
 	}
 }
 
-function shouldProcessFile(file: string): boolean {
+function shouldProcessFile(file: string) {
 	const isValidExtension =
 		file.endsWith(".ts") || file.endsWith(".tsx") || file.endsWith(".js") || file.endsWith(".jsx");
 
@@ -163,11 +159,11 @@ function shouldProcessFile(file: string): boolean {
 	return isValidExtension && isNotSelf;
 }
 
-function countBySeverity(violations: Violation[], severity: "error" | "warning"): number {
+function countBySeverity(violations: Violation[], severity: "error" | "warning") {
 	return violations.filter((v) => v.rule.severity === severity).length;
 }
 
-function printViolations(file: string, violations: Violation[]): void {
+function printViolations(file: string, violations: Violation[]) {
 	const relativePath = path.relative(process.cwd(), file);
 
 	console.log(`📁 ${relativePath}:`);
@@ -183,11 +179,7 @@ function printViolations(file: string, violations: Violation[]): void {
 	console.log("");
 }
 
-function printSummaryReport(
-	totalViolations: number,
-	errorCount: number,
-	warningCount: number
-): void {
+function printSummaryReport(totalViolations: number, errorCount: number, warningCount: number) {
 	console.log(
 		`📊 Summary: ${totalViolations} violations (${errorCount} errors, ${warningCount} warnings)`
 	);

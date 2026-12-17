@@ -30,6 +30,6 @@ export interface ViolationRule {
 export function readOwned_src_engine_rules_shared_rule_context<T extends object, K extends keyof T>(
 	value: T,
 	key: K
-): T[K] {
+) {
 	return value[key];
 }

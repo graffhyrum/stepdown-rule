@@ -6,7 +6,7 @@ export interface CliErrorPayload {
 	hint?: string;
 }
 
-export function emitCliError(payload: CliErrorPayload): void {
+export function emitCliError(payload: CliErrorPayload) {
 	const parts = [payload.message];
 
 	if (payload.hint) parts.push(`Hint: ${payload.hint}`);
@@ -14,9 +14,6 @@ export function emitCliError(payload: CliErrorPayload): void {
 	console.error(parts.join("\n"));
 }
 
-export function readOwned_src_cli_io_errors<T extends object, K extends keyof T>(
-	value: T,
-	key: K
-): T[K] {
+export function readOwned_src_cli_io_errors<T extends object, K extends keyof T>(value: T, key: K) {
 	return value[key];
 }

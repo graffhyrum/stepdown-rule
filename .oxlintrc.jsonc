@@ -19,7 +19,7 @@
 	},
 	"extends": [
 		"./node_modules/@interfere/landmines/configs/suspicious.json",
-		//		"./node_modules/@interfere/landmines/configs/style.json",
+		"./node_modules/@interfere/landmines/configs/style.json",
 		//		"./node_modules/@interfere/landmines/configs/restriction.json",
 		//    "./node_modules/@interfere/landmines/configs/pedantic.json",
 		"./node_modules/@interfere/landmines/configs/correctness.json"

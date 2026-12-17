@@ -39,7 +39,7 @@ export interface BlockOrderModel {
 	referencedNested: Set<string>;
 }
 
-export function reorderBlockFromModel(block: ts.Block, sourceFile: ts.SourceFile): ts.Block | null {
+export function reorderBlockFromModel(block: ts.Block, sourceFile: ts.SourceFile) {
 	const model = buildBlockOrderModel(block, sourceFile);
 
 	const nestedFuncs = model.stmts.filter(
@@ -101,7 +101,7 @@ export function reorderBlockFromModel(block: ts.Block, sourceFile: ts.SourceFile
 	return ts.factory.createBlock(newStatements, true);
 }
 
-export function buildBlockOrderModel(block: ts.Block, sourceFile: ts.SourceFile): BlockOrderModel {
+export function buildBlockOrderModel(block: ts.Block, sourceFile: ts.SourceFile) {
 	const stmts: BlockStmt[] = [];
 
 	for (const node of block.statements) {
@@ -159,7 +159,7 @@ function collectReferencedNested(
 	stmts: BlockStmt[],
 	nestedNames: Map<string, ts.Node>,
 	sourceFile: ts.SourceFile
-): Set<string> {
+) {
 	const referenced = new Set<string>();
 	const known = new Set(nestedNames.keys());
 
@@ -183,7 +183,7 @@ function pinUninitializedReached(
 	direct: Set<string>,
 	stmts: BlockStmt[],
 	nestedDeps: NestedFuncEdge[]
-): Set<string> {
+) {
 	const hoisted = new Set(
 		stmts
 			.filter((s) => s.kind === "nestedFunc" && ts.isFunctionDeclaration(s.node))
@@ -224,7 +224,7 @@ function collectIdents(
 	ts.forEachChild(node, (child) => collectIdents(child, sourceFile, known, out));
 }
 
-export function detectNestedBeforeLogic(model: BlockOrderModel): string[] {
+export function detectNestedBeforeLogic(model: BlockOrderModel) {
 	let lastLogicLine = 0;
 
 	for (const stmt of model.stmts) {
@@ -248,7 +248,7 @@ export function detectNestedBeforeLogic(model: BlockOrderModel): string[] {
 	return findings;
 }
 
-function nestedFuncName(stmt: ts.Statement, sourceFile: ts.SourceFile): string | null {
+function nestedFuncName(stmt: ts.Statement, sourceFile: ts.SourceFile) {
 	if (ts.isFunctionDeclaration(stmt) && stmt.name) {
 		return stmt.name.getText(sourceFile);
 	}
@@ -281,6 +281,6 @@ function nestedFuncName(stmt: ts.Statement, sourceFile: ts.SourceFile): string |
 export function readOwned_src_engine_rules_nested_block_order<T extends object, K extends keyof T>(
 	value: T,
 	key: K
-): T[K] {
+) {
 	return value[key];
 }

@@ -6,7 +6,7 @@ import { createReporter, type Reporter } from "../engine/rules/shared/reporter";
 export function handleUnexpectedError(
 	error: unknown,
 	reporter: Reporter = createReporter("human")
-): void {
+) {
 	const message = error instanceof Error ? error.message : String(error);
 
 	const payload = {
@@ -26,7 +26,7 @@ export function handleUnexpectedError(
 	}
 }
 
-function agentsCommand(reporter: Reporter, kind: "analyze" | "fix"): string {
+function agentsCommand(reporter: Reporter, kind: "analyze" | "fix") {
 	return readOwned_src_engine_rules_shared_reporter(reporter, "format") === "agents"
 		? `agents/${kind}`
 		: kind;

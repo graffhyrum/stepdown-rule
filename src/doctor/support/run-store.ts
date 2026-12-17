@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { ensureDir, RUNS_DIR } from "../mutate";
 import type { RunPaths } from "../types";
 
-export function computeRunId(targetSha: string): string {
+export function computeRunId(targetSha: string) {
 	const iso = new Date().toISOString().replace(/[:.]/g, "");
 
 	const hash = createHash("sha256")
@@ -15,7 +15,7 @@ export function computeRunId(targetSha: string): string {
 	return `${iso}__${hash}`;
 }
 
-export async function createRun(runId: string): Promise<RunPaths> {
+export async function createRun(runId: string) {
 	const runDir = resolve(RUNS_DIR, runId);
 	const backupsDir = join(runDir, "backups");
 
@@ -33,10 +33,17 @@ export async function createRun(runId: string): Promise<RunPaths> {
 
 	await updateLatestSymlink(runDir);
 
-	return { runId, runDir, backupsDir, actionsPath, reportJsonPath, reportMdPath };
+	return {
+		runId,
+		runDir,
+		backupsDir,
+		actionsPath,
+		reportJsonPath,
+		reportMdPath
+	} satisfies RunPaths;
 }
 
-async function updateLatestSymlink(runDir: string): Promise<void> {
+async function updateLatestSymlink(runDir: string) {
 	const latest = resolve(".doctor", "latest");
 
 	try {
@@ -54,7 +61,7 @@ async function updateLatestSymlink(runDir: string): Promise<void> {
 	}
 }
 
-export async function listRuns(): Promise<string[]> {
+export async function listRuns() {
 	let entries: string[];
 
 	try {
@@ -72,7 +79,7 @@ export async function listRuns(): Promise<string[]> {
 	return withMtime.sort((a, b) => b.mtime - a.mtime).map((x) => x.name);
 }
 
-export async function readActions(runDir: string): Promise<Array<Record<string, unknown>>> {
+export async function readActions(runDir: string) {
 	const p = join(runDir, "actions.jsonl");
 
 	if (!(await Bun.file(p).exists())) return [];

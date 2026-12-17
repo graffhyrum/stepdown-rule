@@ -18,11 +18,9 @@ type WaitWithTimeoutInput = {
 	readonly timeoutMs: number;
 };
 
-export function startStreamCapture(
-	stream: ReadableStream<Uint8Array> | number | null | undefined
-): StreamCapture {
+export function startStreamCapture(stream: ReadableStream<Uint8Array> | number | null | undefined) {
 	if (stream == null || typeof stream === "number") {
-		return { wait: () => Promise.resolve({ ok: true, text: "" }) };
+		return { wait: () => Promise.resolve({ ok: true, text: "" }) } satisfies StreamCapture;
 	}
 
 	const parts: string[] = [];
@@ -33,16 +31,11 @@ export function startStreamCapture(
 	return {
 		wait: (timeoutMs) =>
 			timeoutMs === null ? finished : waitWithTimeout({ reader, finished, parts, timeoutMs })
-	};
+	} satisfies StreamCapture;
 }
 
-function waitWithTimeout({
-	reader,
-	finished,
-	parts,
-	timeoutMs
-}: WaitWithTimeoutInput): Promise<StreamCaptureResult> {
-	return new Promise((resolve) => {
+function waitWithTimeout({ reader, finished, parts, timeoutMs }: WaitWithTimeoutInput) {
+	return new Promise<StreamCaptureResult>((resolve) => {
 		let settled = false;
 		let timer: ReturnType<typeof setTimeout>;
 
@@ -73,11 +66,7 @@ function waitWithTimeout({
 	});
 }
 
-async function drainReader(
-	reader: ByteStreamReader,
-	decoder: TextDecoder,
-	parts: string[]
-): Promise<StreamCaptureResult> {
+async function drainReader(reader: ByteStreamReader, decoder: TextDecoder, parts: string[]) {
 	try {
 		while (true) {
 			const { done, value } = await reader.read();
@@ -91,8 +80,8 @@ async function drainReader(
 
 		if (tail.length > 0) parts.push(tail);
 
-		return { ok: true, text: parts.join("") };
+		return { ok: true, text: parts.join("") } satisfies StreamCaptureResult;
 	} catch (error) {
-		return { ok: false, text: parts.join(""), error };
+		return { ok: false, text: parts.join(""), error } satisfies StreamCaptureResult;
 	}
 }

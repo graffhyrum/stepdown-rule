@@ -4,7 +4,7 @@ import type { RenamePair } from "../types";
 
 const UTF8_BOM = "\uFEFF";
 
-export async function readPathLines(source: string, label: string): Promise<string[]> {
+export async function readPathLines(source: string, label: string) {
 	const text = source === "-" ? await readStdinUtf8() : await readFileUtf8(source, label);
 
 	if (text.startsWith(UTF8_BOM)) {
@@ -33,7 +33,7 @@ export async function readPathLines(source: string, label: string): Promise<stri
 	return paths;
 }
 
-export async function readRenamePairs(source: string, label: string): Promise<RenamePair[]> {
+export async function readRenamePairs(source: string, label: string) {
 	const text = source === "-" ? await readStdinUtf8() : await readFileUtf8(source, label);
 
 	if (text.startsWith(UTF8_BOM)) {
@@ -63,7 +63,7 @@ export async function readRenamePairs(source: string, label: string): Promise<Re
 	return pairs;
 }
 
-async function readFileUtf8(filePath: string, label: string): Promise<string> {
+async function readFileUtf8(filePath: string, label: string) {
 	try {
 		return await Bun.file(filePath).text();
 	} catch {
@@ -71,7 +71,7 @@ async function readFileUtf8(filePath: string, label: string): Promise<string> {
 	}
 }
 
-async function readStdinUtf8(): Promise<string> {
+async function readStdinUtf8() {
 	const chunks: Uint8Array[] = [];
 	const reader = Bun.stdin.stream().getReader();
 
@@ -96,7 +96,7 @@ async function readStdinUtf8(): Promise<string> {
 	return new TextDecoder("utf-8", { fatal: true }).decode(buf);
 }
 
-export async function pathExists(filePath: string): Promise<boolean> {
+export async function pathExists(filePath: string) {
 	try {
 		await fs.access(filePath);
 

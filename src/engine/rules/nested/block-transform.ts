@@ -4,11 +4,11 @@ import { reorderBlockFromModel } from "./block-order";
 
 const printer = ts.createPrinter({ newLine: ts.NewLineKind.LineFeed });
 
-export function applyNestedOnly(sourceFile: ts.SourceFile): string {
+export function applyNestedOnly(sourceFile: ts.SourceFile) {
 	return printer.printFile(transformNestedBlocks(sourceFile));
 }
 
-export function transformNestedBlocks(sourceFile: ts.SourceFile): ts.SourceFile {
+export function transformNestedBlocks(sourceFile: ts.SourceFile) {
 	return visitForNestedBlocks(sourceFile, sourceFile) as ts.SourceFile;
 }
 
@@ -47,7 +47,7 @@ function visitForNestedBlocks(node: ts.Node, sourceFile: ts.SourceFile): ts.Node
 	return node;
 }
 
-function visitCallExpressionNested(node: ts.CallExpression, sourceFile: ts.SourceFile): ts.Node {
+function visitCallExpressionNested(node: ts.CallExpression, sourceFile: ts.SourceFile) {
 	const newArgs = node.arguments.map((arg) => {
 		if (!isFunctionLike(arg)) return arg;
 
@@ -61,10 +61,7 @@ function visitCallExpressionNested(node: ts.CallExpression, sourceFile: ts.Sourc
 		: node;
 }
 
-function visitVariableStatementNested(
-	node: ts.VariableStatement,
-	sourceFile: ts.SourceFile
-): ts.Node {
+function visitVariableStatementNested(node: ts.VariableStatement, sourceFile: ts.SourceFile) {
 	const newDecls = node.declarationList.declarations.map((d) => {
 		if (!d.initializer) return d;
 
@@ -86,7 +83,7 @@ function visitVariableStatementNested(
 		: node;
 }
 
-function tryReorderFunctionDeclaration(node: ts.Node, sourceFile: ts.SourceFile): ts.Node | null {
+function tryReorderFunctionDeclaration(node: ts.Node, sourceFile: ts.SourceFile) {
 	if (!(ts.isFunctionDeclaration(node) && node.body && ts.isBlock(node.body))) return null;
 
 	const body = node.body;
@@ -109,7 +106,7 @@ function tryReorderFunctionDeclaration(node: ts.Node, sourceFile: ts.SourceFile)
 	);
 }
 
-function tryReorderArrowOrFunctionExpr(node: ts.Node, sourceFile: ts.SourceFile): ts.Node | null {
+function tryReorderArrowOrFunctionExpr(node: ts.Node, sourceFile: ts.SourceFile) {
 	if (!isFunctionLike(node)) return null;
 
 	const fn = node as ts.ArrowFunction | ts.FunctionExpression;

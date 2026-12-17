@@ -7,13 +7,13 @@ import { formatJsonSchema } from "./format-json-schema";
 
 await emitSchemasAndBundles();
 
-export async function emitSchemasAndBundles(): Promise<void> {
+export async function emitSchemasAndBundles() {
 	await emitJsBundles();
 
 	await Promise.all([copyConfigSources(), writeJsonSchemas()]);
 }
 
-async function emitJsBundles(): Promise<void> {
+async function emitJsBundles() {
 	await Bun.build({
 		entrypoints: ["src/index.ts", "src/cli.ts"],
 		outdir: "./dist",
@@ -23,7 +23,7 @@ async function emitJsBundles(): Promise<void> {
 	});
 }
 
-async function copyConfigSources(): Promise<void> {
+async function copyConfigSources() {
 	const [schemaText, loaderText] = await Promise.all([
 		Bun.file("./src/services/config/schema.ts").text(),
 		Bun.file("./src/services/config/loader.ts").text()
@@ -35,7 +35,7 @@ async function copyConfigSources(): Promise<void> {
 	]);
 }
 
-async function writeJsonSchemas(): Promise<void> {
+async function writeJsonSchemas() {
 	const [config, analyze, fix] = await Promise.all([
 		formatJsonSchema(FileConfigJsonSchema),
 		formatJsonSchema(AgentsAnalyzeEnvelopeJsonSchema),

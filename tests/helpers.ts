@@ -2,13 +2,11 @@ import { expect } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { analyzeWithRules, buildRuleContext } from "../src/engine/analyzer";
-import { fixFileWithRules } from "../src/engine/fixer";
+import { analyzeWithRules, buildRuleContext, fixFileWithRules } from "../src";
 import { registerDefaultRules } from "../src/engine/rules/shared/register-default-rules";
 import { createRegistry, getEnabled } from "../src/engine/registry";
-import type { RuleContext } from "../src/engine/rules/shared/rule-context";
 import { InMemoryFileService } from "../src/services/InMemoryFileService";
-import type { AnalysisResult, Config, FixResult } from "../src/engine/types";
+import type { AnalysisResult, Config } from "../src";
 
 export const defaultConfig: Config = {
 	ignore: [],
@@ -30,20 +28,14 @@ export function defaultRulesRegistry() {
 	return registry;
 }
 
-export function parseRuleContext(
-	code: string,
-	filePath = "test.ts"
-): {
-	service: InMemoryFileService;
-	ctx: RuleContext;
-} {
+export function parseRuleContext(code: string, filePath = "test.ts") {
 	const service = new InMemoryFileService();
 	const parsedFile = service.parseContent(code, filePath);
 
 	return { service, ctx: buildRuleContext(parsedFile) };
 }
 
-export function assertFixReducesViolations(code: string, config: Config, label: string): void {
+export function assertFixReducesViolations(code: string, config: Config, label: string) {
 	const before = analyzeCode(code);
 	const violationsBefore = totalViolations(before);
 
@@ -59,7 +51,7 @@ export async function withTempFile(
 	fn: (file: string) => Promise<void>,
 	dirname = `temp-${randomUUID().slice(0, 8)}`,
 	filename = "test.ts"
-): Promise<void> {
+) {
 	const dir = createTempDir(dirname);
 
 	try {
@@ -71,7 +63,7 @@ export async function withTempFile(
 	}
 }
 
-export function createTempDir(name: string): string {
+export function createTempDir(name: string) {
 	const dir = join(process.cwd(), "tests", name);
 
 	rmSync(dir, { recursive: true, force: true });
@@ -81,7 +73,7 @@ export function createTempDir(name: string): string {
 	return dir;
 }
 
-export function cleanupTempDir(dir: string): void {
+export function cleanupTempDir(dir: string) {
 	try {
 		rmSync(dir, { recursive: true, force: true });
 	} catch {
@@ -89,11 +81,7 @@ export function cleanupTempDir(dir: string): void {
 	}
 }
 
-export async function createTestFile(
-	dir: string,
-	filename: string,
-	content: string
-): Promise<string> {
+export async function createTestFile(dir: string, filename: string, content: string) {
 	const filePath = join(dir, filename);
 
 	await Bun.write(filePath, content);
@@ -101,7 +89,7 @@ export async function createTestFile(
 	return filePath;
 }
 
-export function analyzeCode(code: string): AnalysisResult {
+export function analyzeCode(code: string) {
 	const service = new InMemoryFileService();
 	const parsedFile = service.parseContent(code, "test.ts");
 
@@ -112,22 +100,15 @@ export function analyzeCode(code: string): AnalysisResult {
 	return analyzeWithRules(parsedFile, enabledRules);
 }
 
-export function totalViolations(result: AnalysisResult | undefined): number {
+export function totalViolations(result: AnalysisResult | undefined) {
 	return (result?.violations.length ?? 0) + (result?.nestedFunctionViolations.length ?? 0);
 }
 
 /**
  * In-memory analyze → fix → re-analyze via rule-based fixFileWithRules.
- * Callers must registerDefaultRules() (e.g. beforeAll) — no side-effect import.
+ * Callers must registerDefaultRules() (e.g. beforeAll) — no side effect import.
  */
-export function fixCode(
-	code: string,
-	config: Config = fixConfig
-): {
-	result: FixResult;
-	after: AnalysisResult;
-	fixedContent: string;
-} {
+export function fixCode(code: string, config: Config = fixConfig) {
 	const service = new InMemoryFileService();
 	const filePath = "test.ts";
 	const enabledRules = getEnabled(config.enabledRuleIds);

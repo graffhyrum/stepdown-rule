@@ -50,7 +50,7 @@ export type StepRowState = StepSummary & {
 	durationMs?: number;
 };
 
-export function toStepReport(result: StepResult): StepReport {
+export function toStepReport(result: StepResult) {
 	return {
 		id: result.id,
 		label: result.label,
@@ -59,7 +59,7 @@ export function toStepReport(result: StepResult): StepReport {
 	};
 }
 
-export function toFailedStep(result: StepResult): FailedStep | undefined {
+export function toFailedStep(result: StepResult) {
 	if (result.status !== "failed") return undefined;
 
 	return result;

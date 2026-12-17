@@ -5,7 +5,7 @@ if (import.meta.main) {
 	process.exit(await main());
 }
 
-export async function main(options: GateOptions = {}): Promise<number> {
+export async function main(options: GateOptions = {}) {
 	const hook = options.hook ?? (import.meta.main ? hookName(process.argv) : "pre-push");
 	const spawn = options.spawn ?? spawnVet;
 	const metricsPath = options.metricsPath ?? METRICS_PATH;
@@ -30,7 +30,7 @@ export async function main(options: GateOptions = {}): Promise<number> {
 async function runVet(
 	spawn: (argv: readonly string[]) => Promise<number>,
 	writeErr: (text: string) => void
-): Promise<number> {
+) {
 	try {
 		return await spawn(["bun", "run", "vet"]);
 	} catch (error) {
@@ -42,7 +42,7 @@ async function runVet(
 	}
 }
 
-function hookName(argv: readonly string[]): string {
+function hookName(argv: readonly string[]) {
 	const name = argv[2];
 
 	if (name === undefined || name.length === 0) return "pre-push";
@@ -50,7 +50,7 @@ function hookName(argv: readonly string[]): string {
 	return name;
 }
 
-async function spawnVet(argv: readonly string[]): Promise<number> {
+async function spawnVet(argv: readonly string[]) {
 	const [command, ...rest] = argv;
 
 	if (command === undefined) return 1;

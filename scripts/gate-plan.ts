@@ -43,15 +43,17 @@ export type PlanValidationResult =
 	| { readonly ok: true }
 	| { readonly ok: false; readonly error: string };
 
-export function validateStepGraph(steps: readonly GateStep[]): PlanValidationResult {
+export function validateStepGraph(steps: readonly GateStep[]) {
 	const seenIds = new Set<string>();
 	const concurrentIds = new Set<string>();
 	const concurrentSteps: Extract<GateStep, { readonly kind: "concurrent" }>[] = [];
 
 	for (const step of steps) {
-		if (step.id.length === 0) return { ok: false, error: "step id must not be empty" };
+		if (step.id.length === 0)
+			return { ok: false, error: "step id must not be empty" } satisfies PlanValidationResult;
 
-		if (seenIds.has(step.id)) return { ok: false, error: `duplicate step id "${step.id}"` };
+		if (seenIds.has(step.id))
+			return { ok: false, error: `duplicate step id "${step.id}"` } satisfies PlanValidationResult;
 
 		seenIds.add(step.id);
 
@@ -65,25 +67,26 @@ export function validateStepGraph(steps: readonly GateStep[]): PlanValidationRes
 	for (const step of concurrentSteps) {
 		for (const dependency of step.after) {
 			if (dependency === step.id)
-				return { ok: false, error: `step "${step.id}" cannot depend on itself` };
+				return {
+					ok: false,
+					error: `step "${step.id}" cannot depend on itself`
+				} satisfies PlanValidationResult;
 
 			if (!concurrentIds.has(dependency)) {
 				return {
 					ok: false,
 					error: `concurrent step "${step.id}" depends on unknown or non-concurrent step "${dependency}"`
-				};
+				} satisfies PlanValidationResult;
 			}
 		}
 	}
 
 	return hasDependencyCycle(concurrentSteps)
-		? { ok: false, error: "cycle detected in step dependencies" }
-		: { ok: true };
+		? ({ ok: false, error: "cycle detected in step dependencies" } satisfies PlanValidationResult)
+		: ({ ok: true } satisfies PlanValidationResult);
 }
 
-function hasDependencyCycle(
-	steps: readonly Extract<GateStep, { readonly kind: "concurrent" }>[]
-): boolean {
+function hasDependencyCycle(steps: readonly Extract<GateStep, { readonly kind: "concurrent" }>[]) {
 	const inDegree = new Map<string, number>();
 	const dependents = new Map<string, string[]>();
 

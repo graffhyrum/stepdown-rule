@@ -59,9 +59,10 @@ export function toAgentsFixResults(
 		dryRun: boolean;
 		includeContent: boolean;
 	}
-): AgentsFixResult[] {
+) {
 	return results.map((r) => {
 		const changes = readOwned_src_engine_types(r, "changes");
+
 		const base: AgentsFixResult = {
 			file: readOwned_src_engine_types(r, "file"),
 			fixed: readOwned_src_engine_types(r, "fixed"),
@@ -96,7 +97,7 @@ export function buildFixEnvelope(
 	results: AgentsFixResult[],
 	errors: CliErrorPayload[],
 	fixFailed: boolean
-): AgentsEnvelope<AgentsFixResult> {
+) {
 	const summary = countFixSummary(results);
 	const exitCode = resolveEnvelopeExitCode(errors, fixFailed);
 
@@ -116,7 +117,7 @@ export function buildAnalyzeEnvelope(
 	results: AnalysisResult[],
 	errors: CliErrorPayload[],
 	includeGraph: boolean
-): AgentsEnvelope<JsonAnalysisResult> {
+) {
 	const summary = countAnalysisSummary(results);
 	const exitCode = resolveEnvelopeExitCode(errors, summary.violations > 0);
 
@@ -128,10 +129,10 @@ export function buildAnalyzeEnvelope(
 		summary,
 		results: sanitizeForJson(results, includeGraph),
 		errors
-	};
+	} satisfies AgentsEnvelope<JsonAnalysisResult>;
 }
 
-function resolveEnvelopeExitCode(errors: CliErrorPayload[], failed: boolean): number {
+function resolveEnvelopeExitCode(errors: CliErrorPayload[], failed: boolean) {
 	if (errors.length > 0) return exitCodeFromErrors(errors);
 
 	if (failed) return ExitViolationsOrFixErrors;
@@ -139,11 +140,11 @@ function resolveEnvelopeExitCode(errors: CliErrorPayload[], failed: boolean): nu
 	return ExitSuccess;
 }
 
-export function ruleDescription(id: string): string {
+export function ruleDescription(id: string) {
 	return RULE_DESCRIPTIONS[id] ?? id;
 }
 
-export function exitCodeFromErrors(errors: CliErrorPayload[]): number {
+export function exitCodeFromErrors(errors: CliErrorPayload[]) {
 	if (errors.some((e) => readOwned_src_cli_io_errors(e, "code") === "CONFIG_ERROR"))
 		return ExitConfig;
 
@@ -154,13 +155,13 @@ export function exitCodeFromErrors(errors: CliErrorPayload[]): number {
 	return ExitInternal;
 }
 
-export function emitAgentsJson<T>(envelope: AgentsEnvelope<T>): number {
+export function emitAgentsJson<T>(envelope: AgentsEnvelope<T>) {
 	process.stdout.write(`${JSON.stringify(envelope)}\n`);
 
 	return envelope.exitCode;
 }
 
-export function countAnalysisSummary(results: AnalysisResult[]): AgentsAnalyzeSummary {
+export function countAnalysisSummary(results: AnalysisResult[]) {
 	let violations = 0;
 	let circularDependencies = 0;
 
@@ -175,7 +176,7 @@ export function countAnalysisSummary(results: AnalysisResult[]): AgentsAnalyzeSu
 	return { files: results.length, violations, circularDependencies };
 }
 
-export function countFixSummary(results: AgentsFixResult[]): AgentsFixSummary {
+export function countFixSummary(results: AgentsFixResult[]) {
 	let fixed = 0;
 	let failed = 0;
 
@@ -187,7 +188,7 @@ export function countFixSummary(results: AgentsFixResult[]): AgentsFixSummary {
 	return { files: results.length, fixed, failed };
 }
 
-export function boundedPreview(original: string, fixed: string, maxLines = 40): string {
+export function boundedPreview(original: string, fixed: string, maxLines = 40) {
 	if (original === fixed) return "";
 
 	const origLines = original.split("\n");
@@ -210,6 +211,6 @@ export function boundedPreview(original: string, fixed: string, maxLines = 40): 
 }
 
 /** Fix command fails only when a result carries errors; clean no-ops are success. */
-export function fixResultsIndicateFailure(results: FixResult[]): boolean {
+export function fixResultsIndicateFailure(results: FixResult[]) {
 	return results.some((r) => readOwned_src_engine_types(r, "errors").length > 0);
 }

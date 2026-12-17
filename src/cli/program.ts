@@ -27,7 +27,7 @@ import {
 	verboseOption
 } from "./options";
 
-export function createProgram(): Command {
+export function createProgram() {
 	const program = new Command();
 
 	program
@@ -165,7 +165,7 @@ type DoctorArgOptions = {
 	yes?: boolean;
 };
 
-function doctorRunOptions(args: string[] | undefined, options: DoctorArgOptions): DoctorOptions {
+function doctorRunOptions(args: string[] | undefined, options: DoctorArgOptions) {
 	const mode = doctorMode(args, options);
 
 	const only = options.only
@@ -197,10 +197,10 @@ function doctorRunOptions(args: string[] | undefined, options: DoctorArgOptions)
 		quick: Boolean(options.quick),
 		gcBefore: options.before,
 		gcYes: Boolean(options.yes)
-	};
+	} satisfies DoctorOptions;
 }
 
-function doctorMode(args: string[] | undefined, options: DoctorArgOptions): DoctorOptions["mode"] {
+function doctorMode(args: string[] | undefined, options: DoctorArgOptions) {
 	const a0 = args && args[0] ? args[0].toLowerCase() : "";
 
 	if (a0 === "capabilities" || options.capabilities) return "capabilities";

@@ -8,6 +8,6 @@ export const EXIT_CODES = {
 
 export type InterruptSignal = "SIGINT" | "SIGTERM";
 
-export function signalExitCode(signal: InterruptSignal): number {
+export function signalExitCode(signal: InterruptSignal) {
 	return signal === "SIGINT" ? 130 : 143;
 }

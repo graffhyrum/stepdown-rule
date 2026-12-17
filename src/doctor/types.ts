@@ -59,9 +59,6 @@ export interface DoctorOptions {
 	gcYes: boolean;
 }
 
-export function readOwned_src_doctor_types<T extends object, K extends keyof T>(
-	value: T,
-	key: K
-): T[K] {
+export function readOwned_src_doctor_types<T extends object, K extends keyof T>(value: T, key: K) {
 	return value[key];
 }

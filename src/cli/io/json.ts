@@ -5,10 +5,7 @@ export type JsonAnalysisResult = Omit<AnalysisResult, "dependencyGraph"> & {
 	dependencyGraph?: Record<string, string[]>;
 };
 
-export function sanitizeForJson(
-	results: AnalysisResult[],
-	includeGraph = true
-): JsonAnalysisResult[] {
+export function sanitizeForJson(results: AnalysisResult[], includeGraph = true) {
 	return results.map((r) => ({
 		...r,
 		dependencyGraph: includeGraph
@@ -54,11 +51,11 @@ export function sanitizeForJson(
 	}));
 }
 
-function dependencyGraphToRecord(graph: Map<string, string[]>): Record<string, string[]> {
+function dependencyGraphToRecord(graph: Map<string, string[]>) {
 	return Object.fromEntries(graph.entries());
 }
 
-function stripAnonymousScope(parentFunction: string | null): string | null {
+function stripAnonymousScope(parentFunction: string | null) {
 	if (parentFunction?.includes("<anonymous>")) return null;
 
 	return parentFunction;

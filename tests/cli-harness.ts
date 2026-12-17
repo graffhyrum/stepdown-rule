@@ -14,7 +14,7 @@ type WriteFn = typeof process.stdout.write;
 const ESC = String.fromCodePoint(0x1b);
 const ANSI_RE = new RegExp(`${ESC}\\[[0-9;]*m`, "g");
 
-export async function runCli(argv: string[]): Promise<CliRunResult> {
+export async function runCli(argv: string[]) {
 	const { exitCode, stdout, stderr } = await withCapturedIo(async () => {
 		const program = createProgram();
 
@@ -40,12 +40,7 @@ export async function withCapturedIo<T>(
 	options: {
 		noColor?: boolean;
 	} = {}
-): Promise<{
-	result: T;
-	stdout: string;
-	stderr: string;
-	exitCode: number;
-}> {
+) {
 	const stdoutChunks: string[] = [];
 	const stderrChunks: string[] = [];
 	const previousExitCode = process.exitCode;
@@ -101,8 +96,8 @@ export async function withCapturedIo<T>(
 	}
 }
 
-function makeCaptureWrite(chunks: string[]): WriteFn {
-	return ((chunk: string | Uint8Array, encodingOrCb?: unknown, cb?: unknown): boolean => {
+function makeCaptureWrite(chunks: string[]) {
+	return ((chunk: string | Uint8Array, encodingOrCb?: unknown, cb?: unknown) => {
 		// Capture as utf8 text; encoding only matters for real stream writes.
 		const text = typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8");
 
@@ -128,15 +123,15 @@ function applyExitOverride(command: Command): void {
 	}
 }
 
-function joinCapturedOutput(chunks: string[]): string {
+function joinCapturedOutput(chunks: string[]) {
 	return stripAnsi(chunks.join(""));
 }
 
-function stripAnsi(text: string): string {
+function stripAnsi(text: string) {
 	return text.replace(ANSI_RE, "");
 }
 
-function restoreEnvVar(name: string, previous: string | undefined): void {
+function restoreEnvVar(name: string, previous: string | undefined) {
 	if (previous === undefined) {
 		delete process.env[name];
 	} else {

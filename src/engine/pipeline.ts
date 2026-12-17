@@ -15,7 +15,7 @@ export async function analyzeFiles(
 	fileService?: IFileService,
 	resolvedFiles?: string[],
 	registry?: RuleRegistry
-): Promise<AnalysisResult[]> {
+) {
 	const service = fileService ?? new FileService({ ignore: config.ignore });
 
 	const { analysisResults } = await Pipeline.run({
@@ -51,7 +51,7 @@ export interface PipelineRunOptions {
  * Analyze/fix entry point. Mode selects analyze or fix; config has no fix flag.
  */
 export const Pipeline = {
-	async run(options: PipelineRunOptions): Promise<PipelineResult> {
+	async run(options: PipelineRunOptions) {
 		const { patterns, fileService, registry, mode, resolvedFiles, dryRun = false } = options;
 		const { enabledRuleIds } = options.config;
 
@@ -92,10 +92,7 @@ async function processOneFile(params: {
 	enabledRules: ViolationRule[];
 	dryRun: boolean;
 	shouldFix: boolean;
-}): Promise<{
-	analysisResult: AnalysisResult;
-	fixResult: FixResult | null;
-}> {
+}) {
 	const { filePath, service, enabledRules, dryRun, shouldFix } = params;
 
 	const parsedFile = await service.parseFile(filePath);
@@ -141,7 +138,7 @@ async function processOneFile(params: {
 	}
 }
 
-function noOpFixResult(filePath: string, content: string, errors: string[] = []): FixResult {
+function noOpFixResult(filePath: string, content: string, errors: string[] = []) {
 	return {
 		file: filePath,
 		fixed: false,

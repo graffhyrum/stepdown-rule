@@ -58,18 +58,18 @@ type ReporterState = {
 	ticker?: ReturnType<typeof setInterval>;
 };
 
-export function createReporter(options: ReporterOptions = {}): Reporter {
+export function createReporter(options: ReporterOptions = {}) {
 	const state = createState(options);
 
 	return {
-		onEvent: (event) => {
+		onEvent: (event: GateEvent) => {
 			if (!state.disposed) handleEvent(state, event);
 		},
 		dispose: () => disposeReporter(state)
 	};
 }
 
-function createState(options: ReporterOptions): ReporterState {
+function createState(options: ReporterOptions) {
 	const stream = options.stream ?? process.stderr;
 	const stdout = options.stdout ?? process.stdout;
 	const env = options.env ?? process.env;
@@ -94,7 +94,7 @@ function createState(options: ReporterOptions): ReporterState {
 	};
 }
 
-function handleEvent(state: ReporterState, event: GateEvent): void {
+function handleEvent(state: ReporterState, event: GateEvent) {
 	switch (event.type) {
 		case "gate:started":
 			startGate(state, event);
@@ -124,7 +124,7 @@ function handleEvent(state: ReporterState, event: GateEvent): void {
 function startGate(
 	state: ReporterState,
 	event: Extract<GateEvent, { readonly type: "gate:started" }>
-): void {
+) {
 	state.mode = resolveDisplayMode({
 		requested: state.options.mode,
 		stream: state.stream,
@@ -141,7 +141,7 @@ function startGate(
 		state.stream.write(`vet: running ${event.steps.length} checks\n`);
 }
 
-function startTty(state: ReporterState): void {
+function startTty(state: ReporterState) {
 	state.stream.write(CURSOR_HIDE);
 
 	state.cursorHidden = true;
@@ -158,7 +158,7 @@ function startTty(state: ReporterState): void {
 function handleStepStarted(
 	state: ReporterState,
 	event: Extract<GateEvent, { readonly type: "step:started" }>
-): void {
+) {
 	const row = state.rowsById.get(event.id);
 
 	if (row !== undefined) {
@@ -174,7 +174,7 @@ function handleStepStarted(
 function handleStepFinished(
 	state: ReporterState,
 	event: Extract<GateEvent, { readonly type: "step:finished" }>
-): void {
+) {
 	const row = state.rowsById.get(event.id);
 
 	if (row !== undefined) {
@@ -194,7 +194,7 @@ function handleStepFinished(
 function handleStepSkipped(
 	state: ReporterState,
 	event: Extract<GateEvent, { readonly type: "step:skipped" }>
-): void {
+) {
 	const row = state.rowsById.get(event.id);
 
 	if (row !== undefined) {
@@ -203,7 +203,7 @@ function handleStepSkipped(
 	}
 }
 
-function finishGate(state: ReporterState, outcome: GateOutcome): void {
+function finishGate(state: ReporterState, outcome: GateOutcome) {
 	stopTicker(state);
 
 	if (!outcome.ok && outcome.reason === "invalid-plan") {
@@ -250,7 +250,7 @@ function finishGate(state: ReporterState, outcome: GateOutcome): void {
 	}
 }
 
-function renderTty(state: ReporterState, summary?: string): void {
+function renderTty(state: ReporterState, summary?: string) {
 	const frame = formatTtyFrame({
 		rows: state.rows,
 		gateStartedAtNs: state.gateStartedAtNs,
@@ -267,7 +267,7 @@ function renderTty(state: ReporterState, summary?: string): void {
 	state.renderedLineCount = frame.lineCount;
 }
 
-function disposeReporter(state: ReporterState): void {
+function disposeReporter(state: ReporterState) {
 	if (state.disposed) return;
 
 	state.disposed = true;
@@ -277,7 +277,7 @@ function disposeReporter(state: ReporterState): void {
 	restoreCursor(state);
 }
 
-function stopTicker(state: ReporterState): void {
+function stopTicker(state: ReporterState) {
 	if (state.ticker === undefined) return;
 
 	clearInterval(state.ticker);
@@ -285,7 +285,7 @@ function stopTicker(state: ReporterState): void {
 	state.ticker = undefined;
 }
 
-function restoreCursor(state: ReporterState): void {
+function restoreCursor(state: ReporterState) {
 	if (!state.cursorHidden) return;
 
 	state.stream.write(CURSOR_SHOW);
@@ -298,7 +298,7 @@ function resolveDisplayMode(input: {
 	readonly stream: WritableTarget;
 	readonly env: Readonly<Record<string, string | undefined>>;
 	readonly stepCount: number;
-}): ReporterMode {
+}) {
 	if (input.requested !== undefined && input.requested !== "auto") return input.requested;
 
 	if (input.stream.isTTY !== true || Boolean(input.env.CI) || input.env.TERM === "dumb")
@@ -319,7 +319,7 @@ function writeFailures({
 	stream: WritableTarget;
 	stdout: { readonly write: (chunk: string) => unknown };
 	completeFailureOutputStepIds: ReadonlySet<string>;
-}): void {
+}) {
 	if (outcome.ok) return;
 
 	for (const failure of outcome.failures) {
@@ -337,7 +337,7 @@ function writeFailures({
 	}
 }
 
-function writeNotRunSummary(outcome: GateOutcome, stream: WritableTarget): void {
+function writeNotRunSummary(outcome: GateOutcome, stream: WritableTarget) {
 	const skipped = outcome.steps.filter((step) => step.status === "skipped").length;
 	const cancelled = outcome.steps.filter((step) => step.status === "cancelled").length;
 
@@ -353,7 +353,7 @@ function writeCapturedOutput(
 	output: string,
 	write: (chunk: string) => unknown,
 	policy: FailureOutputPolicy
-): void {
+) {
 	if (policy === "complete") {
 		write(output);
 
@@ -405,7 +405,7 @@ function formatTtyFrame(input: {
 	readonly useColor: boolean;
 	readonly renderedLineCount: number;
 	readonly summary?: string;
-}): { readonly output: string; readonly lineCount: number } {
+}) {
 	const header =
 		input.summary ?? formatLiveHeader(input.rows, nsToMs(input.currentNs - input.gateStartedAtNs));
 
@@ -433,14 +433,7 @@ function formatTtyFrame(input: {
 	};
 }
 
-function summarizeRows(
-	rows: readonly StepRowState[],
-	final: boolean
-): {
-	readonly rows: readonly StepRowState[];
-	readonly skipped: number;
-	readonly cancelled: number;
-} {
+function summarizeRows(rows: readonly StepRowState[], final: boolean) {
 	if (!final) return { rows, skipped: 0, cancelled: 0 };
 
 	return {
@@ -450,11 +443,11 @@ function summarizeRows(
 	};
 }
 
-function notRunText(count: number, status: "cancelled" | "skipped"): string {
+function notRunText(count: number, status: "cancelled" | "skipped") {
 	return `${count} check${count === 1 ? "" : "s"} ${status}`;
 }
 
-function formatSummaryLine(outcome: GateOutcome, stepCount: number): string {
+function formatSummaryLine(outcome: GateOutcome, stepCount: number) {
 	const passedCount = outcome.steps.filter((step) => step.status === "passed").length;
 	const totalCount = outcome.steps.length > 0 ? outcome.steps.length : stepCount;
 	const duration = formatDuration(outcome.totalDurationMs);
@@ -467,7 +460,7 @@ function formatSummaryLine(outcome: GateOutcome, stepCount: number): string {
 	return `vet: ${outcome.failures.length} failed, ${passedCount}/${totalCount} passed (${duration})`;
 }
 
-function formatLiveHeader(rows: readonly StepRowState[], elapsedMs: number): string {
+function formatLiveHeader(rows: readonly StepRowState[], elapsedMs: number) {
 	const doneCount = rows.filter(
 		(row) => row.status !== "pending" && row.status !== "running"
 	).length;
@@ -475,7 +468,7 @@ function formatLiveHeader(rows: readonly StepRowState[], elapsedMs: number): str
 	return `vet: ${doneCount}/${rows.length} checks (${formatDuration(elapsedMs)})`;
 }
 
-function rowGlyph(status: StepStatus, spinnerIndex: number): string {
+function rowGlyph(status: StepStatus, spinnerIndex: number) {
 	if (status === "running") return SPINNER_FRAMES[spinnerIndex] ?? "▸";
 
 	if (status === "pending") return "·";
@@ -483,7 +476,7 @@ function rowGlyph(status: StepStatus, spinnerIndex: number): string {
 	return statusGlyph(status);
 }
 
-function rowDetail(row: StepRowState, currentNs: number): string {
+function rowDetail(row: StepRowState, currentNs: number) {
 	if (row.status === "pending") return "pending";
 
 	if (row.status === "skipped") return "skipped";
@@ -494,7 +487,7 @@ function rowDetail(row: StepRowState, currentNs: number): string {
 	return formatDuration(row.durationMs ?? 0);
 }
 
-function statusGlyph(status: StepTerminalStatus): string {
+function statusGlyph(status: StepTerminalStatus) {
 	switch (status) {
 		case "passed":
 			return "✓";
@@ -509,7 +502,7 @@ function statusGlyph(status: StepTerminalStatus): string {
 	}
 }
 
-function colorForStatus(status: StepStatus): string {
+function colorForStatus(status: StepStatus) {
 	switch (status) {
 		case "passed":
 			return ANSI_GREEN;
@@ -527,7 +520,7 @@ function colorForStatus(status: StepStatus): string {
 	}
 }
 
-function formatDuration(ms: number): string {
+function formatDuration(ms: number) {
 	const clamped = Number.isFinite(ms) && ms > 0 ? ms : 0;
 	const roundedMs = Math.round(clamped);
 
@@ -540,16 +533,16 @@ function formatDuration(ms: number): string {
 	return `${Math.floor(totalSeconds / 60)}m ${String(totalSeconds % 60).padStart(2, "0")}s`;
 }
 
-function clampText(text: string, maxWidth: number): string {
+function clampText(text: string, maxWidth: number) {
 	if (text.length <= maxWidth) return text;
 
 	return maxWidth <= 3 ? text.slice(0, maxWidth) : `${text.slice(0, maxWidth - 3)}...`;
 }
 
-function defaultNowNs(): number {
+function defaultNowNs() {
 	return Bun.nanoseconds();
 }
 
-function nsToMs(ns: number): number {
+function nsToMs(ns: number) {
 	return ns <= 0 ? 0 : ns / 1_000_000;
 }

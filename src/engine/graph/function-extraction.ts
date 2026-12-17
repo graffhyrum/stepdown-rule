@@ -3,7 +3,7 @@ import ts from "typescript";
 import { getPosition, isFunctionLike } from "./ast-utils";
 import type { FunctionInfo } from "../types";
 
-export function extractFunctions(sourceFile: ts.SourceFile): FunctionInfo[] {
+export function extractFunctions(sourceFile: ts.SourceFile) {
 	const functions: FunctionInfo[] = [];
 
 	visitForFunctionExtraction(sourceFile, null);
@@ -49,7 +49,7 @@ export function extractFunctions(sourceFile: ts.SourceFile): FunctionInfo[] {
 	}
 }
 
-function getAnonymousScopeName(node: ts.Node, parentFunction: string | null): string | null {
+function getAnonymousScopeName(node: ts.Node, parentFunction: string | null) {
 	if (!isFunctionLike(node)) return null;
 
 	if (node.parent && ts.isVariableDeclaration(node.parent)) return null;
@@ -57,10 +57,7 @@ function getAnonymousScopeName(node: ts.Node, parentFunction: string | null): st
 	return parentFunction ? `${parentFunction}.<anonymous>` : "<anonymous>";
 }
 
-function handleVariableStatement(
-	node: ts.VariableStatement,
-	context: VariableStatementContext
-): string | null {
+function handleVariableStatement(node: ts.VariableStatement, context: VariableStatementContext) {
 	const { declarationList } = node;
 	let firstFuncName: string | null = null;
 
@@ -79,7 +76,7 @@ function extractVariableFunction(
 	declaration: ts.VariableDeclaration,
 	node: ts.VariableStatement,
 	context: VariableStatementContext
-): string | null {
+) {
 	if (!(declaration.initializer && isFunctionLike(declaration.initializer))) {
 		return null;
 	}
@@ -99,7 +96,7 @@ function createVariableFunctionInfo(
 	declaration: ts.VariableDeclaration,
 	node: ts.VariableStatement,
 	context: VariableStatementContext
-): FunctionInfo | null {
+) {
 	const name = declaration.name?.getText(context.sourceFile);
 
 	if (!(name && declaration.initializer)) {
@@ -118,7 +115,7 @@ function createVariableFunctionInfo(
 		},
 		isExported: hasExportModifier(node),
 		parentFunction: context.parentFunction
-	};
+	} satisfies FunctionInfo;
 }
 
 function handleFunctionDeclaration(params: {
@@ -127,7 +124,7 @@ function handleFunctionDeclaration(params: {
 	sourceFile: ts.SourceFile;
 	functions: FunctionInfo[];
 	parentFunction: string | null;
-}): void {
+}) {
 	const { name, node, sourceFile, functions, parentFunction } = params;
 	const pos = getPosition(sourceFile, node);
 
@@ -146,7 +143,7 @@ function handleFunctionDeclaration(params: {
 	functions.push(functionInfo);
 }
 
-function hasExportModifier(node: ts.Node): boolean {
+function hasExportModifier(node: ts.Node) {
 	if (!ts.canHaveModifiers(node)) {
 		return false;
 	}

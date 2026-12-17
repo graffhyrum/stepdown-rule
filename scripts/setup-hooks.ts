@@ -5,7 +5,7 @@ if (import.meta.main) {
 	process.exit(main());
 }
 
-export function main(cwd = process.cwd()): number {
+export function main(cwd = process.cwd()) {
 	if (!gitMetadataPresent(cwd)) return 0;
 
 	const set = Bun.spawnSync(["git", "config", "core.hooksPath", ".githooks"], {
@@ -17,7 +17,7 @@ export function main(cwd = process.cwd()): number {
 	return set.exitCode ?? 1;
 }
 
-function gitMetadataPresent(cwd: string): boolean {
+function gitMetadataPresent(cwd: string) {
 	try {
 		const info = statSync(join(cwd, ".git"));
 

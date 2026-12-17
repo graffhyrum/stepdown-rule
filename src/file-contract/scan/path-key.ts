@@ -1,6 +1,6 @@
 import path from "node:path";
 
-export function normalizeBaselineKey(raw: string, cwd = process.cwd()): string {
+export function normalizeBaselineKey(raw: string, cwd = process.cwd()) {
 	const stripped = raw.replace(/\r$/, "");
 
 	if (stripped.includes("\n") || stripped.includes("\0")) {

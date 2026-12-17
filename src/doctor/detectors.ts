@@ -16,7 +16,7 @@ export interface DetectContext {
 // re-export RUNS_DIR path string
 const RUNS_DIR = ".doctor/runs";
 
-export async function detectAll(ctx: DetectContext): Promise<Finding[]> {
+export async function detectAll(ctx: DetectContext) {
 	const findings: Finding[] = [];
 	// 1. node_modules
 	let nodeModulesExists = false;
@@ -204,6 +204,6 @@ export async function detectAll(ctx: DetectContext): Promise<Finding[]> {
 	return findings;
 }
 
-function makeId(fmId: string, idx: number): string {
+function makeId(fmId: string, idx: number) {
 	return `${fmId}-${idx}`;
 }

@@ -18,13 +18,7 @@ import { diagnose, detectContextFor, needsFixLock } from "./support/mode-diagnos
 
 const LOCK_PATH = resolve(".doctor", "doctor.lock");
 
-interface RunRow {
-	runId: string;
-	actionCount: number;
-	exitCode: number;
-}
-
-export async function runHealth(options: DoctorOptions): Promise<number> {
+export async function runHealth(options: DoctorOptions) {
 	const findings = await detectAll({
 		cwd: process.cwd(),
 		patterns: ["src/**/*.ts"],
@@ -39,25 +33,25 @@ export async function runHealth(options: DoctorOptions): Promise<number> {
 	return unhealthy ? 1 : 0;
 }
 
-function isBlockingSeverity(finding: Finding): boolean {
+function isBlockingSeverity(finding: Finding) {
 	const severity = readOwned_src_doctor_types(finding, "severity");
 
 	return severity === "high" || severity === "critical";
 }
 
-export function runCapabilities(): number {
+export function runCapabilities() {
 	printJson(buildCapabilities());
 
 	return 0;
 }
 
-export function runRobotDocs(): number {
+export function runRobotDocs() {
 	process.stdout.write(robotDocs());
 
 	return 0;
 }
 
-export async function runLs(): Promise<number> {
+export async function runLs() {
 	const runs = await listRuns();
 
 	const rows = await Promise.all(runs.map(describeRun));
@@ -67,14 +61,15 @@ export async function runLs(): Promise<number> {
 	return 0;
 }
 
-async function describeRun(runId: string): Promise<RunRow> {
+async function describeRun(runId: string) {
 	const dir = resolve(RUNS_DIR, runId);
+
 	const actions = await readActions(dir);
 
 	return { runId, actionCount: actions.length, exitCode: await exitCodeAt(dir) };
 }
 
-export async function runGc(options: DoctorOptions): Promise<number> {
+export async function runGc(options: DoctorOptions) {
 	const gcBefore = readOwned_src_doctor_types(options, "gcBefore");
 	const gcYes = readOwned_src_doctor_types(options, "gcYes");
 
@@ -102,7 +97,7 @@ export async function runGc(options: DoctorOptions): Promise<number> {
 	});
 }
 
-export async function runUndo(options: DoctorOptions): Promise<number> {
+export async function runUndo(options: DoctorOptions) {
 	const runId = await runIdFromArg(readOwned_src_doctor_types(options, "undo") ?? "latest");
 
 	const runDir = resolve(RUNS_DIR, runId);
@@ -114,6 +109,7 @@ export async function runUndo(options: DoctorOptions): Promise<number> {
 	}
 
 	const dryRun = readOwned_src_doctor_types(options, "dryRun");
+
 	const refused = await restoreUndoActions(runDir, dryRun);
 
 	if (refused > 0) return 4;
@@ -123,7 +119,7 @@ export async function runUndo(options: DoctorOptions): Promise<number> {
 	return 0;
 }
 
-export async function runDiagnose(options: DoctorOptions): Promise<number> {
+export async function runDiagnose(options: DoctorOptions) {
 	const detectCtx = detectContextFor(options);
 
 	if (!needsFixLock(options)) return diagnose(options, detectCtx);
@@ -131,7 +127,7 @@ export async function runDiagnose(options: DoctorOptions): Promise<number> {
 	return withDoctorLock(() => diagnose(options, detectCtx));
 }
 
-async function withDoctorLock(work: () => Promise<number>): Promise<number> {
+async function withDoctorLock(work: () => Promise<number>) {
 	ensureDir(resolve(process.cwd(), ".doctor"));
 
 	const lock = await acquireLock(LOCK_PATH);

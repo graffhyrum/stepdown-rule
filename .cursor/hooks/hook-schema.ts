@@ -76,12 +76,12 @@ export const StopHookOutputSchema = type({
 export type StopHookOutput = typeof StopHookOutputSchema.infer;
 
 /** Parse untrusted payload at the hook I/O boundary. */
-export function parseHookPayload<t>(schema: Type<t>, value: unknown): Type<t>["inferOut"] {
+export function parseHookPayload<t>(schema: Type<t>, value: unknown) {
 	return schema.assert(value);
 }
 
 /** Whether this stop event should run the quality gate. */
-export function shouldRunStopGate(input: StopHookInput): boolean {
+export function shouldRunStopGate(input: StopHookInput) {
 	// Grok session-end observe fires with reason other than end_turn
 	// Cursor: only completed agent turns
 	return (
@@ -91,10 +91,10 @@ export function shouldRunStopGate(input: StopHookInput): boolean {
 }
 
 /** Failure payload understood by both Cursor (followup) and Grok (block decision). */
-export function blockStopOutput(message: string): StopHookOutput {
+export function blockStopOutput(message: string) {
 	return {
 		decision: "block",
 		reason: message,
 		followup_message: message
-	};
+	} satisfies StopHookOutput;
 }

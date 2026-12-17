@@ -10,14 +10,14 @@ export interface RuleRegistry {
 
 const defaultRegistry = createRegistry();
 
-export function createRegistry(): RuleRegistry {
+export function createRegistry() {
 	const rules: ViolationRule[] = [];
 
 	return {
-		register(rule: ViolationRule): void {
+		register(rule: ViolationRule) {
 			rules.push(rule);
 		},
-		getEnabled(ids?: string[]): ViolationRule[] {
+		getEnabled(ids?: string[]) {
 			if (ids === undefined) {
 				return [...rules];
 			}
@@ -26,28 +26,28 @@ export function createRegistry(): RuleRegistry {
 
 			return rules.filter((r) => set.has(readOwned_src_engine_rules_shared_rule_context(r, "id")));
 		},
-		list(): ViolationRule[] {
+		list() {
 			return [...rules];
 		},
-		clear(): void {
+		clear() {
 			rules.length = 0;
 		}
 	};
 }
 
-export function register(rule: ViolationRule): void {
+export function register(rule: ViolationRule) {
 	defaultRegistry.register(rule);
 }
 
-export function getEnabled(ids?: string[]): ViolationRule[] {
+export function getEnabled(ids?: string[]) {
 	return defaultRegistry.getEnabled(ids);
 }
 
-export function list(): ViolationRule[] {
+export function list() {
 	return defaultRegistry.list();
 }
 
 /** Empty the process-local default registry. Tests should call this for isolation. */
-export function clear(): void {
+export function clear() {
 	defaultRegistry.clear();
 }

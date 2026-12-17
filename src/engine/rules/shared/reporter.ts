@@ -20,7 +20,7 @@ export interface Reporter {
 	): number;
 }
 
-export function createReporter(format: CliFormat): Reporter {
+export function createReporter(format: CliFormat) {
 	switch (format) {
 		case "human":
 			return createHumanReporter();
@@ -37,7 +37,7 @@ function assertNeverFormat(format: never): never {
 	throw new Error(`Unknown report format: ${String(format)}`);
 }
 
-export function resolveFormat(options: { json?: boolean; format?: string }): CliFormat {
+export function resolveFormat(options: { json?: boolean; format?: string }) {
 	if (options.format === "human" || options.format === "json" || options.format === "agents") {
 		return options.format;
 	}
@@ -52,6 +52,6 @@ export { createHumanReporter };
 export function readOwned_src_engine_rules_shared_reporter<T extends object, K extends keyof T>(
 	value: T,
 	key: K
-): T[K] {
+) {
 	return value[key];
 }

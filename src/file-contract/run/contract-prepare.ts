@@ -35,9 +35,7 @@ export type PreparedContract = {
 	fileService: FileService;
 };
 
-export async function prepareContractRun(
-	invocation: ContractInvocation
-): Promise<PreparedContract | undefined> {
+export async function prepareContractRun(invocation: ContractInvocation) {
 	const { command, patterns, options } = invocation;
 	const reportJson = readOwned_src_file_contract_types(options, "report") === "json";
 
@@ -102,7 +100,7 @@ async function loadContractInputs(
 	options: ContractRunOptions,
 	reportJson: boolean,
 	fileService: FileService
-): Promise<{ selection: FileSelection; renamePairs: RenamePair[] } | undefined> {
+) {
 	const literalPaths = await readLiteralPaths(options, reportJson);
 
 	const filesFromEmpty = await readFilesFrom(options, literalPaths, reportJson);
@@ -128,10 +126,7 @@ async function loadContractInputs(
 	return { selection, renamePairs };
 }
 
-async function readLiteralPaths(
-	options: ContractRunOptions,
-	reportJson: boolean
-): Promise<string[]> {
+async function readLiteralPaths(options: ContractRunOptions, reportJson: boolean) {
 	const literalPaths: string[] = [];
 
 	for (const file of readOwned_src_file_contract_types(options, "files") ?? []) {
@@ -149,7 +144,7 @@ async function readFilesFrom(
 	options: ContractRunOptions,
 	literalPaths: string[],
 	reportJson: boolean
-): Promise<boolean> {
+) {
 	const filesFrom = readOwned_src_file_contract_types(options, "filesFrom");
 
 	if (!filesFrom) return false;
@@ -165,10 +160,7 @@ async function readFilesFrom(
 	}
 }
 
-async function readRenames(
-	options: ContractRunOptions,
-	reportJson: boolean
-): Promise<RenamePair[]> {
+async function readRenames(options: ContractRunOptions, reportJson: boolean) {
 	const renamesFrom = readOwned_src_file_contract_types(options, "renamesFrom");
 
 	if (!renamesFrom) return [];
@@ -186,7 +178,7 @@ function reportNoFiles(
 	command: "analyze" | "fix",
 	reporter: Reporter,
 	agentsCommand: string
-): void {
+) {
 	const noFiles: CliErrorPayload = {
 		code: "NO_FILES",
 		message: `No files matched: ${patterns.join(", ")}`,
@@ -209,6 +201,6 @@ function reportNoFiles(
 export function readOwned_src_file_contract_run_contract_prepare<
 	T extends object,
 	K extends keyof T
->(value: T, key: K): T[K] {
+>(value: T, key: K) {
 	return value[key];
 }

@@ -5,7 +5,7 @@ import { failUsage } from "./contract-usage";
 
 const subcommandNames = ["fix", "analyze", "agents"];
 
-export function guardContractUsage(invocation: ContractInvocation): boolean {
+export function guardContractUsage(invocation: ContractInvocation) {
 	const { patterns, options } = invocation;
 	const misplaced = patterns.find((pattern) => subcommandNames.includes(pattern));
 
@@ -56,7 +56,7 @@ export function guardContractUsage(invocation: ContractInvocation): boolean {
 	return false;
 }
 
-function seedTargetsFiles(options: ContractInvocation["options"], patterns: string[]): boolean {
+function seedTargetsFiles(options: ContractInvocation["options"], patterns: string[]) {
 	return (
 		Boolean(readOwned_src_file_contract_types(options, "seed")) &&
 		((readOwned_src_file_contract_types(options, "files")?.length ?? 0) > 0 ||

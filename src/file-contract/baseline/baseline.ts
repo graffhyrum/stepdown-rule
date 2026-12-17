@@ -8,10 +8,7 @@ import { BASELINE_VERSION, type BaselineDocument, type RenamePair } from "../typ
 
 export const DEFAULT_BASELINE_PATH = ".quality/stepdown-rule-baseline.json";
 
-export async function writeBaselineIfChanged(
-	baselinePath: string,
-	doc: BaselineDocument
-): Promise<void> {
+export async function writeBaselineIfChanged(baselinePath: string, doc: BaselineDocument) {
 	const next = serializeBaseline(doc);
 	let previous = "";
 
@@ -28,10 +25,7 @@ export async function writeBaselineIfChanged(
 	await Bun.write(baselinePath, next);
 }
 
-export async function applyRenamesInMemory(
-	baseline: BaselineDocument,
-	pairs: RenamePair[]
-): Promise<BaselineDocument> {
+export async function applyRenamesInMemory(baseline: BaselineDocument, pairs: RenamePair[]) {
 	const sorted = [...pairs].sort(
 		(a, b) =>
 			comparePath(
@@ -67,7 +61,7 @@ export async function applyRenamesInMemory(
 	return { version: BASELINE_VERSION, files };
 }
 
-export async function readBaselineFile(baselinePath: string): Promise<BaselineDocument | null> {
+export async function readBaselineFile(baselinePath: string) {
 	try {
 		await fs.access(baselinePath);
 	} catch {
@@ -91,7 +85,7 @@ export async function readBaselineFile(baselinePath: string): Promise<BaselineDo
 	return validateBaselineDocument(parsed);
 }
 
-function validateBaselineDocument(value: unknown): BaselineDocument {
+function validateBaselineDocument(value: unknown) {
 	if (!value || typeof value !== "object") {
 		throw new UsageError("baseline file: invalid shape");
 	}
@@ -125,13 +119,13 @@ function validateBaselineDocument(value: unknown): BaselineDocument {
 	return { version: BASELINE_VERSION, files };
 }
 
-export function allowedCount(baseline: BaselineDocument | null, key: string): number {
+export function allowedCount(baseline: BaselineDocument | null, key: string) {
 	if (!baseline) return 0;
 
 	return readOwned_src_file_contract_types(baseline, "files")[key] ?? 0;
 }
 
-function validateRenameGraph(pairs: RenamePair[]): void {
+function validateRenameGraph(pairs: RenamePair[]) {
 	const toCounts = new Map<string, number>();
 
 	for (const pair of pairs) {
@@ -146,7 +140,7 @@ function validateRenameGraph(pairs: RenamePair[]): void {
 	}
 }
 
-async function applyRenamePair(files: Record<string, number>, pair: RenamePair): Promise<void> {
+async function applyRenamePair(files: Record<string, number>, pair: RenamePair) {
 	const toExists = await pathExists(readOwned_src_file_contract_types(pair, "to"));
 
 	if (!toExists) {
@@ -174,7 +168,7 @@ async function applyRenamePair(files: Record<string, number>, pair: RenamePair):
 	delete files[readOwned_src_file_contract_types(pair, "from")];
 }
 
-export function serializeBaseline(doc: BaselineDocument): string {
+export function serializeBaseline(doc: BaselineDocument) {
 	const sortedKeys = Object.keys(readOwned_src_file_contract_types(doc, "files")).sort(comparePath);
 	const files: Record<string, number> = {};
 
@@ -189,7 +183,7 @@ export function serializeBaseline(doc: BaselineDocument): string {
 	return `${JSON.stringify({ version: BASELINE_VERSION, files }, null, 2)}\n`;
 }
 
-export function buildSeedBaseline(violationsByFile: Map<string, number>): BaselineDocument {
+export function buildSeedBaseline(violationsByFile: Map<string, number>) {
 	const files: Record<string, number> = {};
 
 	for (const [key, count] of violationsByFile) {
@@ -199,10 +193,7 @@ export function buildSeedBaseline(violationsByFile: Map<string, number>): Baseli
 	return { version: BASELINE_VERSION, files };
 }
 
-export function pruneMissingKeys(
-	baseline: BaselineDocument,
-	existingKeys: Set<string>
-): BaselineDocument {
+export function pruneMissingKeys(baseline: BaselineDocument, existingKeys: Set<string>) {
 	const files: Record<string, number> = {};
 
 	for (const [key, count] of Object.entries(readOwned_src_file_contract_types(baseline, "files"))) {
@@ -212,7 +203,7 @@ export function pruneMissingKeys(
 	return { version: BASELINE_VERSION, files };
 }
 
-export async function assertBaselineAbsent(baselinePath: string): Promise<void> {
+export async function assertBaselineAbsent(baselinePath: string) {
 	if (await pathExists(baselinePath)) {
 		throw new UsageError("baseline file already exists");
 	}

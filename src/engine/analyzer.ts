@@ -22,7 +22,7 @@ export function analyzeWithRules(
 	enabledRules: {
 		analyze(ctx: RuleContext): Violation[];
 	}[]
-): AnalysisResult {
+) {
 	const ctx = buildRuleContext(parsedFile);
 	const allViolations: Violation[] = [];
 
@@ -33,7 +33,7 @@ export function analyzeWithRules(
 	return violationsToAnalysisResult(ctx, allViolations);
 }
 
-function violationsToAnalysisResult(ctx: RuleContext, violations: Violation[]): AnalysisResult {
+function violationsToAnalysisResult(ctx: RuleContext, violations: Violation[]) {
 	const stepdownViolations = violations.filter(isStepdownViolation);
 
 	const nestedFunctionViolations = violations.filter(
@@ -55,19 +55,19 @@ function violationsToAnalysisResult(ctx: RuleContext, violations: Violation[]): 
 		circularDependencies,
 		totalFunctions: readOwned_src_engine_rules_shared_rule_context(ctx, "functions").length,
 		dependencyGraph: readOwned_src_engine_rules_shared_rule_context(ctx, "dependencyGraph")
-	};
+	} satisfies AnalysisResult;
 }
 
 function detectCircularDependencies(
 	functions: FunctionInfo[],
 	callGraph: Map<string, CallSiteInfo[]>
-): string[][] {
+) {
 	const names = new Set(functions.map((f) => readOwned_src_engine_types(f, "name")));
 
 	return detectCycles(callGraph, names);
 }
 
-export function buildRuleContext(parsedFile: ParsedFile): RuleContext {
+export function buildRuleContext(parsedFile: ParsedFile) {
 	const { sourceFile } = parsedFile;
 	const functions = extractFunctions(sourceFile);
 	const moduleScopeCalls: CallSiteInfo[] = [];

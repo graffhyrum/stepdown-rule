@@ -10,7 +10,7 @@ if (import.meta.main) {
 	process.exit(await main());
 }
 
-export async function main(options: PreCommitOptions = {}): Promise<number> {
+export async function main(options: PreCommitOptions = {}) {
 	const spawn = options.spawn ?? defaultSpawn;
 	const metricsPath = options.metricsPath ?? METRICS_PATH;
 	const clock = options.clock ?? Date.now;
@@ -57,7 +57,7 @@ async function execute(
 	spawn: Spawn,
 	writeOut: (text: string) => void,
 	writeErr: (text: string) => void
-): Promise<Outcome> {
+) {
 	const status = await spawn(["git", "status", "--porcelain=v1"], "capture");
 
 	if (status.exitCode !== 0) {
@@ -91,7 +91,7 @@ async function execute(
 	return { exitCode: checked.exitCode, fileCount: files.length, failedStep: checked.failedStep };
 }
 
-async function runChecks(files: readonly string[], spawn: Spawn): Promise<Check> {
+async function runChecks(files: readonly string[], spawn: Spawn) {
 	const fmt = await spawn(
 		["bun", "fmt", "--no-script", "--check", "--no-error-on-unmatched-pattern", ...files],
 		"inherit"
@@ -113,7 +113,7 @@ async function runChecks(files: readonly string[], spawn: Spawn): Promise<Check>
 	return runSourceGates(sources, spawn);
 }
 
-async function runSourceGates(files: readonly string[], spawn: Spawn): Promise<Check> {
+async function runSourceGates(files: readonly string[], spawn: Spawn) {
 	const dir = await mkdtemp(join(tmpdir(), "stepdown-files-"));
 
 	try {
@@ -146,11 +146,11 @@ async function runSourceGates(files: readonly string[], spawn: Spawn): Promise<C
 	}
 }
 
-function isViolationCorpus(file: string): boolean {
+function isViolationCorpus(file: string) {
 	return file.startsWith("fixtures/");
 }
 
-export function stagedWithUnstagedEdits(porcelain: string): string[] {
+export function stagedWithUnstagedEdits(porcelain: string) {
 	const paths: string[] = [];
 
 	for (const line of porcelain.split("\n")) {
@@ -173,7 +173,7 @@ export function stagedWithUnstagedEdits(porcelain: string): string[] {
 	return paths;
 }
 
-function porcelainPath(row: string): string {
+function porcelainPath(row: string) {
 	const rest = row.slice(3);
 	const arrow = rest.lastIndexOf(" -> ");
 	const raw = arrow >= 0 ? rest.slice(arrow + 4) : rest;
@@ -181,7 +181,7 @@ function porcelainPath(row: string): string {
 	return unquoteGitPath(raw.trim());
 }
 
-function unquoteGitPath(path: string): string {
+function unquoteGitPath(path: string) {
 	if (path.length >= 2 && path.startsWith('"') && path.endsWith('"')) {
 		return path.slice(1, -1).replaceAll('\\"', '"').replaceAll("\\\\", "\\");
 	}
@@ -189,13 +189,13 @@ function unquoteGitPath(path: string): string {
 	return path;
 }
 
-function partialMessage(paths: readonly string[]): string {
+function partialMessage(paths: readonly string[]) {
 	const listed = paths.map((path) => `  ${path}`).join("\n");
 
 	return `pre-commit: staged files also have unstaged edits:\n${listed}\nStage or stash those edits before committing.\n`;
 }
 
-function textLines(text: string): string[] {
+function textLines(text: string) {
 	const lines: string[] = [];
 
 	for (const line of text.split("\n")) {
@@ -211,17 +211,17 @@ function writeCaptured(
 	result: CommandResult,
 	writeOut: (text: string) => void,
 	writeErr: (text: string) => void
-): void {
+) {
 	if (result.stdout.length > 0) writeOut(result.stdout);
 
 	if (result.stderr.length > 0) writeErr(result.stderr);
 }
 
-function isSource(file: string): boolean {
+function isSource(file: string) {
 	return SOURCE_EXT.test(file);
 }
 
-async function defaultSpawn(argv: readonly string[], mode: SpawnMode): Promise<CommandResult> {
+async function defaultSpawn(argv: readonly string[], mode: SpawnMode) {
 	const proc = Bun.spawn(resolveArgv(argv), {
 		stdout: mode === "inherit" ? "inherit" : "pipe",
 		stderr: mode === "inherit" ? "inherit" : "pipe",
@@ -241,7 +241,7 @@ async function defaultSpawn(argv: readonly string[], mode: SpawnMode): Promise<C
 	return { exitCode, stdout, stderr };
 }
 
-function resolveArgv(argv: readonly string[]): string[] {
+function resolveArgv(argv: readonly string[]) {
 	const [command, ...rest] = argv;
 
 	if (command === undefined) return [];
@@ -264,15 +264,6 @@ type CommandResult = {
 };
 
 type Spawn = (argv: readonly string[], mode: SpawnMode) => Promise<CommandResult>;
-
-type Check = {
-	readonly exitCode: number;
-	readonly failedStep: string | null;
-};
-
-type Outcome = Check & {
-	readonly fileCount: number;
-};
 
 type PreCommitOptions = {
 	readonly spawn?: Spawn;

@@ -4,25 +4,20 @@ import { isFunctionLike } from "./ast-utils";
 /**
  * Find the first node matching a predicate.
  */
-export function findFirstNode(
-	node: ts.Node,
-	predicate: (node: ts.Node) => boolean
-): ts.Node | null {
-	let result: ts.Node | null = null;
+export function findFirstNode(node: ts.Node, predicate: (node: ts.Node) => boolean) {
+	const found: ts.Node[] = [];
 
 	visitAllNodes(node, (n) => {
-		if (!result && predicate(n)) {
-			result = n;
-		}
+		if (found.length === 0 && predicate(n)) found.push(n);
 	});
 
-	return result;
+	return found[0] ?? null;
 }
 
 /**
  * Find all nodes matching a predicate in a tree.
  */
-export function findNodes(node: ts.Node, predicate: (node: ts.Node) => boolean): ts.Node[] {
+export function findNodes(node: ts.Node, predicate: (node: ts.Node) => boolean) {
 	const results: ts.Node[] = [];
 
 	visitAllNodes(node, (n) => {
@@ -47,7 +42,7 @@ export function visitAllNodes(node: ts.Node, visitor: (node: ts.Node) => void): 
  * Categorize top-level statements in a source file.
  * Groups imports, function declarations, exports, and other statements.
  */
-export function categorizeNodes(sourceFile: ts.SourceFile): CategorizedNodes {
+export function categorizeNodes(sourceFile: ts.SourceFile) {
 	const result: CategorizedNodes = {
 		imports: [],
 		functions: [],
@@ -75,21 +70,21 @@ export function categorizeNodes(sourceFile: ts.SourceFile): CategorizedNodes {
 /**
  * Check if node is an import statement.
  */
-function isImport(node: ts.Node): boolean {
+function isImport(node: ts.Node) {
 	return ts.isImportDeclaration(node) || ts.isImportEqualsDeclaration(node);
 }
 
 /**
  * Check if node is an export statement.
  */
-function isExport(node: ts.Node): boolean {
+function isExport(node: ts.Node) {
 	return ts.isExportDeclaration(node);
 }
 
 /**
  * Check if node is a function declaration with a name.
  */
-function isFunctionDeclaration(node: ts.Node): boolean {
+function isFunctionDeclaration(node: ts.Node) {
 	const hasName = "name" in node && !!node.name;
 
 	return ts.isFunctionDeclaration(node) && hasName;
@@ -98,7 +93,7 @@ function isFunctionDeclaration(node: ts.Node): boolean {
 /**
  * Handle variable statements - extract functions or classify as other.
  */
-function handleVariableStatement(node: ts.VariableStatement, result: CategorizedNodes): void {
+function handleVariableStatement(node: ts.VariableStatement, result: CategorizedNodes) {
 	const declarationList = node.declarationList;
 
 	for (const declaration of declarationList.declarations) {
@@ -118,7 +113,7 @@ function handleVariableStatement(node: ts.VariableStatement, result: Categorized
 export function reconstructStatements(
 	categorized: CategorizedNodes,
 	reorderedFunctions: FunctionNode[]
-): ts.Statement[] {
+) {
 	return [
 		...categorized.imports,
 		...categorized.other,
@@ -141,6 +136,6 @@ export interface CategorizedNodes {
 export function readOwned_src_engine_graph_ast_node_visitors<T extends object, K extends keyof T>(
 	value: T,
 	key: K
-): T[K] {
+) {
 	return value[key];
 }

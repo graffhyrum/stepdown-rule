@@ -20,7 +20,7 @@ export async function mutate(
 	targetPath: string,
 	op: string,
 	apply: (current: string) => string
-): Promise<ActionRecord> {
+) {
 	if (!isPathAllowed(targetPath, ctx.allowedRoots)) {
 		throw new Error(`mutate refused: path outside allowed roots: ${targetPath}`);
 	}
@@ -82,7 +82,7 @@ export async function mutate(
 	return record;
 }
 
-async function appendLine(path: string, line: string): Promise<void> {
+async function appendLine(path: string, line: string) {
 	ensureDir(dirname(path));
 
 	await Bun.write(
@@ -95,7 +95,7 @@ async function appendLine(path: string, line: string): Promise<void> {
 	);
 }
 
-export async function atomicWriteFile(path: string, content: string | Buffer): Promise<void> {
+export async function atomicWriteFile(path: string, content: string | Buffer) {
 	const dir = dirname(path);
 
 	ensureDir(dir);
@@ -107,23 +107,21 @@ export async function atomicWriteFile(path: string, content: string | Buffer): P
 	renameSync(tmp, path);
 }
 
-export async function sha256File(path: string): Promise<string> {
+export async function sha256File(path: string) {
 	const buf = await Bun.file(path).arrayBuffer();
 
 	return createHash("sha256").update(Buffer.from(buf)).digest("hex");
 }
 
-export function sha256Buffer(buf: Buffer): string {
+export function sha256Buffer(buf: Buffer) {
 	return createHash("sha256").update(buf).digest("hex");
 }
 
-export function ensureDir(path: string): void {
+export function ensureDir(path: string) {
 	mkdirSync(path, { recursive: true });
 }
 
-export async function acquireLock(
-	lockPath: string
-): Promise<{ release: () => Promise<void> } | null> {
+export async function acquireLock(lockPath: string) {
 	try {
 		const handle = await open(lockPath, "wx");
 
@@ -149,7 +147,7 @@ export async function acquireLock(
 	}
 }
 
-export function isPathAllowed(targetPath: string, allowedRoots: string[]): boolean {
+export function isPathAllowed(targetPath: string, allowedRoots: string[]) {
 	const abs = resolve(targetPath);
 
 	return allowedRoots.some((root) => {
@@ -159,9 +157,6 @@ export function isPathAllowed(targetPath: string, allowedRoots: string[]): boole
 	});
 }
 
-export function readOwned_src_doctor_mutate<T extends object, K extends keyof T>(
-	value: T,
-	key: K
-): T[K] {
+export function readOwned_src_doctor_mutate<T extends object, K extends keyof T>(value: T, key: K) {
 	return value[key];
 }

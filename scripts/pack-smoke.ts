@@ -14,7 +14,7 @@ if (import.meta.main) {
 	process.exit(await main());
 }
 
-async function main(): Promise<number> {
+async function main() {
 	const version = await capture(repoRoot, ["node", "-v"]);
 
 	if (version.code !== 0) return fail(version.stderr);
@@ -65,19 +65,19 @@ async function main(): Promise<number> {
 	}
 }
 
-function fail(message: string): number {
+function fail(message: string) {
 	process.stderr.write(message);
 
 	return 1;
 }
 
-async function run(cwd: string, argv: string[]): Promise<number> {
+async function run(cwd: string, argv: string[]) {
 	const proc = Bun.spawn(argv, { cwd, stdout: "inherit", stderr: "inherit" });
 
 	return proc.exited;
 }
 
-async function capture(cwd: string, argv: string[]): Promise<Captured> {
+async function capture(cwd: string, argv: string[]) {
 	const proc = Bun.spawn(argv, { cwd, stdout: "pipe", stderr: "pipe" });
 
 	const [stdout, stderr, code] = await Promise.all([
@@ -89,7 +89,7 @@ async function capture(cwd: string, argv: string[]): Promise<Captured> {
 	return { code, stdout, stderr };
 }
 
-function filenameFromPack(stdout: string): string {
+function filenameFromPack(stdout: string) {
 	const start = stdout.indexOf("[");
 
 	if (start < 0) throw new Error(`npm pack did not return JSON\n${stdout}`);
@@ -107,10 +107,4 @@ function isPackDoc(value: unknown): value is { filename: string } {
 	if (typeof value !== "object" || value === null) return false;
 
 	return "filename" in value && typeof value.filename === "string";
-}
-
-interface Captured {
-	code: number;
-	stdout: string;
-	stderr: string;
 }

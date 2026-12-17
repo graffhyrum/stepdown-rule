@@ -1,7 +1,7 @@
 import { readOwned_src_services_types } from "./types";
 import { minimatch } from "minimatch";
 import { parseContent as parseContentCommon, toPosixPath } from "./file-service-common";
-import type { FileServiceOptions, IFileService, ParsedFile } from "./types";
+import type { FileServiceOptions, IFileService } from "./types";
 
 /**
  * In-memory {@link IFileService} for unit tests: no disk, no temp dirs.
@@ -18,7 +18,7 @@ export class InMemoryFileService implements IFileService {
 		this.ignore = readOwned_src_services_types(options, "ignore") ?? [];
 	}
 
-	async resolveFiles(patterns: string[]): Promise<string[]> {
+	async resolveFiles(patterns: string[]) {
 		const normalizedPatterns = patterns.map(toPosixPath);
 		const matched = new Set<string>();
 
@@ -35,17 +35,17 @@ export class InMemoryFileService implements IFileService {
 		return applyIgnore(sorted, this.ignore);
 	}
 
-	async parseFile(filePath: string): Promise<ParsedFile> {
+	async parseFile(filePath: string) {
 		const content = await this.readFile(filePath);
 
 		return parseContentCommon(content, filePath);
 	}
 
-	parseContent(content: string, filePath: string): ParsedFile {
+	parseContent(content: string, filePath: string) {
 		return parseContentCommon(content, filePath);
 	}
 
-	async readFile(filePath: string): Promise<string> {
+	async readFile(filePath: string) {
 		const key = toPosixPath(filePath);
 		const content = this.files.get(key);
 
@@ -56,12 +56,12 @@ export class InMemoryFileService implements IFileService {
 		return content;
 	}
 
-	async writeFile(filePath: string, content: string): Promise<void> {
+	async writeFile(filePath: string, content: string) {
 		this.files.set(toPosixPath(filePath), content);
 	}
 }
 
-function applyIgnore(paths: string[], patterns: string[]): string[] {
+function applyIgnore(paths: string[], patterns: string[]) {
 	if (patterns.length === 0) return paths;
 
 	const normalized = patterns.map(toPosixPath);

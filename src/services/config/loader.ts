@@ -1,7 +1,7 @@
 import { type } from "arktype";
 import { type FileConfig, FileConfigSchema } from "./schema";
 
-export async function loadConfig(configPath?: string): Promise<FileConfig> {
+export async function loadConfig(configPath?: string) {
 	const defaultResult = FileConfigSchema({});
 
 	if (defaultResult instanceof type.errors) {
@@ -47,7 +47,7 @@ export async function loadConfig(configPath?: string): Promise<FileConfig> {
 	return result;
 }
 
-function isMissingFileError(error: unknown): boolean {
+function isMissingFileError(error: unknown) {
 	if (!(error instanceof Error)) return false;
 
 	if ("code" in error && typeof error.code === "string") {

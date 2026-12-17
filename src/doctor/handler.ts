@@ -10,7 +10,7 @@ import {
 	runUndo
 } from "./modes";
 
-export async function runDoctor(options: DoctorOptions): Promise<number> {
+export async function runDoctor(options: DoctorOptions) {
 	if (readOwned_src_doctor_types(options, "mode") === "health") return runHealth(options);
 
 	if (readOwned_src_doctor_types(options, "mode") === "capabilities") return runCapabilities();

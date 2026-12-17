@@ -66,9 +66,6 @@ export {
 	FileConfigSchema
 } from "../services/config/schema";
 
-export function readOwned_src_engine_types<T extends object, K extends keyof T>(
-	value: T,
-	key: K
-): T[K] {
+export function readOwned_src_engine_types<T extends object, K extends keyof T>(value: T, key: K) {
 	return value[key];
 }

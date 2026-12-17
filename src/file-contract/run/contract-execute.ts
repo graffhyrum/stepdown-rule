@@ -26,7 +26,7 @@ import {
 	readOwned_src_file_contract_report_evaluate
 } from "../report/evaluate";
 
-export async function executeContractRun(prepared: PreparedContract): Promise<void> {
+export async function executeContractRun(prepared: PreparedContract) {
 	const { options, reportJson, baselinePath, selection, fileService } = prepared;
 
 	try {
@@ -74,10 +74,7 @@ export async function executeContractRun(prepared: PreparedContract): Promise<vo
 	}
 }
 
-async function readBaseline(
-	baselinePath: string,
-	reportJson: boolean
-): Promise<BaselineDocument | null> {
+async function readBaseline(baselinePath: string, reportJson: boolean) {
 	try {
 		return await readBaselineFile(baselinePath);
 	} catch (error) {
@@ -89,7 +86,7 @@ async function baselineAfterRenames(
 	baselineOnDisk: BaselineDocument | null,
 	renamePairs: PreparedContract["renamePairs"],
 	reportJson: boolean
-): Promise<BaselineDocument | null> {
+) {
 	if (!baselineOnDisk || renamePairs.length === 0) return baselineOnDisk;
 
 	try {
@@ -102,7 +99,7 @@ async function baselineAfterRenames(
 async function reportKeysFor(
 	selection: PreparedContract["selection"],
 	fileService: PreparedContract["fileService"]
-): Promise<string[]> {
+) {
 	if (readOwned_src_file_contract_scan_selection(selection, "mode") === "full")
 		return discoverFullScanKeys(
 			readOwned_src_file_contract_scan_selection(selection, "patterns"),
@@ -112,10 +109,7 @@ async function reportKeysFor(
 	return readOwned_src_file_contract_scan_selection(selection, "scopedKeys");
 }
 
-async function analyzeOrFix(
-	prepared: PreparedContract,
-	reportKeys: string[]
-): Promise<{ analysisResults: AnalysisResult[]; fixResults: FixResult[] | undefined }> {
+async function analyzeOrFix(prepared: PreparedContract, reportKeys: string[]) {
 	const { command, options, config, fileService, selection } = prepared;
 	const legacyPatterns = readOwned_src_file_contract_scan_selection(selection, "patterns");
 
@@ -141,7 +135,7 @@ async function finishSeed(
 	prepared: PreparedContract,
 	reportKeys: string[],
 	violationCountByFile: Map<string, number>
-): Promise<void> {
+) {
 	const { reportJson, baselinePath, selection } = prepared;
 
 	const seedDoc = readOwned_src_file_contract_report_evaluate(
@@ -194,7 +188,7 @@ async function finishEvaluated(
 		analysisResults: AnalysisResult[];
 		fixResults: FixResult[] | undefined;
 	}
-): Promise<void> {
+) {
 	const { options, reportJson, baselinePath, selection, command, reporter, agentsCommand } =
 		prepared;
 
@@ -243,7 +237,7 @@ function resolveExitCode(context: {
 	evaluatedExit: number;
 	violationCountByFile: Map<string, number>;
 	reportKeys: string[];
-}): number {
+}) {
 	if (context.baselineOnDisk) return context.evaluatedExit;
 
 	return exitCodeWithoutBaseline(context.violationCountByFile, context.reportKeys);
@@ -258,7 +252,7 @@ function emitLegacyOutput(context: {
 	agentsCommand: string;
 	exitCode: number;
 	baselineOnDisk: BaselineDocument | null;
-}): number {
+}) {
 	const { command, analysisResults, fixResults, reporter, options, agentsCommand, baselineOnDisk } =
 		context;
 

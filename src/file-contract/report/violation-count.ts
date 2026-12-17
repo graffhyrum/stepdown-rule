@@ -1,7 +1,7 @@
 import { readOwned_src_engine_types } from "../../engine/types";
 import type { AnalysisResult } from "../../engine/types";
 
-export function buildViolationCountMap(results: AnalysisResult[]): Map<string, number> {
+export function buildViolationCountMap(results: AnalysisResult[]) {
 	const map = new Map<string, number>();
 
 	for (const result of results) {
@@ -11,7 +11,7 @@ export function buildViolationCountMap(results: AnalysisResult[]): Map<string, n
 	return map;
 }
 
-export function violationCountForFile(result: AnalysisResult): number {
+export function violationCountForFile(result: AnalysisResult) {
 	return (
 		readOwned_src_engine_types(result, "violations").length +
 		readOwned_src_engine_types(result, "nestedFunctionViolations").length +

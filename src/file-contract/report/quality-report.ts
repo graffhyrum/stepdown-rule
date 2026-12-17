@@ -2,7 +2,7 @@ import { readOwned_src_file_contract_types } from "../types";
 import { comparePath } from "../baseline/compare-path";
 import { QUALITY_REPORT_SCHEMA, type QualityReport, type QualityReportFile } from "../types";
 
-export function buildQualityReport(rows: QualityReportFile[], exitCode: number): QualityReport {
+export function buildQualityReport(rows: QualityReportFile[], exitCode: number) {
 	const failed = rows.filter(
 		(r) => readOwned_src_file_contract_types(r, "status") === "fail"
 	).length;
@@ -24,9 +24,9 @@ export function buildQualityReport(rows: QualityReportFile[], exitCode: number):
 			)
 		),
 		totals: { files: rows.length, violations, failed }
-	};
+	} satisfies QualityReport;
 }
 
-export function printQualityReport(report: QualityReport): void {
+export function printQualityReport(report: QualityReport) {
 	console.log(JSON.stringify(report));
 }

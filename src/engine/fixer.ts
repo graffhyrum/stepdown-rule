@@ -21,14 +21,14 @@ export interface FixFilesParams {
 export type FixFilesOptions = Pick<FixFilesParams, "dryRun" | "resolvedFiles">;
 
 /** Run Pipeline in fix mode; return fixResults only. */
-export async function fixFiles(params: FixFilesParams): Promise<FixResult[]> {
+export async function fixFiles(params: FixFilesParams) {
 	const { fixResults } = await runPipeline(params);
 
-	return fixResults;
+	return fixResults satisfies FixResult[];
 }
 
 /** Run Pipeline in fix mode. */
-export async function runPipeline(params: FixFilesParams): Promise<PipelineResult> {
+export async function runPipeline(params: FixFilesParams) {
 	const service = params.fileService ?? new FileService({ ignore: params.config.ignore });
 
 	return Pipeline.run({
@@ -44,9 +44,6 @@ export async function runPipeline(params: FixFilesParams): Promise<PipelineResul
 
 export { reorderTopLevelOnly } from "./rules/stepdown/top-level-reorder";
 
-export function readOwned_src_engine_fixer<T extends object, K extends keyof T>(
-	value: T,
-	key: K
-): T[K] {
+export function readOwned_src_engine_fixer<T extends object, K extends keyof T>(value: T, key: K) {
 	return value[key];
 }

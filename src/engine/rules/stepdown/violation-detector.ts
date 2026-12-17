@@ -4,7 +4,7 @@ import { detectCircularDependencies as detectCycles } from "../../graph/algorith
 import type { CallSiteInfo, RuleContext } from "../shared/rule-context";
 import type { CallSite, FunctionInfo, StepdownViolation } from "../../types";
 
-export function findStepdownViolations(ctx: RuleContext): StepdownViolation[] {
+export function findStepdownViolations(ctx: RuleContext) {
 	const functions = readOwned_src_engine_rules_shared_rule_context(ctx, "functions");
 	const callGraph = readOwned_src_engine_rules_shared_rule_context(ctx, "callGraph");
 	const moduleScopeCalls = readOwned_src_engine_rules_shared_rule_context(ctx, "moduleScopeCalls");
@@ -19,10 +19,7 @@ export function findStepdownViolations(ctx: RuleContext): StepdownViolation[] {
 	return filterOutCircularViolations(violations, circular);
 }
 
-function findViolations(
-	functions: FunctionInfo[],
-	callGraph: Map<string, CallSiteInfo[]>
-): StepdownViolation[] {
+function findViolations(functions: FunctionInfo[], callGraph: Map<string, CallSiteInfo[]>) {
 	const violations: StepdownViolation[] = [];
 
 	const topLevelFunctions = functions.filter(
@@ -38,10 +35,7 @@ function findViolations(
 	return violations;
 }
 
-function findModuleScopeViolations(
-	functions: FunctionInfo[],
-	moduleScopeCalls: CallSiteInfo[]
-): StepdownViolation[] {
+function findModuleScopeViolations(functions: FunctionInfo[], moduleScopeCalls: CallSiteInfo[]) {
 	const violations: StepdownViolation[] = [];
 
 	for (const { calledFunction, callSite } of moduleScopeCalls) {
@@ -68,7 +62,7 @@ function findModuleScopeViolations(
 	return violations;
 }
 
-function makeModuleCaller(callSite: CallSite): FunctionInfo {
+function makeModuleCaller(callSite: CallSite) {
 	return {
 		name: "<module>",
 		kind: "module",
@@ -80,14 +74,14 @@ function makeModuleCaller(callSite: CallSite): FunctionInfo {
 		},
 		isExported: false,
 		parentFunction: null
-	};
+	} satisfies FunctionInfo;
 }
 
 function findViolationsForFunction(
 	func: FunctionInfo,
 	functions: FunctionInfo[],
 	callGraph: Map<string, CallSiteInfo[]>
-): StepdownViolation[] {
+) {
 	const violations: StepdownViolation[] = [];
 	const callSites = callGraph.get(readOwned_src_engine_types(func, "name")) || [];
 
@@ -122,7 +116,7 @@ function findViolationsForFunction(
 function detectCircularDependencies(
 	functions: FunctionInfo[],
 	callGraph: Map<string, CallSiteInfo[]>
-): string[][] {
+) {
 	const names = new Set(functions.map((f) => readOwned_src_engine_types(f, "name")));
 
 	return detectCycles(callGraph, names);
@@ -131,7 +125,7 @@ function detectCircularDependencies(
 function filterOutCircularViolations(
 	violations: StepdownViolation[],
 	circularDependencies: string[][]
-): StepdownViolation[] {
+) {
 	const cyclePairs = buildCyclePairs(circularDependencies);
 
 	return violations.filter(
@@ -145,7 +139,7 @@ function filterOutCircularViolations(
 	);
 }
 
-function buildCyclePairs(cycles: string[][]): Set<string> {
+function buildCyclePairs(cycles: string[][]) {
 	const pairs = new Set<string>();
 
 	for (const cycle of cycles) {
@@ -164,6 +158,6 @@ function buildCyclePairs(cycles: string[][]): Set<string> {
 	return pairs;
 }
 
-function pairKey(a: string, b: string): string {
+function pairKey(a: string, b: string) {
 	return `${a}\0${b}`;
 }

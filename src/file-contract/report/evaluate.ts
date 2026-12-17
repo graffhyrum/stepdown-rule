@@ -26,7 +26,7 @@ export type EvaluateResult = {
 	seedBaseline?: BaselineDocument;
 };
 
-export async function evaluateAgainstBaseline(opts: EvaluateOptions): Promise<EvaluateResult> {
+export async function evaluateAgainstBaseline(opts: EvaluateOptions) {
 	const rows = buildReportRows(opts.reportKeys, opts.violationCountByFile, opts.effectiveBaseline);
 	const failed = rows.some((r) => readOwned_src_file_contract_types(r, "status") === "fail");
 	const exitCode = failed ? 1 : 0;
@@ -82,20 +82,25 @@ function buildReportRows(
 	reportKeys: string[],
 	violationCountByFile: Map<string, number>,
 	baseline: BaselineDocument | null
-): QualityReportFile[] {
+) {
 	return reportKeys.map((filePath) => {
 		const violations = violationCountByFile.get(filePath) ?? 0;
 		const baselineCount = allowedCount(baseline, filePath);
 		const status = violations <= baselineCount ? "ok" : "fail";
 
-		return { path: filePath, violations, baseline: baselineCount, status };
+		return {
+			path: filePath,
+			violations,
+			baseline: baselineCount,
+			status
+		} satisfies QualityReportFile;
 	});
 }
 
 export function exitCodeWithoutBaseline(
 	violationCountByFile: Map<string, number>,
 	reportKeys: string[]
-): number {
+) {
 	for (const key of reportKeys) {
 		if ((violationCountByFile.get(key) ?? 0) > 0) return 1;
 	}
@@ -106,6 +111,6 @@ export function exitCodeWithoutBaseline(
 export function readOwned_src_file_contract_report_evaluate<T extends object, K extends keyof T>(
 	value: T,
 	key: K
-): T[K] {
+) {
 	return value[key];
 }

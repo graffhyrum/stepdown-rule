@@ -5,7 +5,7 @@ import { glob } from "glob";
 import { minimatch } from "minimatch";
 
 import { parseContent as parseContentCommon, toPosixPath } from "./file-service-common";
-import type { FileServiceOptions, IFileService, ParsedFile } from "./types";
+import type { FileServiceOptions, IFileService } from "./types";
 
 const IGNORED_DIRS = ["node_modules", "dist", "coverage"];
 
@@ -16,7 +16,7 @@ export class FileService implements IFileService {
 		this.ignore = readOwned_src_services_types(options, "ignore") ?? [];
 	}
 
-	async resolveFiles(patterns: string[]): Promise<string[]> {
+	async resolveFiles(patterns: string[]) {
 		const expanded = await Promise.all(patterns.map(normalizePattern));
 
 		const builtInIgnore = buildIgnore();
@@ -31,28 +31,28 @@ export class FileService implements IFileService {
 		return applyIgnore(unique, [...builtInIgnore, ...this.ignore]);
 	}
 
-	async parseFile(filePath: string): Promise<ParsedFile> {
+	async parseFile(filePath: string) {
 		const content = await this.readFile(filePath);
 
 		return parseContentCommon(content, filePath);
 	}
 
-	parseContent(content: string, filePath: string): ParsedFile {
+	parseContent(content: string, filePath: string) {
 		return parseContentCommon(content, filePath);
 	}
 
-	async readFile(filePath: string): Promise<string> {
+	async readFile(filePath: string) {
 		return await Bun.file(filePath).text();
 	}
 
-	async writeFile(filePath: string, content: string): Promise<void> {
+	async writeFile(filePath: string, content: string) {
 		assertWriteSafe(filePath);
 
 		await Bun.write(filePath, content);
 	}
 }
 
-function applyIgnore(paths: string[], patterns: string[]): string[] {
+function applyIgnore(paths: string[], patterns: string[]) {
 	if (patterns.length === 0) return paths;
 
 	const normalized = patterns.map(toPosixPath);
@@ -60,7 +60,7 @@ function applyIgnore(paths: string[], patterns: string[]): string[] {
 	return paths.filter((p) => !normalized.some((pat) => minimatch(p, pat, { matchBase: true })));
 }
 
-async function normalizePattern(pattern: string): Promise<string> {
+async function normalizePattern(pattern: string) {
 	try {
 		const stat = await lstat(pattern);
 
@@ -77,7 +77,7 @@ async function normalizePattern(pattern: string): Promise<string> {
 	return toPosixPath(pattern);
 }
 
-function isEnoent(error: unknown): boolean {
+function isEnoent(error: unknown) {
 	if (typeof error !== "object" || error === null || !("code" in error)) {
 		return false;
 	}
@@ -85,11 +85,11 @@ function isEnoent(error: unknown): boolean {
 	return error.code === "ENOENT";
 }
 
-function buildIgnore(): string[] {
+function buildIgnore() {
 	return [...IGNORED_DIRS.map((d) => `**/${d}/**`), "**/*.d.ts"];
 }
 
-function assertWriteSafe(filePath: string): void {
+function assertWriteSafe(filePath: string) {
 	const segments = new Set(resolve(filePath).split(sep));
 
 	if (segments.has("node_modules") || segments.has(".git")) {

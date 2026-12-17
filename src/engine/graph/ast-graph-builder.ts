@@ -17,7 +17,7 @@ export function extractDependenciesFor(
 	node: ts.Node,
 	sourceFile: ts.SourceFile,
 	functionNames: Map<string, ts.Node>
-): string[] {
+) {
 	const known = new Set(functionNames.keys());
 	const dependencies: string[] = [];
 
@@ -34,10 +34,7 @@ export function extractDependenciesFor(
  * Build a dependency graph from a list of function nodes.
  * Returns mapping of function names to their dependencies and node references.
  */
-export function buildDependencyGraph(
-	functions: FunctionNode[],
-	sourceFile: ts.SourceFile
-): FunctionNameMap {
+export function buildDependencyGraph(functions: FunctionNode[], sourceFile: ts.SourceFile) {
 	const functionNames = new Map<string, ts.Node>();
 
 	for (const { node } of functions) {
@@ -58,7 +55,7 @@ export function buildCallGraph(
 	functionNames: Set<string>,
 	sourceFile: ts.SourceFile,
 	moduleScopeCalls?: CallSiteInfo[]
-): Map<string, CallSiteInfo[]> {
+) {
 	const callGraph = new Map<string, CallSiteInfo[]>();
 
 	for (const name of functionNames) {
@@ -94,7 +91,7 @@ export function buildCallGraph(
 	return callGraph;
 }
 
-function hasEnclosingFunction(node: ts.Node): boolean {
+function hasEnclosingFunction(node: ts.Node) {
 	let current: ts.Node | undefined = node.parent;
 
 	while (current && !ts.isSourceFile(current)) {
@@ -106,11 +103,7 @@ function hasEnclosingFunction(node: ts.Node): boolean {
 	return false;
 }
 
-function findContainingFunction(
-	node: ts.Node,
-	sourceFile: ts.SourceFile,
-	knownNames: Set<string>
-): string | null {
+function findContainingFunction(node: ts.Node, sourceFile: ts.SourceFile, knownNames: Set<string>) {
 	let current: ts.Node | undefined = node.parent;
 
 	while (current) {
@@ -138,7 +131,7 @@ function forEachCallExpression(
 	root: ts.Node,
 	sourceFile: ts.SourceFile,
 	callback: (calledName: string, callNode: ts.CallExpression) => void
-): void {
+) {
 	const visit = (node: ts.Node): void => {
 		if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
 			callback(node.expression.getText(sourceFile), node);
@@ -150,11 +143,11 @@ function forEachCallExpression(
 	visit(root);
 }
 
-export function extractFunctionNames(functions: FunctionInfo[]): Set<string> {
+export function extractFunctionNames(functions: FunctionInfo[]) {
 	return new Set(functions.map((f) => readOwned_src_engine_types(f, "name")));
 }
 
-export function extractFunctionName(node: ts.Node, sourceFile: ts.SourceFile): string | null {
+export function extractFunctionName(node: ts.Node, sourceFile: ts.SourceFile) {
 	if (ts.isFunctionDeclaration(node) && node.name) {
 		return node.name.getText(sourceFile);
 	}
@@ -180,7 +173,7 @@ export function callGraphToDependencyMap(
 			calledFunction: string;
 		}>
 	>
-): Map<string, string[]> {
+) {
 	const map = new Map<string, string[]>();
 
 	for (const [caller, deps] of callGraph) {
@@ -190,11 +183,7 @@ export function callGraphToDependencyMap(
 	return map;
 }
 
-function checkVariableDeclaration(
-	current: ts.Node,
-	node: ts.Node,
-	sourceFile: ts.SourceFile
-): string | null {
+function checkVariableDeclaration(current: ts.Node, node: ts.Node, sourceFile: ts.SourceFile) {
 	if (!ts.isVariableStatement(current)) {
 		return null;
 	}

@@ -21,19 +21,20 @@ export function summarizeChanges(
 	fixed: string,
 	filePath: string,
 	service: IFileService
-): FixChanges {
+) {
 	const before = describeContent(original, filePath, service);
 	const after = describeContent(fixed, filePath, service);
 
 	return {
 		functionsReordered: countMovedFunctions(before.functions, after.functions),
 		statementsMoved: countMovedStatements(before.statements, after.statements)
-	};
+	} satisfies FixChanges;
 }
 
-function describeContent(content: string, filePath: string, service: IFileService): ContentShape {
+function describeContent(content: string, filePath: string, service: IFileService) {
 	const { sourceFile } = service.parseContent(content, filePath);
 	const occurrence = new Map<string, number>();
+
 	const functions = findNodes(sourceFile, (node) => functionName(node) !== null).map((node) =>
 		nextKey(occurrence, functionName(node) as string)
 	);
@@ -44,6 +45,7 @@ function describeContent(content: string, filePath: string, service: IFileServic
 	for (const statement of sourceFile.statements) {
 		if (functionName(statement) !== null) {
 			functionsBefore++;
+
 			continue;
 		}
 
@@ -53,10 +55,10 @@ function describeContent(content: string, filePath: string, service: IFileServic
 		});
 	}
 
-	return { functions, statements };
+	return { functions, statements } satisfies ContentShape;
 }
 
-function countMovedFunctions(before: string[], after: string[]): number {
+function countMovedFunctions(before: string[], after: string[]) {
 	const positions = new Map(before.map((key, index) => [key, index]));
 	let moved = 0;
 
@@ -69,7 +71,7 @@ function countMovedFunctions(before: string[], after: string[]): number {
 	return moved;
 }
 
-function countMovedStatements(before: StatementPlacement[], after: StatementPlacement[]): number {
+function countMovedStatements(before: StatementPlacement[], after: StatementPlacement[]) {
 	const positions = new Map(before.map((statement) => [statement.key, statement.functionsBefore]));
 	let moved = 0;
 
@@ -82,7 +84,7 @@ function countMovedStatements(before: StatementPlacement[], after: StatementPlac
 	return moved;
 }
 
-function nextKey(occurrence: Map<string, number>, name: string): string {
+function nextKey(occurrence: Map<string, number>, name: string) {
 	const index = occurrence.get(name) ?? 0;
 
 	occurrence.set(name, index + 1);
@@ -90,7 +92,7 @@ function nextKey(occurrence: Map<string, number>, name: string): string {
 	return `${index}:${name}`;
 }
 
-function functionName(node: ts.Node): string | null {
+function functionName(node: ts.Node) {
 	if (ts.isFunctionDeclaration(node)) return node.name?.getText() ?? null;
 
 	if (ts.isVariableStatement(node)) {

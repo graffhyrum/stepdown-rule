@@ -5,7 +5,7 @@ import { sha256Buffer, sha256File } from "../mutate";
 import { listRuns, readActions } from "./run-store";
 import type { Finding, RunPaths } from "../types";
 
-export async function exitCodeAt(dir: string): Promise<number> {
+export async function exitCodeAt(dir: string) {
 	const reportPath = resolve(dir, "report.json");
 
 	if (!(await Bun.file(reportPath).exists())) return 0;
@@ -19,10 +19,7 @@ export async function exitCodeAt(dir: string): Promise<number> {
 	}
 }
 
-export async function restoreUndoActions(
-	runDir: string,
-	dryRun: boolean | undefined
-): Promise<number> {
+export async function restoreUndoActions(runDir: string, dryRun: boolean | undefined) {
 	const actions = (await readActions(runDir)).reverse();
 
 	let refused = 0;
@@ -34,7 +31,7 @@ export async function restoreUndoActions(
 	return refused;
 }
 
-export function directoryExists(runDir: string): boolean {
+export function directoryExists(runDir: string) {
 	try {
 		return statSync(runDir).isDirectory();
 	} catch {
@@ -42,11 +39,11 @@ export function directoryExists(runDir: string): boolean {
 	}
 }
 
-export function printJson(obj: unknown): void {
+export function printJson(obj: unknown) {
 	console.log(JSON.stringify(obj, null, 2));
 }
 
-export async function runIdFromArg(arg: string): Promise<string> {
+export async function runIdFromArg(arg: string) {
 	if (arg === "latest") {
 		const runs = await listRuns();
 
@@ -62,7 +59,7 @@ export async function runIdFromArg(arg: string): Promise<string> {
 	return arg;
 }
 
-export function computeRunIdSync(): string {
+export function computeRunIdSync() {
 	const { createHash } = require("node:crypto");
 	const iso = new Date().toISOString().replace(/[:.]/g, "");
 
@@ -85,7 +82,7 @@ export async function writeReport(
 		skipped: boolean;
 		reason?: string;
 	}>
-): Promise<void> {
+) {
 	const report = {
 		schemaVersion: 1,
 		runId: readOwned_src_doctor_types(run, "runId"),
@@ -108,7 +105,7 @@ async function restoreOneAction(
 	runDir: string,
 	action: Record<string, unknown>,
 	dryRun: boolean | undefined
-): Promise<number> {
+) {
 	const target = String(action.path);
 
 	const backupRel = target.startsWith(process.cwd())

@@ -22,10 +22,7 @@ type PhaseContext = {
 	readonly failures: FailedStep[];
 };
 
-export function runGate(
-	steps: readonly GateStep[],
-	options: RunGateOptions = {}
-): Promise<GateOutcome> {
+export function runGate(steps: readonly GateStep[], options: RunGateOptions = {}) {
 	const emit = safeEmitter(options.onEvent);
 	const nowNs = options.nowNs ?? defaultNowNs;
 	const validation = validateStepGraph(steps);
@@ -35,7 +32,7 @@ export function runGate(
 	return runValidPlan({ steps, signal: options.signal, nowNs, emit });
 }
 
-function reportInvalidPlan(error: string, emit: (event: GateEvent) => void): GateOutcome {
+function reportInvalidPlan(error: string, emit: (event: GateEvent) => void) {
 	const outcome: GateOutcome = {
 		ok: false,
 		reason: "invalid-plan",
@@ -58,7 +55,7 @@ type ValidPlanInput = {
 	readonly emit: (event: GateEvent) => void;
 };
 
-async function runValidPlan({ steps, signal, nowNs, emit }: ValidPlanInput): Promise<GateOutcome> {
+async function runValidPlan({ steps, signal, nowNs, emit }: ValidPlanInput) {
 	const gateStartNs = nowNs();
 
 	emit({ type: "gate:started", steps: steps.map(({ id, label, kind }) => ({ id, label, kind })) });
@@ -94,14 +91,14 @@ async function runValidPlan({ steps, signal, nowNs, emit }: ValidPlanInput): Pro
 	return outcome;
 }
 
-function canRunConcurrentPhase(ctx: PhaseContext, signal: AbortSignal | undefined): boolean {
+function canRunConcurrentPhase(ctx: PhaseContext, signal: AbortSignal | undefined) {
 	return ctx.failures.length === 0 && !hasCancelledStep(ctx) && !(signal?.aborted ?? false);
 }
 
 async function runPreparePhase(
 	steps: readonly Extract<GateStep, { readonly kind: "prepare" }>[],
 	ctx: PhaseContext
-): Promise<void> {
+) {
 	for (const step of steps) {
 		if (ctx.externalSignal?.aborted) break;
 
@@ -122,7 +119,7 @@ async function runPreparePhase(
 async function runConcurrentPhase(
 	steps: readonly Extract<GateStep, { readonly kind: "concurrent" }>[],
 	ctx: PhaseContext
-): Promise<void> {
+) {
 	if (steps.length === 0) return;
 
 	const phaseController = new AbortController();
@@ -181,11 +178,7 @@ async function runConcurrentPhase(
 	ctx.externalSignal?.removeEventListener("abort", onExternalAbort);
 }
 
-async function runSingleStep(
-	step: GateStep,
-	signal: AbortSignal,
-	nowNs: () => number
-): Promise<StepResult> {
+async function runSingleStep(step: GateStep, signal: AbortSignal, nowNs: () => number) {
 	const startedAt = nowNs();
 	let outcome;
 
@@ -204,17 +197,28 @@ async function runSingleStep(
 
 	switch (outcome.kind) {
 		case "passed":
-			return { id: step.id, label: step.label, status: "passed", durationMs };
+			return { id: step.id, label: step.label, status: "passed", durationMs } satisfies StepResult;
 		case "cancelled":
-			return { id: step.id, label: step.label, status: "cancelled", durationMs };
+			return {
+				id: step.id,
+				label: step.label,
+				status: "cancelled",
+				durationMs
+			} satisfies StepResult;
 		case "failed":
-			return { id: step.id, label: step.label, status: "failed", durationMs, ...outcome };
+			return {
+				id: step.id,
+				label: step.label,
+				status: "failed",
+				durationMs,
+				...outcome
+			} satisfies StepResult;
 		default:
 			return outcome satisfies never;
 	}
 }
 
-function recordStepResult(ctx: PhaseContext, result: StepResult): void {
+function recordStepResult(ctx: PhaseContext, result: StepResult) {
 	const report = toStepReport(result);
 
 	ctx.reportsById.set(result.id, report);
@@ -226,7 +230,7 @@ function recordStepResult(ctx: PhaseContext, result: StepResult): void {
 	if (failure !== undefined) ctx.failures.push(failure);
 }
 
-function markUnstartedSkipped(steps: readonly GateStep[], ctx: PhaseContext): void {
+function markUnstartedSkipped(steps: readonly GateStep[], ctx: PhaseContext) {
 	for (const step of steps) {
 		if (ctx.reportsById.has(step.id)) continue;
 
@@ -244,7 +248,7 @@ function markUnstartedSkipped(steps: readonly GateStep[], ctx: PhaseContext): vo
 function collectOrderedReports(
 	steps: readonly GateStep[],
 	reportsById: ReadonlyMap<string, StepReport>
-): StepReport[] {
+) {
 	const reports: StepReport[] = [];
 
 	for (const step of steps) {
@@ -256,7 +260,7 @@ function collectOrderedReports(
 	return reports;
 }
 
-function hasCancelledStep(ctx: PhaseContext): boolean {
+function hasCancelledStep(ctx: PhaseContext) {
 	return [...ctx.reportsById.values()].some((report) => report.status === "cancelled");
 }
 
@@ -265,7 +269,7 @@ function buildGateOutcome(input: {
 	readonly failures: readonly FailedStep[];
 	readonly aborted: boolean;
 	readonly totalDurationMs: number;
-}): GateOutcome {
+}) {
 	if (input.aborted) {
 		return {
 			ok: false,
@@ -274,7 +278,7 @@ function buildGateOutcome(input: {
 			totalDurationMs: input.totalDurationMs,
 			steps: input.steps,
 			failures: input.failures
-		};
+		} satisfies GateOutcome;
 	}
 
 	const [firstFailure, ...restFailures] = input.failures;
@@ -287,7 +291,7 @@ function buildGateOutcome(input: {
 			totalDurationMs: input.totalDurationMs,
 			steps: input.steps,
 			failures: [firstFailure, ...restFailures]
-		};
+		} satisfies GateOutcome;
 	}
 
 	return {
@@ -295,7 +299,7 @@ function buildGateOutcome(input: {
 		exitCode: EXIT_CODES.ok,
 		totalDurationMs: input.totalDurationMs,
 		steps: input.steps
-	};
+	} satisfies GateOutcome;
 }
 
 function isPrepareStep(step: GateStep): step is Extract<GateStep, { readonly kind: "prepare" }> {
@@ -308,18 +312,16 @@ function isConcurrentStep(
 	return step.kind === "concurrent";
 }
 
-function defaultNowNs(): number {
+function defaultNowNs() {
 	return Bun.nanoseconds();
 }
 
-function nsToMs(ns: number): number {
+function nsToMs(ns: number) {
 	return ns <= 0 ? 0 : ns / 1_000_000;
 }
 
-function safeEmitter(
-	onEvent: ((event: GateEvent) => void) | undefined
-): (event: GateEvent) => void {
-	return (event) => {
+function safeEmitter(onEvent: ((event: GateEvent) => void) | undefined) {
+	return (event: GateEvent) => {
 		try {
 			(onEvent ?? noopEvent)(event);
 		} catch {
@@ -328,4 +330,4 @@ function safeEmitter(
 	};
 }
 
-function noopEvent(): void {}
+function noopEvent() {}

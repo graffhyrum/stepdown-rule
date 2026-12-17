@@ -2,9 +2,10 @@
 import packageJson from "../package.json";
 import { runCommandStep } from "./capture";
 import { signalExitCode } from "./exit-status";
-import type { GateStep } from "./gate-plan";
+
 import { runGate } from "./gate-runner";
-import { createReporter, type WritableTarget } from "./reporter";
+import type { GateStep } from "./gate-plan";
+import { createReporter } from "./reporter";
 import type { FailedStep, StepOutcome } from "./step-result";
 
 export const VET_ACTIVE_ENV = "VET_ACTIVE_STEP";
@@ -112,10 +113,6 @@ export type VetOptions = {
 	readonly commands?: ReadonlySet<string>;
 };
 
-type ParsedArgs =
-	| { readonly ok: false; readonly message: string }
-	| { readonly ok: true; readonly help: boolean; readonly quiet: boolean };
-
 if (import.meta.main) {
 	const active = process.env[VET_ACTIVE_ENV];
 
@@ -132,7 +129,7 @@ if (import.meta.main) {
 	process.exitCode = await main({ commands: installedBunCommands() });
 }
 
-export async function main(options: VetOptions = {}): Promise<number> {
+export async function main(options: VetOptions = {}) {
 	const args = options.args ?? (import.meta.main ? process.argv.slice(2) : []);
 	const writeOut = options.stdout ?? ((text: string) => process.stdout.write(text));
 	const writeErr = options.stderr ?? ((text: string) => process.stderr.write(text));
@@ -189,7 +186,7 @@ export async function main(options: VetOptions = {}): Promise<number> {
 	}
 }
 
-function parseArgs(args: readonly string[]): ParsedArgs {
+function parseArgs(args: readonly string[]) {
 	let help = false;
 	let quiet = false;
 
@@ -212,7 +209,7 @@ function parseArgs(args: readonly string[]): ParsedArgs {
 	return { ok: true, help, quiet };
 }
 
-function helpText(): string {
+function helpText() {
 	const lines = [
 		"vet — check-only 9-step quality gate",
 		"",
@@ -234,7 +231,7 @@ export function preflightBlock(
 	steps: readonly VetCheck[],
 	scripts: ReadonlySet<string>,
 	commands: ReadonlySet<string>
-): string | null {
+) {
 	const lines: string[] = [];
 
 	for (const step of steps) {
@@ -254,7 +251,7 @@ export function preflightBlock(
 	return lines.length === 0 ? null : lines.join("\n");
 }
 
-function installedBunCommands(): Set<string> {
+function installedBunCommands() {
 	const help = Bun.spawnSync([process.execPath, "--help"], {
 		stdout: "pipe",
 		stderr: "pipe"
@@ -263,7 +260,7 @@ function installedBunCommands(): Set<string> {
 	return parseBunCommands(new TextDecoder().decode(help.stdout));
 }
 
-export function parseBunCommands(help: string): Set<string> {
+export function parseBunCommands(help: string) {
 	const commands = new Set<string>();
 	let inCommands = false;
 
@@ -286,7 +283,7 @@ export function parseBunCommands(help: string): Set<string> {
 	return commands;
 }
 
-function makeStreamTarget(write: (text: string) => void, native: boolean): WritableTarget {
+function makeStreamTarget(write: (text: string) => void, native: boolean) {
 	if (!native) return { write };
 
 	return {
@@ -297,7 +294,7 @@ function makeStreamTarget(write: (text: string) => void, native: boolean): Writa
 	};
 }
 
-function toGateSteps(steps: readonly VetCheck[], spawn: VetSpawn): GateStep[] {
+function toGateSteps(steps: readonly VetCheck[], spawn: VetSpawn) {
 	return steps.map((step) => {
 		const common = {
 			id: step.label,
@@ -305,41 +302,33 @@ function toGateSteps(steps: readonly VetCheck[], spawn: VetSpawn): GateStep[] {
 			run: (signal: AbortSignal) => runCheck(step, signal, spawn)
 		};
 
-		if (step.kind === "prepare") return { kind: "prepare", ...common };
+		if (step.kind === "prepare") return { kind: "prepare", ...common } satisfies GateStep;
 
-		return { kind: "concurrent", after: step.after, ...common };
+		return { kind: "concurrent", after: step.after, ...common } satisfies GateStep;
 	});
 }
 
-async function runCheck(
-	step: VetCheck,
-	signal: AbortSignal,
-	spawn: VetSpawn
-): Promise<StepOutcome> {
-	if (signal.aborted) return { kind: "cancelled", stdout: "", stderr: "" };
+async function runCheck(step: VetCheck, signal: AbortSignal, spawn: VetSpawn) {
+	if (signal.aborted) return { kind: "cancelled", stdout: "", stderr: "" } satisfies StepOutcome;
 
 	return toOutcome(await spawn([...step.argv], signal, step.label));
 }
 
-function toOutcome(result: VetSpawnResult): StepOutcome {
+function toOutcome(result: VetSpawnResult) {
 	if (typeof result === "number") {
 		return result === 0
-			? { kind: "passed" }
-			: { kind: "failed", exitCode: result, stdout: "", stderr: "" };
+			? ({ kind: "passed" } satisfies StepOutcome)
+			: ({ kind: "failed", exitCode: result, stdout: "", stderr: "" } satisfies StepOutcome);
 	}
 
 	return result;
 }
 
-async function defaultSpawn(
-	argv: readonly string[],
-	signal: AbortSignal,
-	label: string
-): Promise<StepOutcome> {
+async function defaultSpawn(argv: readonly string[], signal: AbortSignal, label: string) {
 	return runCommandStep(argv, { signal, env: { [VET_ACTIVE_ENV]: label } });
 }
 
-function reportFailures(failures: readonly FailedStep[], log: (text: string) => void): void {
+function reportFailures(failures: readonly FailedStep[], log: (text: string) => void) {
 	for (const failure of failures) {
 		const check = STEPS.find((step) => step.label === failure.id);
 
@@ -359,10 +348,7 @@ function reportFailures(failures: readonly FailedStep[], log: (text: string) => 
 	}
 }
 
-function attachOsSignals(controller: AbortController): {
-	readonly detach: () => void;
-	readonly terminationCode: () => number | undefined;
-} {
+function attachOsSignals(controller: AbortController) {
 	let code: number | undefined;
 
 	const onSignal = (signal: "SIGINT" | "SIGTERM") => () => {
