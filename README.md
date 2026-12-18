@@ -182,6 +182,32 @@ The `agents` envelope repeats the code in its `exitCode` field.
 | Text output shows circular dependencies | That comes from `-v` or `--verbose`. Drop the flag for a quieter report. |
 | The library reports no violations | Call `registerDefaultRules()` before `analyzeFiles`. |
 
+## Releasing to npm
+
+Version bumps use changesets. Publishing uses a GitHub Actions workflow. You cut the version locally and push a `v*` tag. The workflow builds, tests, and publishes the package, so `npm publish` never runs from your machine.
+
+### Cut a version
+
+Run these steps from the repository root on `main`.
+
+1. Add a changeset with `bun run changeset`. Choose `patch`, `minor`, or `major` to match the change. The command writes a Markdown file in `.changeset/`.
+2. Apply the changesets with `bun run version-packages`. The command bumps the version in `package.json`, updates `CHANGELOG.md`, and deletes the changeset files it consumed.
+3. Run `bun run vet`. Fix every failure before you continue.
+4. Commit the version changes and push them to `main`. The pre-push hook runs `bun run vet` again.
+
+### Publish
+
+1. Tag the commit with a version that matches `package.json`, for example `git tag -a v1.2.0 -m "v1.2.0"`.
+2. Push the tag with `git push origin v1.2.0`.
+
+The `v*` tag starts [`.github/workflows/publish.yml`](.github/workflows/publish.yml). The workflow runs `bun install --frozen-lockfile` and `bun run vet`, then publishes with `npm publish --provenance --access public`. The `prepublishOnly` script builds `dist/` during the publish. A tagged run also creates a GitHub Release with generated notes.
+
+### Verify the release
+
+Check the workflow run in the Actions tab, the version on the [npm package page](https://www.npmjs.com/package/@graffhyrum/stepdown-rule), and the GitHub Release. A pushed tag is not a release until the workflow finishes.
+
+Run the Publish to npm workflow from the Actions tab with `workflow_dispatch` to publish a build without creating a GitHub Release.
+
 ## FAQ
 
 **What does `stepdown` check?** A top-level caller, including module-level code, whose callee is declared on an earlier line.
