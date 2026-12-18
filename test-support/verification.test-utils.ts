@@ -76,9 +76,7 @@ export function createTempDir(name: string) {
 export function cleanupTempDir(dir: string) {
 	try {
 		rmSync(dir, { recursive: true, force: true });
-	} catch {
-		// Ignore
-	}
+	} catch {}
 }
 
 export async function createTestFile(dir: string, filename: string, content: string) {

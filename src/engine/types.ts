@@ -56,7 +56,7 @@ export interface FixResult {
 	errors: string[];
 }
 
-// Re-export schemas from config module for backward compatibility
+// WARNING: Config schemas are re-exported from the config module for backward compatibility.
 export type { Config, FileConfig } from "../services/config/schema";
 
 export {

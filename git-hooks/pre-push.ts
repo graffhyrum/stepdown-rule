@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { appendMetric, METRICS_PATH } from "./vet-metrics";
+import { appendMetric, METRICS_PATH } from "../quality-gate/adapters/metrics";
 
 if (import.meta.main) {
 	process.exit(await main());

@@ -21,13 +21,13 @@ export class FileService implements IFileService {
 
 		const builtInIgnore = buildIgnore();
 
-		// glob ignore skips trees when patterns are relative; post-filter covers absolute Windows paths.
 		const results = await Promise.all(
 			expanded.map((p) => glob(p, { ignore: builtInIgnore, windowsPathsNoEscape: true }))
 		);
 
 		const unique = [...new Set(results.flat().map(toPosixPath))].sort((a, b) => a.localeCompare(b));
 
+		// WARNING: glob ignore skips trees for relative patterns; the post-filter covers absolute Windows paths.
 		return applyIgnore(unique, [...builtInIgnore, ...this.ignore]);
 	}
 

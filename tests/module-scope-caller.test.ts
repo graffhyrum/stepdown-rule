@@ -3,8 +3,8 @@ import { fixFiles } from "../src/engine/fixer";
 import { analyzeFiles } from "../src/engine/pipeline";
 import { clear } from "../src/engine/registry";
 import { registerDefaultRules } from "../src/engine/rules/shared/register-default-rules";
-import { runCli } from "./cli-harness";
-import { analyzeCode, defaultConfig, fixCode, withTempFile } from "./helpers";
+import { runCli } from "../test-support/cli-harness.test-utils";
+import { analyzeCode, defaultConfig, fixCode, withTempFile } from "../test-support/verification.test-utils";
 
 beforeAll(() => {
 	clear();

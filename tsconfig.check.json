@@ -6,6 +6,15 @@
 		"declaration": false,
 		"declarationMap": false
 	},
-	"include": ["src/**/*", "scripts/**/*", "tests/**/*", ".cursor/hooks/**/*"],
+	"include": [
+		"src/**/*",
+		"quality-gate/**/*",
+		"git-hooks/**/*",
+		"mutation-testing/**/*",
+		"distribution/**/*",
+		"tests/**/*",
+		"test-support/**/*",
+		".cursor/hooks/**/*"
+	],
 	"exclude": ["node_modules", "dist"]
 }

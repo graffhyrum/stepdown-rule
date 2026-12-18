@@ -1,12 +1,11 @@
 #!/usr/bin/env bun
 import packageJson from "../package.json";
-import { runCommandStep } from "./capture";
-import { signalExitCode } from "./exit-status";
-
-import { runGate } from "./gate-runner";
-import type { GateStep } from "./gate-plan";
-import { createReporter } from "./reporter";
-import type { FailedStep, StepOutcome } from "./step-result";
+import { runCommandStep } from "./adapters/process-capture";
+import { createReporter } from "./adapters/reporter";
+import { signalExitCode } from "./policy/exit-status";
+import type { GateStep } from "./policy/plan";
+import type { FailedStep, StepOutcome } from "./policy/step-result";
+import { runGate } from "./run-gate";
 
 export const VET_ACTIVE_ENV = "VET_ACTIVE_STEP";
 
@@ -54,7 +53,7 @@ export const STEPS: readonly VetCheck[] = [
 	{
 		label: "stepdown",
 		argv: ["bun", "run", "stepdown"],
-		rule: "src, scripts, and tests obey the stepdown rule.",
+		rule: "src, quality-gate, git-hooks, mutation-testing, distribution, tests, and test-support obey the stepdown rule.",
 		fix: "Reorder functions so callers appear above callees.",
 		kind: "concurrent",
 		after: []
@@ -244,7 +243,9 @@ export function preflightBlock(
 				`vet: "${subcommand}" in ${step.label} resolves to a package.json script, not a bun built-in; use "bun run ${subcommand}"`
 			);
 		} else if (!scripts.has(subcommand) && !commands.has(subcommand)) {
-			lines.push(`vet: bun has no command "${subcommand}" for ${step.label}; fix scripts/vet.ts`);
+			lines.push(
+				`vet: bun has no command "${subcommand}" for ${step.label}; fix quality-gate/vet.ts`
+			);
 		}
 	}
 
@@ -344,7 +345,7 @@ function reportFailures(failures: readonly FailedStep[], log: (text: string) => 
 
 		log(`  fix: ${check.fix}\n`);
 
-		log(`  rerun: bun scripts/vet.ts ${check.label}\n`);
+		log(`  rerun: bun quality-gate/vet.ts ${check.label}\n`);
 	}
 }
 

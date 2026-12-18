@@ -40,21 +40,21 @@ bun run pre-commit
 
 `bun run vet --help` prints the step list and exits 0. `bun run vet --quiet` runs the same steps and suppresses the per-step progress lines. The Cursor stop hook (`.cursor/hooks.json`) runs `bun run vet --quiet`.
 
-`bun run vet` declares these 9 checks in `scripts/vet.ts`. Formatting is a serial prepare step; the remaining checks run concurrently, with `crap4ts` after `test` (it reads `coverage/lcov.info`). Mutation testing runs ad hoc with `bun run mutate4ts`. The first failure aborts in-flight checks and skips checks that never started. In a TTY, the reporter shows a live header, a glyph and elapsed time per check, and a summary; `CI=1` or `--quiet` switches to plain lines with no ANSI. `scripts/{capture,gate-plan,gate-runner,step-result,exit-status,stream-capture,reporter}.ts` implement the runner. `VET_ACTIVE_STEP` is propagated to every step and a re-entry fails with exit 2.
+`bun run vet` declares these 9 checks in `quality-gate/vet.ts`, the composition root. Formatting is a serial prepare step; the remaining checks run concurrently, with `crap4ts` after `test` (it reads `coverage/lcov.info`). Mutation testing runs ad hoc with `bun run mutate4ts`. The first failure aborts in-flight checks and skips checks that never started. In a TTY, the reporter shows a live header, a glyph and elapsed time per check, and a summary; `CI=1` or `--quiet` switches to plain lines with no ANSI. `quality-gate/run-gate.ts` orchestrates the step graph; `quality-gate/policy/` holds the pure plan/result/exit-code types; `quality-gate/adapters/` holds process capture, stream capture, presentation, and metric append. `VET_ACTIVE_STEP` is propagated to every step and a re-entry fails with exit 2.
 
 1. `bun fmt --no-script --check` (non-mutating)
 2. `bun audit`
-3. `bun check` (`bun check -p tsconfig.check.json`, covering `src`, `scripts`, `tests`, and `.cursor/hooks`)
+3. `bun check` (`bun check -p tsconfig.check.json`, covering `src`, `quality-gate`, `git-hooks`, `mutation-testing`, `distribution`, `tests`, `test-support`, and `.cursor/hooks`)
 4. `bun lint --type-aware`
 5. `AGENT=1 bun test --coverage`
-6. This repo's stepdown CLI in analyze (check) mode on `src`, `scripts`, and `tests`
+6. This repo's stepdown CLI in analyze (check) mode on `src`, `quality-gate`, `git-hooks`, `mutation-testing`, `distribution`, `tests`, and `test-support`
 7. `@graffhyrum/rule-validator`
 8. `@graffhyrum/crap4ts` (after `test`)
 9. `@graffhyrum/deslop-please-ts`
 
-`scripts/pre-commit.ts` refuses a commit when `git status --porcelain=v1` shows a staged path that also has unstaged edits. It then runs `@graffhyrum/file-selector --staged`. An empty selection exits 0. Otherwise it checks the selected paths with `bun fmt --no-script --check`, `oxlint --type-aware`, this repo's stepdown CLI in analyze mode, and `rule-validator`. `.githooks/pre-commit` invokes `bun scripts/pre-commit.ts`. `scripts/setup-hooks.ts` sets `core.hooksPath` to `.githooks` when `.git` is present, and `prepare` runs it on `bun install`.
+`quality-gate/validate-staged.ts` refuses a commit when `git status --porcelain=v1` shows a staged path that also has unstaged edits. It then runs `@graffhyrum/file-selector --staged`. An empty selection exits 0. Otherwise it checks the selected paths with `bun fmt --no-script --check`, `oxlint --type-aware`, this repo's stepdown CLI in analyze mode, and `rule-validator`. `git-hooks/pre-commit.ts` is the thin adapter that calls the use case through its `Spawn` port and appends the metric. `.githooks/pre-commit` invokes `bun git-hooks/pre-commit.ts`. `git-hooks/setup.ts` sets `core.hooksPath` to `.githooks` when `.git` is present, and `prepare` runs it on `bun install`.
 
-`.githooks/pre-push` and `.githooks/pre-merge-commit` invoke `bun scripts/pre-push.ts` with the hook name. That script runs `bun run vet`. Each hook appends a JSONL row to `.vet-metrics.jsonl`, which is gitignored.
+`.githooks/pre-push` and `.githooks/pre-merge-commit` invoke `bun git-hooks/pre-push.ts` with the hook name. That adapter runs `bun run vet` and appends the metric. Each hook writes a JSONL row to `.vet-metrics.jsonl`, which is gitignored.
 
 ## Releases
 
@@ -64,6 +64,20 @@ bun run pre-commit
 - `.github/workflows/publish.yml` runs on `v*` tags and `workflow_dispatch`. It checks out with `persist-credentials: false`, installs Bun canary and Node 26, runs `bun install --frozen-lockfile && bun run vet`, then `npm publish --provenance --access public` with npm Trusted Publishing (OIDC). On `v*` tags it creates a GitHub Release with `gh release create`. `prepublishOnly` builds `dist/` before the tarball is packed.
 
 ## Architecture
+
+### Tooling layout
+
+The repository has no `scripts/` directory. Tooling is grouped by responsibility, with dependencies pointing inward:
+
+- `quality-gate/vet.ts` — composition root: step definitions, CLI parsing, preflight, signal handling. Only bin/tests import it.
+- `quality-gate/run-gate.ts` — use case that orchestrates steps by their dependency graph. Imports `policy/` only.
+- `quality-gate/validate-staged.ts` — use case for staged-file validation. Declares its own `Spawn` port and imports no adapters.
+- `quality-gate/policy/` — pure plan, result, and exit-code types. No Bun, fs, or process imports.
+- `quality-gate/adapters/` — process capture, stream capture, reporter, and metric append.
+- `quality-gate/checks/` — standalone invocations of the external tools used by vet.
+- `git-hooks/` — thin CLI adapters; they call use cases and append metrics.
+- `mutation-testing/`, `distribution/`, `installers/` — ad-hoc mutation gate, release build/packaging, and installers.
+- `test-support/` — shared test harness and verification helpers using the recommended `*.test-utils.ts` suffix, outside the `tests/` directory.
 
 ### Two-rule system
 

@@ -13,7 +13,7 @@ import {
 	fixConfig,
 	totalViolations,
 	withTempFile,
-} from "./helpers";
+} from "../test-support/verification.test-utils";
 
 beforeAll(() => {
 	clear();

@@ -13,12 +13,10 @@ export interface DetectContext {
 	online: boolean;
 }
 
-// re-export RUNS_DIR path string
 const RUNS_DIR = ".doctor/runs";
 
 export async function detectAll(ctx: DetectContext) {
 	const findings: Finding[] = [];
-	// 1. node_modules
 	let nodeModulesExists = false;
 
 	try {
@@ -40,7 +38,6 @@ export async function detectAll(ctx: DetectContext) {
 		});
 	}
 
-	// 2. build artifact
 	if (!(await Bun.file(resolve(ctx.cwd, "dist", "cli.js")).exists())) {
 		findings.push({
 			id: makeId("build_artifact_missing", findings.length),
@@ -54,7 +51,6 @@ export async function detectAll(ctx: DetectContext) {
 		});
 	}
 
-	// 3. config validity
 	let configError: string | null = null;
 
 	try {
@@ -63,7 +59,6 @@ export async function detectAll(ctx: DetectContext) {
 		configError = e instanceof Error ? e.message : String(e);
 	}
 
-	// only report if file exists but invalid
 	const configPath = resolve(ctx.cwd, ".stepdownrc.json");
 
 	if ((await Bun.file(configPath).exists()) && configError) {
@@ -80,7 +75,6 @@ export async function detectAll(ctx: DetectContext) {
 		});
 	}
 
-	// 4. gitignore .doctor
 	const gitignorePath = resolve(ctx.cwd, ".gitignore");
 	let gitignoreContent = "";
 
@@ -102,7 +96,6 @@ export async function detectAll(ctx: DetectContext) {
 		});
 	}
 
-	// 5. no files matched (default patterns)
 	if (!ctx.quick) {
 		try {
 			const fs = new FileService();
@@ -134,7 +127,6 @@ export async function detectAll(ctx: DetectContext) {
 		}
 	}
 
-	// 6. parse errors in input files
 	if (!ctx.quick) {
 		try {
 			const fs = new FileService();
@@ -157,12 +149,9 @@ export async function detectAll(ctx: DetectContext) {
 					});
 				}
 			}
-		} catch {
-			// already reported
-		}
+		} catch {}
 	}
 
-	// 7. stale runs
 	let staleRunsDirExists = false;
 
 	try {
@@ -190,7 +179,6 @@ export async function detectAll(ctx: DetectContext) {
 		}
 	}
 
-	// apply --only filter
 	if (ctx.only && ctx.only.length > 0) {
 		const only = ctx.only;
 

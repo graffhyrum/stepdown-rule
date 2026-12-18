@@ -6,7 +6,7 @@ import { CommanderError, type Command } from "commander";
 import { registerDefaultRules } from "../src/engine/rules/shared/register-default-rules";
 import { clear } from "../src/engine/registry";
 import { createProgram } from "../src/cli/program";
-import { withCapturedIo, type CliRunResult } from "./cli-harness";
+import { withCapturedIo, type CliRunResult } from "../test-support/cli-harness.test-utils";
 const VIOLATION = "function low() { return 1; }\nfunction high() { return low(); }\n";
 const CLEAN = "function high() { return low(); }\nfunction low() { return 1; }\n";
 const BASELINE_PATH = ".quality/stepdown-rule-baseline.json";

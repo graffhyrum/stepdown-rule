@@ -4,11 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import packageJson from "../package.json";
-import { main as runPreCommit, stagedWithUnstagedEdits } from "../scripts/pre-commit";
-import { main as runPrePush } from "../scripts/pre-push";
-import { main as installHooks } from "../scripts/setup-hooks";
-import { STEPS, main as runVet } from "../scripts/vet";
-import { appendMetric } from "../scripts/vet-metrics";
+import { main as runPreCommit } from "../git-hooks/pre-commit";
+import { main as runPrePush } from "../git-hooks/pre-push";
+import { main as installHooks } from "../git-hooks/setup";
+import { appendMetric } from "../quality-gate/adapters/metrics";
+import { stagedWithUnstagedEdits } from "../quality-gate/validate-staged";
+import { STEPS, main as runVet } from "../quality-gate/vet";
 
 describe("stagedWithUnstagedEdits", () => {
 	it("lists a staged path that also has unstaged edits", () => {
@@ -426,7 +427,7 @@ describe("vet flags", () => {
 		expect(err).toContain("FAILED at fmt");
 		expect(err).toContain("8 checks skipped");
 		expect(err).toContain("rule: Every tracked source and document matches bun fmt.");
-		expect(err).toContain("rerun: bun scripts/vet.ts fmt");
+		expect(err).toContain("rerun: bun quality-gate/vet.ts fmt");
 	});
 
 	it("keeps a dependent step from running after a concurrent failure", async () => {
@@ -512,7 +513,7 @@ describe("quality gate wiring", () => {
 	it("installs the stop hook, prepare script, and file-selector", async () => {
 		const hooks = await Bun.file(".cursor/hooks.json").json();
 		expect(hooks.hooks.stop[0].command).toBe("bun run vet --quiet");
-		expect(packageJson.scripts.prepare).toBe("bun scripts/setup-hooks.ts");
+		expect(packageJson.scripts.prepare).toBe("bun git-hooks/setup.ts");
 		expect(packageJson.devDependencies["@graffhyrum/file-selector"]).toBeDefined();
 		const ignore = await Bun.file(".gitignore").text();
 		expect(ignore).toContain(".vet-metrics.jsonl");
@@ -523,9 +524,9 @@ describe("quality gate wiring", () => {
 		const preCommit = await Bun.file(".githooks/pre-commit").text();
 		const prePush = await Bun.file(".githooks/pre-push").text();
 		const preMerge = await Bun.file(".githooks/pre-merge-commit").text();
-		expect(preCommit).toContain("scripts/pre-commit.ts");
-		expect(prePush).toContain('scripts/pre-push.ts", "pre-push"');
-		expect(preMerge).toContain('scripts/pre-push.ts", "pre-merge-commit"');
+		expect(preCommit).toContain("git-hooks/pre-commit.ts");
+		expect(prePush).toContain('git-hooks/pre-push.ts", "pre-push"');
+		expect(preMerge).toContain('git-hooks/pre-push.ts", "pre-merge-commit"');
 		expect(statSync(".githooks/pre-commit").mode & 0o111).not.toBe(0);
 		expect(statSync(".githooks/pre-push").mode & 0o111).not.toBe(0);
 		expect(statSync(".githooks/pre-merge-commit").mode & 0o111).not.toBe(0);

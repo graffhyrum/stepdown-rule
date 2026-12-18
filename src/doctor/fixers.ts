@@ -110,9 +110,7 @@ export function gcRuns(before: string, yes: boolean, dryRun = false) {
 
 				removed.push(name);
 			}
-		} catch {
-			// skip
-		}
+		} catch {}
 	}
 
 	return { removed, refused: false };

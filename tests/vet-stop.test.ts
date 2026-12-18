@@ -14,11 +14,16 @@ import {
 } from "../.cursor/hooks/vet-stop";
 
 describe("isCodePath", () => {
-	test("accepts src tests fixtures scripts hooks and root configs", () => {
+	test("accepts src tests fixtures tooling hooks and root configs", () => {
 		expect(isCodePath("src/cli.ts")).toBe(true);
 		expect(isCodePath("tests/fixer.test.ts")).toBe(true);
+		expect(isCodePath("test-support/verification.test-utils.ts")).toBe(true);
 		expect(isCodePath("fixtures/stepdown-basic.ts")).toBe(true);
-		expect(isCodePath("scripts/build.ts")).toBe(true);
+		expect(isCodePath("distribution/build.ts")).toBe(true);
+		expect(isCodePath("quality-gate/vet.ts")).toBe(true);
+		expect(isCodePath("git-hooks/pre-commit.ts")).toBe(true);
+		expect(isCodePath("mutation-testing/gate.ts")).toBe(true);
+		expect(isCodePath("installers/install.sh")).toBe(true);
 		expect(isCodePath(".cursor/hooks/vet-stop.ts")).toBe(true);
 		expect(isCodePath("package.json")).toBe(true);
 		expect(isCodePath("tsconfig.json")).toBe(true);

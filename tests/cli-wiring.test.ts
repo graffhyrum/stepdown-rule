@@ -9,7 +9,7 @@ import { registerDefaultRules } from "../src/engine/rules/shared/register-defaul
 import { clear } from "../src/engine/registry";
 import { InMemoryFileService } from "../src/services/InMemoryFileService";
 import type { Config } from "../src/engine/types";
-import { runCli, withCapturedIo, type CliRunResult } from "./cli-harness";
+import { runCli, withCapturedIo, type CliRunResult } from "../test-support/cli-harness.test-utils";
 const CLEAN = "export const value = 1;\n";
 const VIOLATION = "function low() { return 1; }\nfunction high() { return low(); }\n";
 const inMemoryConfig: Config = { ignore: [], json: false };

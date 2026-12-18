@@ -1,7 +1,6 @@
-// no node:fs import needed
 import { registerDefaultRules } from "../src/engine/rules/shared/register-default-rules";
 import { clear } from "../src/engine/registry";
-import { runCli } from "../tests/cli-harness";
+import { runCli } from "../test-support/cli-harness.test-utils";
 
 clear();
 

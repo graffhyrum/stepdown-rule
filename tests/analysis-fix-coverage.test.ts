@@ -2,7 +2,7 @@ import { beforeAll, test } from "bun:test";
 import { registerDefaultRules } from "../src/engine/rules/shared/register-default-rules";
 import { clear } from "../src/engine/registry";
 import { ACTIONABLE_VIOLATION_TYPES, getViolationFixture } from "../src/engine/rules/shared/violation-coverage";
-import { assertFixReducesViolations, fixConfig } from "./helpers";
+import { assertFixReducesViolations, fixConfig } from "../test-support/verification.test-utils";
 
 beforeAll(() => {
 	clear();

@@ -39,7 +39,7 @@ Run it through `bunx` or from a package script.
 ```json
 {
 	"scripts": {
-		"stepdown": "stepdown-rule 'src/**/*.ts' 'scripts/**/*.ts'"
+		"stepdown": "stepdown-rule 'src/**/*.ts' 'tests/**/*.ts'"
 	}
 }
 ```

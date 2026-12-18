@@ -10,8 +10,8 @@ export type CliRunResult = {
 
 type WriteFn = typeof process.stdout.write;
 
-/** Picocolors caches color support at import; FORCE_COLOR/TTY can still emit ANSI. */
 const ESC = String.fromCodePoint(0x1b);
+// WARNING: Picocolors caches color support at import; FORCE_COLOR/TTY can still emit ANSI.
 const ANSI_RE = new RegExp(`${ESC}\\[[0-9;]*m`, "g");
 
 export async function runCli(argv: string[]) {
@@ -50,7 +50,7 @@ export async function withCapturedIo<T>(
 	const originalStdoutWrite = process.stdout.write.bind(process.stdout) as WriteFn;
 	const originalStderrWrite = process.stderr.write.bind(process.stderr) as WriteFn;
 
-	// Bun ignores `process.exitCode = undefined`; must assign 0 to clear.
+	// WARNING: Bun ignores process.exitCode = undefined, so assign 0 to clear it.
 	process.exitCode = 0;
 
 	if (options.noColor !== false) {
@@ -98,7 +98,7 @@ export async function withCapturedIo<T>(
 
 function makeCaptureWrite(chunks: string[]) {
 	return ((chunk: string | Uint8Array, encodingOrCb?: unknown, cb?: unknown) => {
-		// Capture as utf8 text; encoding only matters for real stream writes.
+		// WARNING: Capture as utf8 text; encoding only matters for real stream writes.
 		const text = typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8");
 
 		chunks.push(text);

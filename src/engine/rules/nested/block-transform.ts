@@ -28,8 +28,7 @@ function visitForNestedBlocks(node: ts.Node, sourceFile: ts.SourceFile): ts.Node
 		);
 	}
 
-	// ExpressionStatement / VariableStatement are container wrappers to reach nested
-	// CallExpression callback blocks, not part of BlockOrderModel itself.
+	// WARNING: Expression/Variable statements are wrappers to nested callback blocks, not model entries.
 	if (ts.isExpressionStatement(node)) {
 		const inner = visitForNestedBlocks(node.expression, sourceFile);
 

@@ -56,10 +56,10 @@ function visitForNestedViolations(node: ts.Node, context: NestedViolationContext
 	ts.forEachChild(node, (child) => visitForNestedViolations(child, context));
 }
 
-/** Arrow/function-expression containers (describe/test callbacks), not VariableDeclaration inits. */
 function isAnonymousFunctionScope(node: ts.Node) {
 	if (!isFunctionLike(node)) return false;
 
+	// WARNING: Arrow/function-expression containers are describe/test callbacks, not variable inits.
 	if (node.parent && ts.isVariableDeclaration(node.parent)) return false;
 
 	const fn = node as ts.ArrowFunction | ts.FunctionExpression;

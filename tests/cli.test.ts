@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { beforeAll, expect, test } from "bun:test";
 import { registerDefaultRules } from "../src/engine/rules/shared/register-default-rules";
 import { clear } from "../src/engine/registry";
-import { runCli } from "./cli-harness";
-import { cleanupTempDir, createTempDir, withTempFile } from "./helpers";
+import { runCli } from "../test-support/cli-harness.test-utils";
+import { cleanupTempDir, createTempDir, withTempFile } from "../test-support/verification.test-utils";
 
 beforeAll(() => {
 	clear();

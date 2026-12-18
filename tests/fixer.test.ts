@@ -5,7 +5,7 @@ import { registerDefaultRules } from "../src/engine/rules/shared/register-defaul
 import type { RuleContext, Violation, ViolationRule } from "../src/engine/rules/shared/rule-context";
 import { clear, getEnabled } from "../src/engine/registry";
 import { InMemoryFileService } from "../src/services/InMemoryFileService";
-import { analyzeCode, fixCode, fixConfig, withTempFile } from "./helpers";
+import { analyzeCode, fixCode, fixConfig, withTempFile } from "../test-support/verification.test-utils";
 
 beforeAll(() => {
 	clear();

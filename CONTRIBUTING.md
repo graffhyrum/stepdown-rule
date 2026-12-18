@@ -71,13 +71,13 @@ bun run vet
 
 `bun run vet` runs nine check-only steps. Formatting is a serial prepare step and the rest run concurrently. The checks are a format check, `bun audit`, `bun check`, type-aware lint, tests with coverage, this CLI in analyze mode, `rule-validator`, `crap4ts`, and `deslop-please-ts`. It never rewrites source. `bun run vet --help` lists the steps and `bun run vet --quiet` suppresses progress lines. Mutation testing runs ad hoc with `bun run mutate4ts`.
 
-`bun run typecheck` runs `bun check -p tsconfig.check.json` over `src`, `scripts`, `tests`, and `.cursor/hooks`.
+`bun run typecheck` runs `bun check -p tsconfig.check.json` over `src`, `quality-gate`, `git-hooks`, `mutation-testing`, `distribution`, `tests`, `test-support`, and `.cursor/hooks`.
 
 ## Hooks and commits
 
-`scripts/pre-commit.ts` refuses a commit when a staged path also has unstaged edits. It then checks the staged files with a format check, type-aware lint, this CLI in analyze mode, and `rule-validator`. `.githooks/pre-commit` calls it. `bun install` runs `scripts/setup-hooks.ts`, which sets `core.hooksPath` to `.githooks`.
+`quality-gate/validate-staged.ts` refuses a commit when a staged path also has unstaged edits. It then checks the staged files with a format check, type-aware lint, this CLI in analyze mode, and `rule-validator`. `.githooks/pre-commit` calls it. `bun install` runs `git-hooks/setup.ts`, which sets `core.hooksPath` to `.githooks`.
 
-`.githooks/pre-push` and `.githooks/pre-merge-commit` call `bun scripts/pre-push.ts`, which runs `bun run vet`. Each hook appends a row to `.vet-metrics.jsonl`, which is gitignored.
+`.githooks/pre-push` and `.githooks/pre-merge-commit` call `bun git-hooks/pre-push.ts`, which runs `bun run vet`. Each hook appends a row to `.vet-metrics.jsonl`, which is gitignored.
 
 The Cursor stop hook in `.cursor/hooks.json` runs `bun run vet --quiet`.
 

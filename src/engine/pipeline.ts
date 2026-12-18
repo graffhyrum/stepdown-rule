@@ -65,7 +65,7 @@ export const Pipeline = {
 		const analysisResults: AnalysisResult[] = [];
 		const fixResults: FixResult[] = [];
 
-		// Sequential: preserve order and avoid partial multi-file writes on hard failures.
+		// WARNING: Sequential writes preserve order and avoid partial multi-file writes on hard failures.
 		for (const filePath of files) {
 			const { analysisResult, fixResult } = await processOneFile({
 				filePath,

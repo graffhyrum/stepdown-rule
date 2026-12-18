@@ -10,7 +10,7 @@ import {
 	defaultRulesRegistry,
 	MEM_PATH,
 	MEM_STEPDOWN,
-} from "./helpers";
+} from "../test-support/verification.test-utils";
 
 beforeEach(() => {
 	clear();

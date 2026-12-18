@@ -1,8 +1,3 @@
-/**
- * Graph algorithms for function dependency analysis.
- * Public: topologicalSort, detectCircularDependencies, findAndRemoveLeafFunctions.
- */
-
 interface SortContext {
 	dependencies: Map<string, string[]>;
 	visited: Set<string>;

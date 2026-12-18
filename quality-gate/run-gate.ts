@@ -1,12 +1,12 @@
-import { EXIT_CODES } from "./exit-status";
-import { validateStepGraph, type GateEvent, type GateOutcome, type GateStep } from "./gate-plan";
+import { EXIT_CODES } from "./policy/exit-status";
+import { validateStepGraph, type GateEvent, type GateOutcome, type GateStep } from "./policy/plan";
 import {
 	toFailedStep,
 	toStepReport,
 	type FailedStep,
 	type StepReport,
 	type StepResult
-} from "./step-result";
+} from "./policy/step-result";
 
 export type RunGateOptions = {
 	readonly signal?: AbortSignal;
@@ -325,7 +325,7 @@ function safeEmitter(onEvent: ((event: GateEvent) => void) | undefined) {
 		try {
 			(onEvent ?? noopEvent)(event);
 		} catch {
-			// A throwing observer must not change the gate outcome.
+			// WARNING: A throwing observer must not change the gate outcome.
 		}
 	};
 }

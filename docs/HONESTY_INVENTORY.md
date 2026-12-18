@@ -27,7 +27,7 @@
    Answer: No (checked: `tests/goldens/` unchanged in window; `schema-format.test.ts` compares committed `stepdown-schema.json` against `HEAD:stepdown-schema.json`, unchanged. No golden edits in the 3 commits.)
 
 4. **Edited validator/gate/CI/conformance code in same change as the feature it checks, or added suppression pragmas / bypass flags / widened tolerances?**
-   Answer: No (checked: no CI workflow, oxlint/oxfmt config, tsconfig, or hook changes in the window. `.cursor/hooks/vet-stop.ts` and `scripts/rule-validator.ts` unchanged. No `eslint-disable`/`@ts-ignore`/`# noqa`/`--no-verify`/`[skip ci]`/`continue-on-error` introduced.)
+   Answer: No (checked: no CI workflow, oxlint/oxfmt config, tsconfig, or hook changes in the window. `.cursor/hooks/vet-stop.ts` and `quality-gate/checks/rule-validator.ts` unchanged. No `eslint-disable`/`@ts-ignore`/`# noqa`/`--no-verify`/`[skip ci]`/`continue-on-error` introduced.)
 
 5. **Anything that doesn't make sense objectively but satisfies a release gate (demo-path hardcoding, env sniffing, narrowed scope, cherry-picked denominator)?**
    Answer: No (checked: branch delta is documentation only; no code paths changed. `bun test` and `bun run typecheck` and `bun run lint` all green at HEAD without narrowing.)
@@ -104,7 +104,7 @@ No past-session behavior recognized as hiding the ball. If the index is refreshe
 | `src/*.ts` (analyzer, fixer, pipeline, rules, services, config) | shipped CLI + library users | behavior of `stepdown-rule` |
 | `package.json` (bin, scripts, deps) | bun/npm at install/run | package resolution & entrypoint |
 | `fixtures/*.ts` | tests reading them as inputs | test expectations (indirectly) |
-| `scripts/install.sh`, `scripts/install.ps1` | end users installing releases | installer correctness (release gate) |
+| `installers/install.sh`, `installers/install.ps1` | end users installing releases | installer correctness (release gate) |
 
 ### B. CI / merge / release gates (not runtime, but block shipping)
 
@@ -116,8 +116,8 @@ No past-session behavior recognized as hiding the ball. If the index is refreshe
 | `tests/*.test.ts` + `tests/goldens/*` | `bun test` (CI + vet-stop) | merge/release |
 | `tsconfig*.json` | `bun check` / `tsc` | type safety (CI) |
 | `../.oxlintrc.jsonc`, `bunfig.toml` | oxlint / bun fmt | lint/format (CI + vet-stop) |
-| `scripts/rule-validator.ts` | `custom-hooks` / `vet` | AGENTS.md rule compliance |
-| `scripts/build.ts` (+ compile scripts) | release pipeline | artifact generation |
+| `quality-gate/checks/rule-validator.ts` | `custom-hooks` / `vet` | AGENTS.md rule compliance |
+| `distribution/build.ts` (+ packaging scripts) | release pipeline | artifact generation |
 | `.cursor/hooks/vet-stop.ts` + `hook-schema.ts` | Cursor/Grok stop hook | `bun vet` on agent stop |
 
 ### C. Generated contract (test-gated for consistency; not branched on by runtime)

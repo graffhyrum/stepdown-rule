@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-const child = Bun.spawnSync([process.execPath, "scripts/pre-commit.ts"], {
+const child = Bun.spawnSync([process.execPath, "git-hooks/pre-commit.ts"], {
 	stdout: "inherit",
 	stderr: "inherit",
 	stdin: "inherit",

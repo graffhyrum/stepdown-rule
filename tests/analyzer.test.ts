@@ -2,7 +2,7 @@ import { beforeAll, expect, test } from "bun:test";
 import { analyzeFiles } from "../src/engine/pipeline";
 import { registerDefaultRules } from "../src/engine/rules/shared/register-default-rules";
 import { clear } from "../src/engine/registry";
-import { analyzeCode, defaultConfig } from "./helpers";
+import { analyzeCode, defaultConfig } from "../test-support/verification.test-utils";
 
 beforeAll(() => {
 	clear();

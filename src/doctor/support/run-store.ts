@@ -50,15 +50,11 @@ async function updateLatestSymlink(runDir: string) {
 		const st = lstatSync(latest);
 
 		if (st.isSymbolicLink() || st.isFile()) await Bun.file(latest).delete();
-	} catch {
-		// not exists
-	}
+	} catch {}
 
 	try {
 		symlinkSync(runDir, latest, "dir");
-	} catch {
-		// ignore
-	}
+	} catch {}
 }
 
 export async function listRuns() {
@@ -92,9 +88,7 @@ export async function readActions(runDir: string) {
 	for (const l of lines) {
 		try {
 			out.push(JSON.parse(l));
-		} catch {
-			// skip
-		}
+		} catch {}
 	}
 
 	return out;

@@ -4,7 +4,7 @@ import { registerDefaultRules } from "../src/engine/rules/shared/register-defaul
 import { clear } from "../src/engine/registry";
 import { stepdownRule } from "../src/engine/rules/stepdown/rule";
 import { getViolationFixture } from "../src/engine/rules/shared/violation-coverage";
-import { fixCode, parseRuleContext, totalViolations } from "./helpers";
+import { fixCode, parseRuleContext, totalViolations } from "../test-support/verification.test-utils";
 
 beforeAll(() => {
 	clear();

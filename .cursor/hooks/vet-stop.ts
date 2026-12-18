@@ -1,14 +1,3 @@
-/**
- * Stop hook: run `bun vet` after each agent turn (Cursor + Grok).
- * Always exits 0 so harness fail-open never drops the agent loop.
- * - `bun vet` non-zero → block finish with failure context:
- *   Cursor: `followup_message`; Grok: `decision: "block"` + `reason`
- * - parse fail / non-completed / session-end / skip → stdout `{}`
- *
- * Opt-in env:
- * - STEPDOWN_VET_SKIP_NO_CODE=1 — skip vet when git porcelain has no code paths
- * - STEPDOWN_VET_SCRUB_ENV=1 — redact secret-like env values in followup_message
- */
 import { stdin } from "bun";
 import {
 	type StopHookInput,
@@ -39,9 +28,10 @@ const ROOT_CODE_FILES = new Set([
 if (import.meta.main) {
 	await main();
 
-	// Windows: brief pause so Cursor can capture stdout before process exit
+	// WARNING: Brief pause lets Cursor capture stdout before the process exits on Windows.
 	await Bun.sleep(50);
 
+	// WARNING: Always exit 0 so harness fail-open never drops the agent loop.
 	process.exit(0);
 }
 
@@ -137,8 +127,8 @@ export function porcelainHasCodeChanges(porcelain: string) {
 	return false;
 }
 
-/** Best-effort porcelain path (destination on renames). Split rename before unquote. */
 function porcelainPath(line: string) {
+	// WARNING: Take the rename destination before unquoting the path.
 	if (line.length < 4) {
 		return null;
 	}
@@ -235,7 +225,7 @@ function vetCommand() {
 	const override = process.env.STEPDOWN_VET_CMD?.trim();
 
 	if (override) {
-		// Windows-friendly: split on spaces; quote-aware parsing not required for smoke overrides
+		// WARNING: Whitespace split is Windows-friendly; smoke overrides need no quote parsing.
 		return override.split(/\s+/).filter(Boolean);
 	}
 
@@ -289,8 +279,13 @@ export function isCodePath(path: string) {
 	return (
 		normalized.startsWith("src/") ||
 		normalized.startsWith("tests/") ||
+		normalized.startsWith("test-support/") ||
 		normalized.startsWith("fixtures/") ||
-		normalized.startsWith("scripts/") ||
+		normalized.startsWith("quality-gate/") ||
+		normalized.startsWith("git-hooks/") ||
+		normalized.startsWith("mutation-testing/") ||
+		normalized.startsWith("distribution/") ||
+		normalized.startsWith("installers/") ||
 		normalized.startsWith(".cursor/hooks/")
 	);
 }

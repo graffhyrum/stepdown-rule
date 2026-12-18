@@ -54,6 +54,6 @@ function isMissingFileError(error: unknown) {
 		return error.code === "ENOENT";
 	}
 
-	// Bun sometimes surfaces missing files without Node-style codes.
+	// WARNING: Bun can surface missing files without a Node-style code, so match the message too.
 	return /ENOENT|no such file|NotFound/i.test(error.message);
 }

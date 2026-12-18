@@ -73,8 +73,7 @@ export async function mutate(
 		runId: ctx.runId
 	};
 
-	// Log before writing: a changed target always has its action, and undo skips
-	// an action whose target still has beforeHash.
+	// WARNING: Log before writing; undo skips actions whose target still has beforeHash.
 	await appendLine(ctx.actionsPath, `${JSON.stringify(record)}\n`);
 
 	await atomicWriteFile(targetPath, next);
@@ -137,9 +136,7 @@ export async function acquireLock(lockPath: string) {
 					if (owner === String(process.pid)) {
 						await Bun.file(lockPath).delete();
 					}
-				} catch {
-					// ignore
-				}
+				} catch {}
 			}
 		};
 	} catch {

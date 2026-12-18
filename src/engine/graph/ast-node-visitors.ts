@@ -67,32 +67,20 @@ export function categorizeNodes(sourceFile: ts.SourceFile) {
 	return result;
 }
 
-/**
- * Check if node is an import statement.
- */
 function isImport(node: ts.Node) {
 	return ts.isImportDeclaration(node) || ts.isImportEqualsDeclaration(node);
 }
 
-/**
- * Check if node is an export statement.
- */
 function isExport(node: ts.Node) {
 	return ts.isExportDeclaration(node);
 }
 
-/**
- * Check if node is a function declaration with a name.
- */
 function isFunctionDeclaration(node: ts.Node) {
 	const hasName = "name" in node && !!node.name;
 
 	return ts.isFunctionDeclaration(node) && hasName;
 }
 
-/**
- * Handle variable statements - extract functions or classify as other.
- */
 function handleVariableStatement(node: ts.VariableStatement, result: CategorizedNodes) {
 	const declarationList = node.declarationList;
 

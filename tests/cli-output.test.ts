@@ -9,7 +9,7 @@ import {
 import { ExitConfig, ExitInternal, ExitNoFiles, ExitUsage } from "../src/engine/rules/shared/exit-codes";
 import { createHumanReporter } from "../src/engine/rules/shared/reporter";
 import type { FixResult } from "../src/index";
-import { withCapturedIo } from "./cli-harness";
+import { withCapturedIo } from "../test-support/cli-harness.test-utils";
 
 function fixResult(partial: Partial<FixResult>): FixResult {
 	return {

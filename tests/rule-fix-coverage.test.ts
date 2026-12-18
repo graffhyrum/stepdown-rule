@@ -3,7 +3,7 @@ import { fixFiles } from "../src/engine/fixer";
 import { registerDefaultRules } from "../src/engine/rules/shared/register-default-rules";
 import { clear } from "../src/engine/registry";
 import type { Config } from "../src/engine/types";
-import { analyzeCode, defaultConfig, fixCode, withTempFile } from "./helpers";
+import { analyzeCode, defaultConfig, fixCode, withTempFile } from "../test-support/verification.test-utils";
 
 beforeAll(() => {
 	clear();

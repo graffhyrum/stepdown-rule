@@ -1,5 +1,3 @@
-// Rule Compliance Validator
-// Scans code for violations of AGENTS.md rules
 import path from "node:path";
 import { Glob } from "bun";
 

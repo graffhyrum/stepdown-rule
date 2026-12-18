@@ -134,7 +134,6 @@ export function buildBlockOrderModel(block: ts.Block, sourceFile: ts.SourceFile)
 	}
 
 	const nestedDeps: NestedFuncEdge[] = [];
-	// Every identifier counts, not only calls: an alias, argument or literal member also reads a helper.
 	const known = new Set(nestedNames.keys());
 
 	for (const stmt of stmts) {
@@ -174,11 +173,7 @@ function collectReferencedNested(
 	return referenced;
 }
 
-/**
- * A const/let helper is not hoisted: it must stay above logic if it is reachable from
- * logic through any chain of helper reads (not only calls). The chain may pass through
- * hoisted function declarations, which themselves stay movable.
- */
+// WARNING: const/let helpers are not hoisted; pin above logic reachable through helper reads.
 function pinUninitializedReached(
 	direct: Set<string>,
 	stmts: BlockStmt[],
@@ -209,6 +204,7 @@ function pinUninitializedReached(
 	return pinned;
 }
 
+// WARNING: Every identifier counts, not just calls: aliases, arguments and member reads matter.
 function collectIdents(
 	node: ts.Node,
 	sourceFile: ts.SourceFile,
@@ -256,7 +252,7 @@ function nestedFuncName(stmt: ts.Statement, sourceFile: ts.SourceFile) {
 	if (ts.isVariableStatement(stmt)) {
 		const decls = stmt.declarationList.declarations;
 
-		// Only the first name would register, so a later declarator could be moved below its use.
+		// WARNING: Only the first name would register, so reject multi-declarator statements.
 		if (decls.length > 1) return null;
 
 		const allFunctionLike = decls.every((d) => d.initializer && isFunctionLike(d.initializer));

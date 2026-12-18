@@ -1,9 +1,9 @@
 import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
-import { validateStepGraph, type GateEvent, type GateStep } from "../scripts/gate-plan";
-import { runGate } from "../scripts/gate-runner";
-import { createReporter } from "../scripts/reporter";
-import { parseBunCommands, preflightBlock, STEPS, VET_ACTIVE_ENV } from "../scripts/vet";
+import { validateStepGraph, type GateEvent, type GateStep } from "../quality-gate/policy/plan";
+import { runGate } from "../quality-gate/run-gate";
+import { createReporter } from "../quality-gate/adapters/reporter";
+import { parseBunCommands, preflightBlock, STEPS, VET_ACTIVE_ENV } from "../quality-gate/vet";
 
 describe("step graph", () => {
 	test("accepts a valid prepare/concurrent plan", () => {
@@ -216,7 +216,7 @@ describe("vet safeguards", () => {
 
 	test("refuses a recursive invocation", () => {
 		const root = join(import.meta.dir, "..");
-		const result = Bun.spawnSync([process.execPath, "scripts/vet.ts"], {
+		const result = Bun.spawnSync([process.execPath, "quality-gate/vet.ts"], {
 			cwd: root,
 			env: { ...process.env, [VET_ACTIVE_ENV]: "test" },
 			stdout: "pipe",

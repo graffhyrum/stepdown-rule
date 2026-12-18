@@ -1,7 +1,7 @@
 import { join } from "node:path";
-import { EXIT_CODES, type InterruptSignal } from "./exit-status";
+import { EXIT_CODES, type InterruptSignal } from "../policy/exit-status";
+import type { StepOutcome } from "../policy/step-result";
 import { startStreamCapture } from "./stream-capture";
-import type { StepOutcome } from "./step-result";
 
 export type CaptureOptions = {
 	readonly cwd?: string;
@@ -11,7 +11,7 @@ export type CaptureOptions = {
 	readonly env?: Record<string, string | undefined>;
 };
 
-const ROOT = join(import.meta.dir, "..");
+const ROOT = join(import.meta.dir, "../..");
 const ABORT_DRAIN_TIMEOUT_MS = 250;
 const DEFAULT_KILL_TIMEOUT_MS = 3000;
 

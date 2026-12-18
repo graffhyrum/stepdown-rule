@@ -1,5 +1,5 @@
-import type { GateEvent, GateOutcome } from "./gate-plan";
-import type { StepRowState, StepStatus, StepTerminalStatus } from "./step-result";
+import type { GateEvent, GateOutcome } from "../policy/plan";
+import type { StepRowState, StepStatus, StepTerminalStatus } from "../policy/step-result";
 
 export type ReporterMode = "quiet" | "tty" | "stream";
 

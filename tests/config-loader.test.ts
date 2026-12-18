@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { loadConfig } from "../src/services/config/loader";
-import { withTempFile } from "./helpers";
+import { withTempFile } from "../test-support/verification.test-utils";
 
 test("loadConfig with no path returns empty ignore", async () => {
 	expect(await loadConfig()).toEqual({ ignore: [] });

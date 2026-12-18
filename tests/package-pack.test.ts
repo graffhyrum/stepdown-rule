@@ -19,7 +19,7 @@ test("published tarball stays under 500 KB and does not bundle TypeScript", asyn
 	const schemaPath = resolve(repoRoot, "stepdown-schema.json");
 	const schemaBefore = await Bun.file(schemaPath).text();
 	const schemaMtime = statSync(schemaPath).mtimeMs;
-	const built = await spawn(repoRoot, ["bun", "scripts/build.ts", "--skip-root-schema"]);
+	const built = await spawn(repoRoot, ["bun", "distribution/build.ts", "--skip-root-schema"]);
 	expect(built.exitCode, built.stderr).toBe(0);
 	const types = await spawn(repoRoot, ["bun", "run", "build:declaration"]);
 	expect(types.exitCode, types.stderr).toBe(0);

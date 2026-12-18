@@ -2,8 +2,8 @@ import { resolve } from "node:path";
 
 const repoRoot = resolve(import.meta.dir, "..");
 
-// Uses bun fmt so the output matches the repo's formatter and a build does not dirty the tracked schema file.
 export async function formatJsonSchema(schema: unknown) {
+	// WARNING: bun fmt matches the repo formatter so builds do not dirty the tracked schema.
 	const proc = Bun.spawn(["bun", "fmt", "--no-script", "--stdin-filepath", "schema.json"], {
 		cwd: repoRoot,
 		stdin: new TextEncoder().encode(`${JSON.stringify(schema, null, "\t")}\n`),

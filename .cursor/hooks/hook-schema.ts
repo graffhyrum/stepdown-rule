@@ -1,10 +1,3 @@
-/**
- * Agent-hook I/O schemas (ArkType).
- * Cursor: https://cursor.com/docs/hooks#reference
- * Grok: ~/.grok/docs/user-guide/10-hooks.md (Stop decision control)
- *
- * Compose: `CommonHookInputSchema.merge(type({ …hook fields }))`.
- */
 import { type, type Type } from "arktype";
 
 export const ModelParamSchema = type({
@@ -82,8 +75,8 @@ export function parseHookPayload<t>(schema: Type<t>, value: unknown) {
 
 /** Whether this stop event should run the quality gate. */
 export function shouldRunStopGate(input: StopHookInput) {
-	// Grok session-end observe fires with reason other than end_turn
-	// Cursor: only completed agent turns
+	// WARNING: Grok session-end observe reports a reason other than end_turn.
+	// WARNING: Cursor reports only completed agent turns.
 	return (
 		(input.reason === undefined || input.reason === "end_turn") &&
 		(input.status === undefined || input.status === "completed")

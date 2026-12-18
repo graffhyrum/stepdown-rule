@@ -44,12 +44,12 @@ export function fixFileWithRules(params: {
 	} satisfies FixResult;
 }
 
-/** True when printing both sides yields different text (never raw !== printed). */
 function hasPrintToPrintChange(
 	originalContent: string,
 	candidateContent: string,
 	filePath: string
 ) {
+	// WARNING: Compare printed text, never raw !== printed; formatting-only edits are not changes.
 	if (originalContent === candidateContent) return false;
 
 	return printSource(originalContent, filePath) !== printSource(candidateContent, filePath);
