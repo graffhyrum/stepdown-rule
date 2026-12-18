@@ -94,13 +94,17 @@ Rules implement the `ViolationRule` interface from `src/engine/rules/shared/rule
 2. `buildRuleContext` (`src/engine/analyzer.ts`) builds call graphs and function metadata into a `RuleContext`.
 3. Rules run against the `RuleContext` to produce `Violation[]`.
 4. `analyzeParsedFile` assembles `AnalysisResult` (violations and circular dependencies).
-5. The fixer (`src/engine/fixer.ts`) uses topological sort via `src/engine/graph/algorithms.ts` to reorder functions.
+5. The fixer (`src/engine/fixer/files.ts`, `src/engine/fixer/pipeline.ts`) uses topological sort via `src/engine/graph/algorithms.ts` to reorder functions.
 
 ### Shared AST infrastructure
 
-- `src/engine/graph/ast-graph-builder.ts` — call graph construction, dependency extraction
-- `src/engine/graph/ast-node-visitors.ts` — node categorization (imports, exports, functions, other)
-- `src/engine/graph/ast-utils.ts` — predicate helpers for AST nodes
+`src/engine/graph/ast/` groups the AST helpers by responsibility:
+
+- `call-graph.ts` — call graph construction, dependency extraction
+- `categorize.ts` — node categorization (imports, exports, functions, other)
+- `function-name.ts` — function-name extraction
+- `traversal.ts` — node traversal and predicate search
+- `utils.ts` — predicate helpers for AST nodes
 - `src/engine/graph/algorithms.ts` — topological sort, cycle detection
 
 ### CLI

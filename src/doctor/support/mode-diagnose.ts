@@ -2,9 +2,10 @@ import type { DoctorOptions, Finding, RunPaths } from "../types";
 import { readOwned_src_doctor_types } from "../types";
 import { applyFixes, readOwned_src_doctor_fixers, type FixOutcome } from "../fixers";
 import { detectAll, type DetectContext } from "../detectors";
-import type { MutateContext } from "../mutate";
+import type { MutateContext } from "../mutate/context";
 import { createRun as createRunStore } from "./run-store";
-import { computeRunIdSync, printJson, writeReport } from "./mode-io";
+import { computeRunIdSync, printJson } from "./mode-io/format";
+import { writeReport } from "./mode-io/report";
 
 interface SettledFindings {
 	outcomes: FixOutcome[];

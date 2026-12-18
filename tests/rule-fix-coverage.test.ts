@@ -1,8 +1,8 @@
 import { beforeAll, expect, test } from "bun:test";
-import { fixFiles } from "../src/engine/fixer";
+import { fixFiles } from "../src/engine/fixer/files";
 import { registerDefaultRules } from "../src/engine/rules/shared/register-default-rules";
 import { clear } from "../src/engine/registry";
-import type { Config } from "../src/engine/types";
+import type { Config } from "../src/engine/types/config";
 import { analyzeCode, defaultConfig, fixCode, withTempFile } from "../test-support/verification.test-utils";
 
 beforeAll(() => {

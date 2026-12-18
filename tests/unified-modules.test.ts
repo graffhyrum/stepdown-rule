@@ -1,26 +1,15 @@
 import { expect, test } from "bun:test";
 import ts from "typescript";
-import {
-	buildCallGraph,
-	buildDependencyGraph,
-	callGraphToDependencyMap,
-	extractDependenciesFor,
-	extractFunctionName,
-	extractFunctionNames,
-} from "../src/engine/graph/ast-graph-builder";
-import {
-	categorizeNodes,
-	findFirstNode,
-	findNodes,
-	reconstructStatements,
-	visitAllNodes,
-} from "../src/engine/graph/ast-node-visitors";
+import { buildCallGraph, buildDependencyGraph, callGraphToDependencyMap, extractDependenciesFor } from "../src/engine/graph/ast/call-graph";
+import { extractFunctionName, extractFunctionNames } from "../src/engine/graph/ast/function-name";
+import { categorizeNodes, reconstructStatements } from "../src/engine/graph/ast/categorize";
+import { findFirstNode, findNodes, visitAllNodes } from "../src/engine/graph/ast/traversal";
 import {
 	detectCircularDependencies,
 	findAndRemoveLeafFunctions,
 	topologicalSort,
 } from "../src/engine/graph/algorithms";
-import type { FunctionInfo } from "../src/engine/types";
+import type { FunctionInfo } from "../src/engine/types/functions";
 
 const parseCode = (code: string) =>
 	ts.createSourceFile("test.ts", code, ts.ScriptTarget.Latest, true);
@@ -85,6 +74,15 @@ test("extractFunctionName returns name even for non-function variable (delegates
 	const name = extractFunctionName(varNode, sourceFile);
 	// extractFunctionName returns the identifier name; caller is responsible for checking if it's a function
 	expect(name).toBe("x");
+});
+
+test("extractFunctionName returns null for a non-function statement", () => {
+	const code = "doThing();";
+	const sourceFile = parseCode(code);
+	const stmt = requireStatement(sourceFile, 0);
+
+	const name = extractFunctionName(stmt, sourceFile);
+	expect(name).toBeNull();
 });
 
 test("buildDependencyGraph creates mapping of functions to their dependencies", () => {

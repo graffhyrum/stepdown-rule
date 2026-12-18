@@ -1,8 +1,8 @@
 import {
 	AgentsAnalyzeEnvelopeJsonSchema,
-	AgentsFixEnvelopeJsonSchema,
-	FileConfigJsonSchema
-} from "../src/services/config/schema";
+	AgentsFixEnvelopeJsonSchema
+} from "../src/services/config/schema/envelopes";
+import { FileConfigJsonSchema } from "../src/services/config/schema/file";
 import { formatJsonSchema } from "./format-json-schema";
 
 await emitSchemasAndBundles();
@@ -24,15 +24,16 @@ async function emitJsBundles() {
 }
 
 async function copyConfigSources() {
-	const [schemaText, loaderText] = await Promise.all([
-		Bun.file("./src/services/config/schema.ts").text(),
-		Bun.file("./src/services/config/loader.ts").text()
-	]);
+	const names = ["agents", "envelopes", "errors", "file", "project"] as const;
+	const loaderText = Bun.file("./src/services/config/loader.ts").text();
 
-	await Promise.all([
-		Bun.write("./dist/config/schema.js", schemaText),
-		Bun.write("./dist/config/loader.js", loaderText)
-	]);
+	for (const name of names) {
+		const schemaText = await Bun.file(`./src/services/config/schema/${name}.ts`).text();
+
+		await Bun.write(`./dist/config/schema/${name}.js`, schemaText);
+	}
+
+	await Bun.write("./dist/config/loader.js", await loaderText);
 }
 
 async function writeJsonSchemas() {

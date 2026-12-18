@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { readdirSync, statSync, symlinkSync, lstatSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { ensureDir, RUNS_DIR } from "../mutate";
+import { ensureDir } from "../mutate/files";
+import { RUNS_DIR } from "../mutate/paths";
 import type { RunPaths } from "../types";
 
 export function computeRunId(targetSha: string) {

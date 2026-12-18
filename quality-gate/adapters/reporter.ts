@@ -1,9 +1,10 @@
 import type { GateEvent, GateOutcome } from "../policy/plan";
-import type { StepRowState, StepStatus, StepTerminalStatus } from "../policy/step-result";
+import type { StepRowState } from "../policy/step-result";
+import { defaultNowNs, formatDuration } from "./format";
+import { formatSummaryLine, writeFailures, writeNotRunSummary } from "./output-policy";
+import { formatTtyFrame, nextSpinnerIndex, statusGlyph } from "./tty-display";
 
 export type ReporterMode = "quiet" | "tty" | "stream";
-
-type FailureOutputPolicy = "bounded" | "complete";
 
 export type WritableTarget = {
 	readonly write: (chunk: string) => unknown;
@@ -29,15 +30,6 @@ export type Reporter = {
 
 const CURSOR_HIDE = "\x1b[?25l";
 const CURSOR_SHOW = "\x1b[?25h";
-const SPINNER_FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
-const ANSI_RESET = "\x1b[0m";
-const ANSI_GREEN = "\x1b[32m";
-const ANSI_RED = "\x1b[31m";
-const ANSI_YELLOW = "\x1b[33m";
-const ANSI_CYAN = "\x1b[36m";
-const ANSI_DIM = "\x1b[90m";
-const FAILURE_OUTPUT_EDGE_LINES = 6;
-const FAILURE_OUTPUT_MAX_CHARACTERS = 6_000;
 
 type ReporterState = {
 	readonly options: ReporterOptions;
@@ -149,7 +141,7 @@ function startTty(state: ReporterState) {
 	renderTty(state);
 
 	state.ticker = setInterval(() => {
-		state.spinnerIndex = (state.spinnerIndex + 1) % SPINNER_FRAMES.length;
+		state.spinnerIndex = nextSpinnerIndex(state.spinnerIndex);
 
 		renderTty(state);
 	}, state.options.tickIntervalMs ?? 100);
@@ -307,242 +299,4 @@ function resolveDisplayMode(input: {
 	if (input.stream.rows !== undefined && input.stream.rows < input.stepCount + 3) return "stream";
 
 	return "tty";
-}
-
-function writeFailures({
-	outcome,
-	stream,
-	stdout,
-	completeFailureOutputStepIds
-}: {
-	outcome: GateOutcome;
-	stream: WritableTarget;
-	stdout: { readonly write: (chunk: string) => unknown };
-	completeFailureOutputStepIds: ReadonlySet<string>;
-}) {
-	if (outcome.ok) return;
-
-	for (const failure of outcome.failures) {
-		stream.write(`vet: step "${failure.label}" failed (exit ${failure.exitCode})\n`);
-
-		const outputPolicy: FailureOutputPolicy = completeFailureOutputStepIds.has(failure.id)
-			? "complete"
-			: "bounded";
-
-		if (failure.stdout.length > 0)
-			writeCapturedOutput(failure.stdout, stdout.write.bind(stdout), outputPolicy);
-
-		if (failure.stderr.length > 0)
-			writeCapturedOutput(failure.stderr, stream.write.bind(stream), outputPolicy);
-	}
-}
-
-function writeNotRunSummary(outcome: GateOutcome, stream: WritableTarget) {
-	const skipped = outcome.steps.filter((step) => step.status === "skipped").length;
-	const cancelled = outcome.steps.filter((step) => step.status === "cancelled").length;
-
-	const parts = [
-		...(skipped > 0 ? [notRunText(skipped, "skipped")] : []),
-		...(cancelled > 0 ? [notRunText(cancelled, "cancelled")] : [])
-	];
-
-	if (parts.length > 0) stream.write(`vet: ${parts.join(", ")}\n`);
-}
-
-function writeCapturedOutput(
-	output: string,
-	write: (chunk: string) => unknown,
-	policy: FailureOutputPolicy
-) {
-	if (policy === "complete") {
-		write(output);
-
-		return;
-	}
-
-	const hasTrailingNewline = output.endsWith("\n");
-	const lines = output.split(/\r?\n/);
-
-	if (hasTrailingNewline) lines.pop();
-
-	const maxLines = FAILURE_OUTPUT_EDGE_LINES * 2;
-	let formattedOutput = output;
-
-	if (lines.length > maxLines) {
-		const omitted = lines.length - maxLines;
-
-		const concise = [
-			...lines.slice(0, FAILURE_OUTPUT_EDGE_LINES),
-			`… ${omitted} lines omitted …`,
-			...lines.slice(-FAILURE_OUTPUT_EDGE_LINES)
-		].join("\n");
-
-		formattedOutput = `${concise}\n`;
-	}
-
-	const characters = Array.from(formattedOutput);
-
-	if (characters.length <= FAILURE_OUTPUT_MAX_CHARACTERS) {
-		write(formattedOutput);
-
-		return;
-	}
-
-	const edgeCharacters = FAILURE_OUTPUT_MAX_CHARACTERS / 2;
-	const omitted = characters.length - FAILURE_OUTPUT_MAX_CHARACTERS;
-
-	write(
-		`${characters.slice(0, edgeCharacters).join("")}\n… ${omitted} characters omitted …\n${characters.slice(-edgeCharacters).join("")}\n`
-	);
-}
-
-function formatTtyFrame(input: {
-	readonly rows: readonly StepRowState[];
-	readonly gateStartedAtNs: number;
-	readonly currentNs: number;
-	readonly spinnerIndex: number;
-	readonly maxWidth: number;
-	readonly useColor: boolean;
-	readonly renderedLineCount: number;
-	readonly summary?: string;
-}) {
-	const header =
-		input.summary ?? formatLiveHeader(input.rows, nsToMs(input.currentNs - input.gateStartedAtNs));
-
-	const lines = [clampText(header, input.maxWidth)];
-	const summary = summarizeRows(input.rows, input.summary !== undefined);
-
-	for (const row of summary.rows) {
-		const glyph = rowGlyph(row.status, input.spinnerIndex);
-		const detail = rowDetail(row, input.currentNs);
-		const line = clampText(`${glyph} ${row.label}  ${detail}`, input.maxWidth);
-
-		lines.push(input.useColor ? `${colorForStatus(row.status)}${line}${ANSI_RESET}` : line);
-	}
-
-	if (summary.skipped > 0) lines.push(`· ${notRunText(summary.skipped, "skipped")}`);
-
-	if (summary.cancelled > 0) lines.push(`⊘ ${notRunText(summary.cancelled, "cancelled")}`);
-
-	const moveUp = input.renderedLineCount > 0 ? `\x1b[${input.renderedLineCount}A` : "";
-	const clearRemainder = input.renderedLineCount > lines.length ? "\x1b[J" : "";
-
-	return {
-		output: `${moveUp}${lines.map((line) => `\x1b[2K${line}\n`).join("")}${clearRemainder}`,
-		lineCount: lines.length
-	};
-}
-
-function summarizeRows(rows: readonly StepRowState[], final: boolean) {
-	if (!final) return { rows, skipped: 0, cancelled: 0 };
-
-	return {
-		rows: rows.filter((row) => row.status !== "skipped" && row.status !== "cancelled"),
-		skipped: rows.filter((row) => row.status === "skipped").length,
-		cancelled: rows.filter((row) => row.status === "cancelled").length
-	};
-}
-
-function notRunText(count: number, status: "cancelled" | "skipped") {
-	return `${count} check${count === 1 ? "" : "s"} ${status}`;
-}
-
-function formatSummaryLine(outcome: GateOutcome, stepCount: number) {
-	const passedCount = outcome.steps.filter((step) => step.status === "passed").length;
-	const totalCount = outcome.steps.length > 0 ? outcome.steps.length : stepCount;
-	const duration = formatDuration(outcome.totalDurationMs);
-
-	if (outcome.ok) return `vet: ${passedCount}/${totalCount} checks passed (${duration})`;
-
-	if (outcome.reason === "aborted")
-		return `vet: aborted (${passedCount}/${totalCount} passed, ${duration})`;
-
-	return `vet: ${outcome.failures.length} failed, ${passedCount}/${totalCount} passed (${duration})`;
-}
-
-function formatLiveHeader(rows: readonly StepRowState[], elapsedMs: number) {
-	const doneCount = rows.filter(
-		(row) => row.status !== "pending" && row.status !== "running"
-	).length;
-
-	return `vet: ${doneCount}/${rows.length} checks (${formatDuration(elapsedMs)})`;
-}
-
-function rowGlyph(status: StepStatus, spinnerIndex: number) {
-	if (status === "running") return SPINNER_FRAMES[spinnerIndex] ?? "▸";
-
-	if (status === "pending") return "·";
-
-	return statusGlyph(status);
-}
-
-function rowDetail(row: StepRowState, currentNs: number) {
-	if (row.status === "pending") return "pending";
-
-	if (row.status === "skipped") return "skipped";
-
-	if (row.status === "running")
-		return formatDuration(nsToMs(currentNs - (row.startedAtNs ?? currentNs)));
-
-	return formatDuration(row.durationMs ?? 0);
-}
-
-function statusGlyph(status: StepTerminalStatus) {
-	switch (status) {
-		case "passed":
-			return "✓";
-		case "failed":
-			return "✗";
-		case "cancelled":
-			return "⊘";
-		case "skipped":
-			return "·";
-		default:
-			return status satisfies never;
-	}
-}
-
-function colorForStatus(status: StepStatus) {
-	switch (status) {
-		case "passed":
-			return ANSI_GREEN;
-		case "failed":
-			return ANSI_RED;
-		case "cancelled":
-			return ANSI_YELLOW;
-		case "running":
-			return ANSI_CYAN;
-		case "pending":
-		case "skipped":
-			return ANSI_DIM;
-		default:
-			return status satisfies never;
-	}
-}
-
-function formatDuration(ms: number) {
-	const clamped = Number.isFinite(ms) && ms > 0 ? ms : 0;
-	const roundedMs = Math.round(clamped);
-
-	if (roundedMs < 1000) return `${roundedMs}ms`;
-
-	if (clamped < 60_000) return `${(clamped / 1000).toFixed(2)}s`;
-
-	const totalSeconds = Math.floor(clamped / 1000);
-
-	return `${Math.floor(totalSeconds / 60)}m ${String(totalSeconds % 60).padStart(2, "0")}s`;
-}
-
-function clampText(text: string, maxWidth: number) {
-	if (text.length <= maxWidth) return text;
-
-	return maxWidth <= 3 ? text.slice(0, maxWidth) : `${text.slice(0, maxWidth - 3)}...`;
-}
-
-function defaultNowNs() {
-	return Bun.nanoseconds();
-}
-
-function nsToMs(ns: number) {
-	return ns <= 0 ? 0 : ns / 1_000_000;
 }

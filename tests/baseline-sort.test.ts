@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { BASELINE_VERSION } from "../src/file-contract/types";
-import { serializeBaseline } from "../src/file-contract/baseline/baseline";
+import { BASELINE_VERSION } from "../src/file-contract/types/baseline";
+import { serializeBaseline } from "../src/file-contract/baseline/model";
 
 describe("baseline key ordering", () => {
   it("serializes files keys in UTF-16 code unit order (B before _x before a)", () => {

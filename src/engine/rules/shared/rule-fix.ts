@@ -3,7 +3,7 @@ import { buildRuleContext } from "../../analyzer";
 import { summarizeChanges } from "../../graph/change-summary";
 import type { ViolationRule } from "./rule-context";
 import type { IFileService } from "../../../services/types";
-import type { FixResult } from "../../types";
+import type { FixResult } from "../../types/fixes";
 
 const defaultPrinter = ts.createPrinter({ newLine: ts.NewLineKind.LineFeed });
 

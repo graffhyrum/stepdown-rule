@@ -1,4 +1,4 @@
-export type Severity = "info" | "low" | "medium" | "high" | "critical";
+type Severity = "info" | "low" | "medium" | "high" | "critical";
 
 export interface Finding {
 	id: string;
@@ -30,7 +30,7 @@ export interface ActionRecord {
 	runId: string;
 }
 
-export type DoctorMode =
+type DoctorMode =
 	| "diagnose"
 	| "fix"
 	| "dry-run"

@@ -1,5 +1,5 @@
-import type { FixChanges } from "../../engine/types";
-import { readOwned_src_engine_types } from "../../engine/types";
+import type { FixChanges } from "../../engine/types/fixes";
+import { readOwned_src_engine_types } from "../../engine/types/access";
 
 export function formatFixChanges(changes: FixChanges) {
 	const parts: string[] = [];

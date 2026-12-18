@@ -2,7 +2,7 @@ import { beforeAll, expect, test } from "bun:test";
 import { cpSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { analyzeFiles } from "../src/engine/pipeline";
-import { fixFiles } from "../src/engine/fixer";
+import { fixFiles } from "../src/engine/fixer/files";
 import { registerDefaultRules } from "../src/engine/rules/shared/register-default-rules";
 import { clear } from "../src/engine/registry";
 import {

@@ -1,6 +1,6 @@
-import { readOwned_src_file_contract_types } from "../types";
+import { readOwned_src_file_contract_types } from "../types/contract";
 import { comparePath } from "../baseline/compare-path";
-import { QUALITY_REPORT_SCHEMA, type QualityReport, type QualityReportFile } from "../types";
+import { QUALITY_REPORT_SCHEMA, type QualityReport, type QualityReportFile } from "../types/report";
 
 export function buildQualityReport(rows: QualityReportFile[], exitCode: number) {
 	const failed = rows.filter(

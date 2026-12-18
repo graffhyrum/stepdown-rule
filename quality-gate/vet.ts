@@ -4,7 +4,8 @@ import { runCommandStep } from "./adapters/process-capture";
 import { createReporter } from "./adapters/reporter";
 import { signalExitCode } from "./policy/exit-status";
 import type { GateStep } from "./policy/plan";
-import type { FailedStep, StepOutcome } from "./policy/step-result";
+import type { FailedStep } from "./policy/step-report";
+import type { StepOutcome } from "./policy/step-result";
 import { runGate } from "./run-gate";
 
 export const VET_ACTIVE_ENV = "VET_ACTIVE_STEP";
@@ -86,7 +87,7 @@ export const STEPS: readonly VetCheck[] = [
 
 const PACKAGE_SCRIPTS: ReadonlySet<string> = new Set(Object.keys(packageJson.scripts));
 
-export type VetCheck = {
+type VetCheck = {
 	readonly label: string;
 	readonly argv: readonly string[];
 	readonly rule: string;
@@ -95,15 +96,15 @@ export type VetCheck = {
 	readonly after: readonly string[];
 };
 
-export type VetSpawnResult = number | StepOutcome;
+type VetSpawnResult = number | StepOutcome;
 
-export type VetSpawn = (
+type VetSpawn = (
 	argv: readonly string[],
 	signal: AbortSignal,
 	label: string
 ) => VetSpawnResult | Promise<VetSpawnResult>;
 
-export type VetOptions = {
+type VetOptions = {
 	readonly args?: readonly string[];
 	readonly spawn?: VetSpawn;
 	readonly stdout?: (text: string) => void;

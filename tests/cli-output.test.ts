@@ -1,11 +1,7 @@
 import { expect, test } from "bun:test";
-import {
-	boundedPreview,
-	exitCodeFromErrors,
-	fixResultsIndicateFailure,
-	ruleDescription,
-	toAgentsFixResults,
-} from "../src/cli/io/output";
+import { boundedPreview, ruleDescription } from "../src/cli/io/output/text";
+import { exitCodeFromErrors } from "../src/cli/io/output/exit";
+import { fixResultsIndicateFailure, toAgentsFixResults } from "../src/cli/io/output/results";
 import { ExitConfig, ExitInternal, ExitNoFiles, ExitUsage } from "../src/engine/rules/shared/exit-codes";
 import { createHumanReporter } from "../src/engine/rules/shared/reporter";
 import type { FixResult } from "../src/index";

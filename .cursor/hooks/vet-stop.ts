@@ -3,11 +3,10 @@ import {
 	type StopHookInput,
 	type StopHookOutput,
 	StopHookInputSchema,
-	StopHookOutputSchema,
-	blockStopOutput,
-	parseHookPayload,
-	shouldRunStopGate
-} from "./hook-schema";
+	StopHookOutputSchema
+} from "./hook-schema/schema";
+import { blockStopOutput, shouldRunStopGate } from "./hook-schema/decision";
+import { parseHookPayload } from "./hook-schema/parse";
 
 const MAX_OUTPUT_CHARS = 12000;
 const MAX_STDIN_CHARS = 8192;

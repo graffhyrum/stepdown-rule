@@ -1,10 +1,6 @@
 import type { ParsedFile } from "../../../services/types";
-import type {
-	CallSite,
-	FunctionInfo,
-	NestedFunctionViolation,
-	StepdownViolation
-} from "../../types";
+import type { CallSite, FunctionInfo } from "../../types/functions";
+import type { NestedFunctionViolation, StepdownViolation } from "../../types/violations";
 
 export type Violation = StepdownViolation | NestedFunctionViolation;
 

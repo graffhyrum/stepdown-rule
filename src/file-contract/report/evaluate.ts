@@ -1,13 +1,9 @@
-import { readOwned_src_file_contract_types } from "../types";
-import {
-	allowedCount,
-	buildSeedBaseline,
-	pruneMissingKeys,
-	writeBaselineIfChanged
-} from "../baseline/baseline";
-import type { BaselineDocument } from "../types";
+import { readOwned_src_file_contract_types } from "../types/contract";
+import { allowedCount, buildSeedBaseline, pruneMissingKeys } from "../baseline/model";
+import { writeBaselineIfChanged } from "../baseline/io";
+import type { BaselineDocument } from "../types/baseline";
 import { buildQualityReport } from "./quality-report";
-import type { QualityReport, QualityReportFile } from "../types";
+import type { QualityReport, QualityReportFile } from "../types/report";
 
 export type EvaluateOptions = {
 	baselineOnDisk: BaselineDocument | null;

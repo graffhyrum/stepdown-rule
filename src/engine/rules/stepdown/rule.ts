@@ -1,5 +1,5 @@
 import { readOwned_src_services_types } from "../../../services/types";
-import { readOwned_src_engine_types } from "../../types";
+import { readOwned_src_engine_types } from "../../types/access";
 import { readOwned_src_engine_rules_shared_rule_context } from "../shared/rule-context";
 import type { RuleContext } from "../shared/rule-context";
 import { reorderTopLevelOnly } from "./top-level-reorder";

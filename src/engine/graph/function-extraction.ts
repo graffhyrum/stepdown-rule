@@ -1,7 +1,7 @@
-import { readOwned_src_engine_types } from "../types";
+import { readOwned_src_engine_types } from "../types/access";
 import ts from "typescript";
-import { getPosition, isFunctionLike } from "./ast-utils";
-import type { FunctionInfo } from "../types";
+import { getPosition, isFunctionLike } from "./ast/utils";
+import type { FunctionInfo } from "../types/functions";
 
 export function extractFunctions(sourceFile: ts.SourceFile) {
 	const functions: FunctionInfo[] = [];

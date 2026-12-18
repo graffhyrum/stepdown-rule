@@ -1,11 +1,8 @@
 import { type } from "arktype";
 import { describe, expect, test } from "bun:test";
-import {
-	blockStopOutput, CommonHookInputSchema,
-	parseHookPayload, shouldRunStopGate,
-	StopHookInputSchema,
-	StopHookOutputSchema
-} from "../.cursor/hooks/hook-schema";
+import { blockStopOutput, shouldRunStopGate } from "../.cursor/hooks/hook-schema/decision";
+import { CommonHookInputSchema, StopHookInputSchema, StopHookOutputSchema } from "../.cursor/hooks/hook-schema/schema";
+import { parseHookPayload } from "../.cursor/hooks/hook-schema/parse";
 import {
 	buildFollowup,
 	isCodePath,

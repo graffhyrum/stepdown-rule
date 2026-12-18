@@ -6,7 +6,7 @@ import {
 	type FailedStep,
 	type StepReport,
 	type StepResult
-} from "./policy/step-result";
+} from "./policy/step-report";
 
 export type RunGateOptions = {
 	readonly signal?: AbortSignal;

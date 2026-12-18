@@ -1,6 +1,6 @@
 import { promises as fs } from "node:fs";
 import { normalizeBaselineKey, UsageError } from "./path-key";
-import type { RenamePair } from "../types";
+import type { RenamePair } from "../types/baseline";
 
 const UTF8_BOM = "\uFEFF";
 

@@ -1,5 +1,5 @@
 import { type } from "arktype";
-import { type FileConfig, FileConfigSchema } from "./schema";
+import { type FileConfig, FileConfigSchema } from "./schema/file";
 
 export async function loadConfig(configPath?: string) {
 	const defaultResult = FileConfigSchema({});

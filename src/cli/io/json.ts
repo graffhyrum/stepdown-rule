@@ -1,5 +1,5 @@
-import { readOwned_src_engine_types } from "../../engine/types";
-import type { AnalysisResult } from "../../engine/types";
+import { readOwned_src_engine_types } from "../../engine/types/access";
+import type { AnalysisResult } from "../../engine/types/violations";
 
 export type JsonAnalysisResult = Omit<AnalysisResult, "dependencyGraph"> & {
 	dependencyGraph?: Record<string, string[]>;

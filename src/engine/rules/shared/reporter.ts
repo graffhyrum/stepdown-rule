@@ -1,11 +1,10 @@
 import type { CliErrorPayload } from "../../../cli/io/errors";
 import { createAgentsReporter, createHumanReporter, createJsonReporter } from "./reporters";
-import type { AnalysisResult, FixResult } from "../../types";
+import type { AnalysisResult } from "../../types/violations";
+import type { FixResult } from "../../types/fixes";
 import type { AnalyzeReportOptions, FixReportOptions } from "./reporters";
 
-export type CliFormat = "human" | "json" | "agents";
-
-export type { AnalyzeReportOptions, FixReportOptions };
+type CliFormat = "human" | "json" | "agents";
 
 /** Stdout adapters for human, json, and agents formats. Returns suggested exit code. */
 export interface Reporter {

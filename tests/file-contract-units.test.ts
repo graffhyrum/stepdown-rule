@@ -2,17 +2,8 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {
-	allowedCount,
-	applyRenamesInMemory,
-	assertBaselineAbsent,
-	assertBaselinePresent,
-	buildSeedBaseline,
-	pruneMissingKeys,
-	readBaselineFile,
-	serializeBaseline,
-	writeBaselineIfChanged,
-} from "../src/file-contract/baseline/baseline";
+import { allowedCount, applyRenamesInMemory, buildSeedBaseline, pruneMissingKeys, serializeBaseline } from "../src/file-contract/baseline/model";
+import { assertBaselineAbsent, assertBaselinePresent, readBaselineFile, writeBaselineIfChanged } from "../src/file-contract/baseline/io";
 import { evaluateAgainstBaseline, exitCodeWithoutBaseline, type EvaluateOptions } from "../src/file-contract/report/evaluate";
 import { normalizeBaselineKey, UsageError } from "../src/file-contract/scan/path-key";
 import { buildQualityReport, printQualityReport } from "../src/file-contract/report/quality-report";
@@ -23,11 +14,8 @@ import {
 	resolveSelectionMode,
 	type TargetingInputs,
 } from "../src/file-contract/scan/selection";
-import {
-	BASELINE_VERSION,
-	type BaselineDocument,
-	type QualityReportFile,
-} from "../src/file-contract/types";
+import { BASELINE_VERSION, type BaselineDocument } from "../src/file-contract/types/baseline";
+import { type QualityReportFile } from "../src/file-contract/types/report";
 import { InMemoryFileService } from "../src/services/InMemoryFileService";
 
 const originalCwd = process.cwd();

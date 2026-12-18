@@ -1,16 +1,17 @@
-import { readOwned_src_file_contract_types } from "../types";
+import { readOwned_src_file_contract_types } from "../types/contract";
 import { readOwned_src_file_contract_run_contract_prepare } from "./contract-prepare";
 import { readOwned_src_engine_rules_shared_reporter } from "../../engine/rules/shared/reporter";
-import { runAnalyze, runFix } from "../../cli/io/runners";
+import { runAnalyze, runFix } from "../../cli/io/runners/run";
 import type { Reporter } from "../../engine/rules/shared/reporter";
-import type { AnalysisResult, FixResult } from "../../engine/types";
+import type { AnalysisResult } from "../../engine/types/violations";
+import type { FixResult } from "../../engine/types/fixes";
+import { applyRenamesInMemory } from "../baseline/model";
 import {
-	applyRenamesInMemory,
 	assertBaselineAbsent,
 	assertBaselinePresent,
 	readBaselineFile,
 	writeBaselineIfChanged
-} from "../baseline/baseline";
+} from "../baseline/io";
 import type { PreparedContract } from "./contract-prepare";
 import { handleFatal } from "./contract-usage";
 import { printQualityReport } from "../report/quality-report";
@@ -18,7 +19,7 @@ import {
 	discoverFullScanKeys,
 	readOwned_src_file_contract_scan_selection
 } from "../scan/selection";
-import type { BaselineDocument } from "../types";
+import type { BaselineDocument } from "../types/baseline";
 import { buildViolationCountMap } from "../report/violation-count";
 import {
 	evaluateAgainstBaseline,

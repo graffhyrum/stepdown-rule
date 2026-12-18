@@ -265,7 +265,7 @@ test("a missing-file error without a code falls back to defaults", async () => {
     }
 });
 test("mutate recovers when the target disappears during the read", async () => {
-    const { mutate } = await import("../src/doctor/mutate");
+    const { mutate } = await import("../src/doctor/mutate/context");
     const missing = join(tempDir, "src", "gone.ts");
     const fakeFile = {
         exists: async () => true,
@@ -289,7 +289,7 @@ test("mutate recovers when the target disappears during the read", async () => {
     }
 });
 test("mutate rethrows a read failure that is not ENOENT", async () => {
-    const { mutate } = await import("../src/doctor/mutate");
+    const { mutate } = await import("../src/doctor/mutate/context");
     const fakeFile = {
         exists: async () => true,
         text: async () => {

@@ -1,4 +1,5 @@
-import type { FailedStep, StepReport, StepSummary, StepOutcome } from "./step-result";
+import type { FailedStep, StepReport } from "./step-report";
+import type { StepSummary, StepOutcome } from "./step-result";
 
 export type StepAction = (signal: AbortSignal) => Promise<StepOutcome>;
 

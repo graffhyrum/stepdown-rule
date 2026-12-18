@@ -1,8 +1,9 @@
 import { readOwned_src_engine_rules_shared_rule_context } from "../shared/rule-context";
-import { readOwned_src_engine_types } from "../../types";
+import { readOwned_src_engine_types } from "../../types/access";
 import { detectCircularDependencies as detectCycles } from "../../graph/algorithms";
 import type { CallSiteInfo, RuleContext } from "../shared/rule-context";
-import type { CallSite, FunctionInfo, StepdownViolation } from "../../types";
+import type { CallSite, FunctionInfo } from "../../types/functions";
+import type { StepdownViolation } from "../../types/violations";
 
 export function findStepdownViolations(ctx: RuleContext) {
 	const functions = readOwned_src_engine_rules_shared_rule_context(ctx, "functions");

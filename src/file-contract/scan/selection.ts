@@ -4,9 +4,9 @@ import { shouldProcessExplicitListFile } from "./file-filter";
 import { normalizeBaselineKey } from "./path-key";
 import { pathExists } from "./read-inputs";
 
-export const DEFAULT_SCAN_PATTERN = "src/**/*.ts";
+const DEFAULT_SCAN_PATTERN = "src/**/*.ts";
 
-export type SelectionMode = "full" | "scoped";
+type SelectionMode = "full" | "scoped";
 
 export type FileSelection = {
 	mode: SelectionMode;

@@ -1,4 +1,4 @@
-import { readOwned_src_file_contract_types } from "../types";
+import { readOwned_src_file_contract_types } from "../types/contract";
 import { ExitUsage } from "../../engine/rules/shared/exit-codes";
 import type { ContractInvocation } from "../contract-runner";
 import { failUsage } from "./contract-usage";

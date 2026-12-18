@@ -1,5 +1,5 @@
 import ts from "typescript";
-import { isFunctionLike } from "../../graph/ast-utils";
+import { isFunctionLike } from "../../graph/ast/utils";
 import { reorderBlockFromModel } from "./block-order";
 
 const printer = ts.createPrinter({ newLine: ts.NewLineKind.LineFeed });

@@ -1,6 +1,7 @@
-import type { RenamePair } from "../types";
-import { readOwned_src_file_contract_types } from "../types";
-import { buildConfigFromCliSafe, readOwned_src_cli_io_runners } from "../../cli/io/runners";
+import type { RenamePair } from "../types/baseline";
+import { readOwned_src_file_contract_types } from "../types/contract";
+import { buildConfigFromCliSafe } from "../../cli/io/runners/config";
+import { readOwned_src_cli_io_runners } from "../../cli/io/runners/prepare";
 import {
 	buildFileSelection,
 	type FileSelection,
@@ -15,8 +16,8 @@ import {
 import { ExitUsage } from "../../engine/rules/shared/exit-codes";
 import { createReporter, type Reporter, resolveFormat } from "../../engine/rules/shared/reporter";
 import { FileService } from "../../services/FileService";
-import type { Config } from "../../engine/types";
-import { DEFAULT_BASELINE_PATH } from "../baseline/baseline";
+import type { Config } from "../../engine/types/config";
+import { DEFAULT_BASELINE_PATH } from "../baseline/io";
 import type { ContractInvocation, ContractRunOptions } from "../contract-runner";
 import { handleFatal } from "./contract-usage";
 import { normalizeBaselineKey } from "../scan/path-key";

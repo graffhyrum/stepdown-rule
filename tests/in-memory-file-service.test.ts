@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { analyzeFiles } from "../src/engine/pipeline";
-import { fixFiles } from "../src/engine/fixer";
+import { fixFiles } from "../src/engine/fixer/files";
 import { Pipeline } from "../src/engine/pipeline";
 import { registerDefaultRules } from "../src/engine/rules/shared/register-default-rules";
 import { clear } from "../src/engine/registry";

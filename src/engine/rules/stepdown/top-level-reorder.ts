@@ -1,11 +1,11 @@
-import { readOwned_src_engine_graph_ast_node_visitors } from "../../graph/ast-node-visitors";
+import { readOwned_src_engine_graph_ast_node_visitors } from "../../graph/ast/categorize";
 import ts from "typescript";
-import { extractFunctionName } from "../../graph/ast-graph-builder";
+import { extractFunctionName } from "../../graph/ast/function-name";
 import {
 	categorizeNodes,
 	reconstructStatements,
 	type FunctionNode
-} from "../../graph/ast-node-visitors";
+} from "../../graph/ast/categorize";
 import {
 	findAndRemoveLeafFunctions,
 	topologicalSort as sortTopologically

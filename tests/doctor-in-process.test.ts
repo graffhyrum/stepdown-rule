@@ -19,16 +19,10 @@ import { detectAll, type DetectContext } from "../src/doctor/detectors";
 import { robotDocs } from "../src/doctor/support/docs";
 import { applyFixes, gcRuns } from "../src/doctor/fixers";
 import { runDoctor } from "../src/doctor/handler";
-import {
-	acquireLock,
-	atomicWriteFile,
-	ensureDir,
-	isPathAllowed,
-	mutate,
-	sha256Buffer,
-	sha256File,
-	type MutateContext,
-} from "../src/doctor/mutate";
+import { acquireLock } from "../src/doctor/mutate/lock";
+import { atomicWriteFile, ensureDir, sha256Buffer, sha256File } from "../src/doctor/mutate/files";
+import { isPathAllowed } from "../src/doctor/mutate/paths";
+import { mutate, type MutateContext } from "../src/doctor/mutate/context";
 import { computeRunId, createRun, listRuns, readActions } from "../src/doctor/support/run-store";
 import type { DoctorOptions, Finding } from "../src/doctor/types";
 

@@ -1,12 +1,14 @@
 import { readOwned_src_services_types } from "../services/types";
-import { readOwned_src_engine_types } from "./types";
+import { readOwned_src_engine_types } from "./types/access";
 import { analyzeWithRules } from "./analyzer";
 import { getEnabled, type RuleRegistry } from "./registry";
 import { fixFileWithRules } from "./rules/shared/rule-fix";
 import type { ViolationRule } from "./rules/shared/rule-context";
 import { FileService } from "../services/FileService";
 import type { IFileService } from "../services/types";
-import type { AnalysisResult, Config, FixResult } from "./types";
+import type { AnalysisResult } from "./types/violations";
+import type { Config } from "./types/config";
+import type { FixResult } from "./types/fixes";
 
 /** Run Pipeline in analyze mode. */
 export async function analyzeFiles(

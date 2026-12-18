@@ -3,12 +3,12 @@ import {
 	getPosition,
 	isFunctionLike,
 	readOwned_src_engine_graph_ast_utils
-} from "../../graph/ast-utils";
+} from "../../graph/ast/utils";
 import { topologicalSort } from "../../graph/algorithms";
 
-export type BlockStmtKind = "logic" | "nestedFunc" | "other";
+type BlockStmtKind = "logic" | "nestedFunc" | "other";
 
-export interface BlockStmt {
+interface BlockStmt {
 	kind: BlockStmtKind;
 	/** Present when kind === "nestedFunc" */
 	name?: string;
@@ -16,7 +16,7 @@ export interface BlockStmt {
 	startLine: number;
 }
 
-export interface NestedFuncEdge {
+interface NestedFuncEdge {
 	from: string;
 	to: string;
 }
@@ -33,7 +33,7 @@ export interface NestedFuncEdge {
  * reachable from logic through any chain of helper reads (call, alias, argument,
  * object or array literal member).
  */
-export interface BlockOrderModel {
+interface BlockOrderModel {
 	stmts: BlockStmt[];
 	nestedDeps: NestedFuncEdge[];
 	referencedNested: Set<string>;

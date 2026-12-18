@@ -1,4 +1,4 @@
-import { readOwned_src_engine_types } from "../../types";
+import { readOwned_src_engine_types } from "../../types/access";
 import type { CliErrorPayload } from "../../../cli/io/errors";
 import {
 	countAnalysisResults,
@@ -10,12 +10,11 @@ import { sanitizeForJson } from "../../../cli/io/json";
 import {
 	buildAnalyzeEnvelope,
 	buildFixEnvelope,
-	emitAgentsJson,
-	exitCodeFromErrors,
-	fixResultsIndicateFailure,
-	toAgentsFixResults
-} from "../../../cli/io/output";
-import type { AnalysisResult } from "../../types";
+	emitAgentsJson
+} from "../../../cli/io/output/envelopes";
+import { exitCodeFromErrors } from "../../../cli/io/output/exit";
+import { fixResultsIndicateFailure, toAgentsFixResults } from "../../../cli/io/output/results";
+import type { AnalysisResult } from "../../types/violations";
 import { ExitSuccess, ExitViolationsOrFixErrors } from "./exit-codes";
 import type { Reporter } from "./reporter";
 

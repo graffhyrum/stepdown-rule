@@ -1,12 +1,13 @@
 import { readOwned_src_services_types } from "../../../services/types";
 import { readOwned_src_engine_rules_shared_rule_context } from "../shared/rule-context";
-import { readOwned_src_engine_types } from "../../types";
+import { readOwned_src_engine_types } from "../../types/access";
 import { readOwned_src_engine_rules_nested_block_order } from "./block-order";
 import ts from "typescript";
-import { getPosition, isFunctionLike } from "../../graph/ast-utils";
+import { getPosition, isFunctionLike } from "../../graph/ast/utils";
 import { buildBlockOrderModel, detectNestedBeforeLogic } from "./block-order";
 import type { RuleContext } from "../shared/rule-context";
-import type { FunctionInfo, NestedFunctionViolation } from "../../types";
+import type { FunctionInfo } from "../../types/functions";
+import type { NestedFunctionViolation } from "../../types/violations";
 
 export function findNestedViolations(ctx: RuleContext) {
 	return findNestedFunctionViolations(

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { resolve } from "node:path";
 import { formatJsonSchema } from "../distribution/format-json-schema";
-import { FileConfigJsonSchema } from "../src/services/config/schema";
+import { FileConfigJsonSchema } from "../src/services/config/schema/file";
 
 const repoRoot = resolve(import.meta.dir, "..");
 

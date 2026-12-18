@@ -1,8 +1,10 @@
-import { readOwned_src_engine_types } from "../../engine/types";
+import { readOwned_src_engine_types } from "../../engine/types/access";
 import picocolors from "picocolors";
-import { boundedPreview } from "./output";
+import { boundedPreview } from "./output/text";
 import { formatFixChanges } from "./change-format";
-import type { AnalysisResult, CallSite, FixResult, FunctionInfo } from "../../engine/types";
+import type { AnalysisResult } from "../../engine/types/violations";
+import type { CallSite, FunctionInfo } from "../../engine/types/functions";
+import type { FixResult } from "../../engine/types/fixes";
 
 export function countAnalysisResults(results: AnalysisResult[]) {
 	let violationCount = 0;

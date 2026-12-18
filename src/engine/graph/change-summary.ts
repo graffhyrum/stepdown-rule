@@ -1,8 +1,8 @@
 import ts from "typescript";
-import type { FixChanges } from "../types";
+import type { FixChanges } from "../types/fixes";
 import type { IFileService } from "../../services/types";
-import { findNodes } from "./ast-node-visitors";
-import { isFunctionLike } from "./ast-utils";
+import { findNodes } from "./ast/traversal";
+import { isFunctionLike } from "./ast/utils";
 
 const printer = ts.createPrinter({ newLine: ts.NewLineKind.LineFeed });
 

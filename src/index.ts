@@ -1,7 +1,11 @@
-export * from "./engine/analyzer";
+export * from "./engine/fixer/commands";
 
-export * from "./engine/fixer";
+export * from "./engine/fixer/entrypoints";
 
-export * from "./engine/types";
+export * from "./engine/fixer/outcomes";
 
-export { analyzeFiles } from "./engine/pipeline";
+export * from "./engine/fixer/owned-readers";
+
+export * from "./engine/types/public-config";
+
+export * from "./engine/types/public-metadata";

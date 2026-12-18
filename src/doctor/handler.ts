@@ -1,14 +1,8 @@
 import { readOwned_src_doctor_types } from "./types";
 import type { DoctorOptions } from "./types";
-import {
-	runCapabilities,
-	runDiagnose,
-	runGc,
-	runHealth,
-	runLs,
-	runRobotDocs,
-	runUndo
-} from "./modes";
+import { runCapabilities, runLs, runRobotDocs } from "./modes/informational";
+import { runDiagnose } from "./modes/diagnose";
+import { runGc, runHealth, runUndo } from "./modes/maintenance";
 
 export async function runDoctor(options: DoctorOptions) {
 	if (readOwned_src_doctor_types(options, "mode") === "health") return runHealth(options);

@@ -6,26 +6,22 @@ import { handleUnexpectedError } from "./handlers";
 import { createReporter, resolveFormat } from "../engine/rules/shared/reporter";
 import {
 	baselineOption,
-	filesFromOption,
-	makeFilesOption,
-	renamesFromOption,
 	reportOption,
 	seedOption,
 	updateBaselineOption
-} from "../file-contract/contract-options";
+} from "../file-contract/contract-options/report";
+import {
+	filesFromOption,
+	makeFilesOption,
+	renamesFromOption
+} from "../file-contract/contract-options/files";
 import { runContractCommand } from "../file-contract/contract-runner";
 import { runDoctor } from "../doctor/handler";
 import type { DoctorOptions } from "../doctor/types";
 import { dryRunOption } from "./dry-run";
-import {
-	configOption,
-	formatOption,
-	ignoreOption,
-	jsonOption,
-	patternsArgument,
-	rulesOption,
-	verboseOption
-} from "./options";
+import { configOption, rulesOption } from "./options/config";
+import { formatOption, jsonOption, verboseOption } from "./options/output";
+import { ignoreOption, patternsArgument } from "./options/scan";
 
 export function createProgram() {
 	const program = new Command();

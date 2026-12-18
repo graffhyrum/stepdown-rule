@@ -1,24 +1,28 @@
 import { readOwned_src_engine_rules_shared_rule_context } from "../engine/rules/shared/rule-context";
 import { Argument, Command, Option } from "commander";
 import { emitCliError, type CliErrorPayload } from "./io/errors";
-import { exitCodeFromErrors, ruleDescription } from "./io/output";
+import { exitCodeFromErrors } from "./io/output/exit";
+import { ruleDescription } from "./io/output/text";
 import { dryRunOption } from "./dry-run";
-import { configOption, ignoreOption, patternsArgument, rulesOption } from "./options";
+import { configOption, rulesOption } from "./options/config";
+import { ignoreOption, patternsArgument } from "./options/scan";
 import {
 	baselineOption,
-	filesFromOption,
-	makeFilesOption,
-	renamesFromOption,
 	reportOption,
 	seedOption,
 	updateBaselineOption
-} from "../file-contract/contract-options";
+} from "../file-contract/contract-options/report";
+import {
+	filesFromOption,
+	makeFilesOption,
+	renamesFromOption
+} from "../file-contract/contract-options/files";
 import { runContractCommand } from "../file-contract/contract-runner";
 import {
 	AgentsAnalyzeEnvelopeJsonSchema,
-	AgentsFixEnvelopeJsonSchema,
-	FileConfigJsonSchema
-} from "../services/config/schema";
+	AgentsFixEnvelopeJsonSchema
+} from "../services/config/schema/envelopes";
+import { FileConfigJsonSchema } from "../services/config/schema/file";
 import { ExitUsage } from "../engine/rules/shared/exit-codes";
 import { list as listRules } from "../engine/registry";
 import { createReporter } from "../engine/rules/shared/reporter";
