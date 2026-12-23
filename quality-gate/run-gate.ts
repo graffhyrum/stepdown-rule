@@ -1,4 +1,5 @@
 import { EXIT_CODES } from "./policy/exit-status";
+import { nsToMs } from "./policy/time";
 import { validateStepGraph, type GateEvent, type GateOutcome, type GateStep } from "./policy/plan";
 import {
 	toFailedStep,
@@ -314,10 +315,6 @@ function isConcurrentStep(
 
 function defaultNowNs() {
 	return Bun.nanoseconds();
-}
-
-function nsToMs(ns: number) {
-	return ns <= 0 ? 0 : ns / 1_000_000;
 }
 
 function safeEmitter(onEvent: ((event: GateEvent) => void) | undefined) {

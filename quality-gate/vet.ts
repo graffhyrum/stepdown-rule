@@ -114,19 +114,23 @@ type VetOptions = {
 };
 
 if (import.meta.main) {
-	const active = process.env[VET_ACTIVE_ENV];
+	const recursive = recursiveInvocationMessage(process.env[VET_ACTIVE_ENV], process.argv.slice(2));
 
-	if (active !== undefined && active.length > 0) {
-		process.stderr.write(
-			`vet: recursive invocation inside "${active}" (args: ${
-				process.argv.slice(2).join(" ") || "(none)"
-			}). Check package.json scripts shadowing a bun or bunx subcommand.\n`
-		);
+	if (recursive !== null) {
+		process.stderr.write(recursive);
 
 		process.exit(2);
 	}
 
 	process.exitCode = await main({ commands: installedBunCommands() });
+}
+
+export function recursiveInvocationMessage(active: string | undefined, args: readonly string[]) {
+	if (active === undefined || active.length === 0) return null;
+
+	return `vet: recursive invocation inside "${active}" (args: ${
+		args.join(" ") || "(none)"
+	}). Check package.json scripts shadowing a bun or bunx subcommand.\n`;
 }
 
 export async function main(options: VetOptions = {}) {
