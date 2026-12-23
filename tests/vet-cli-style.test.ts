@@ -152,6 +152,7 @@ describe("reporter", () => {
 		const reporter = createReporter({
 			mode: "tty",
 			stream: { write: (text) => chunks.push(text), isTTY: true, columns: 80, rows: 40 },
+			env: {},
 			nowNs: () => 1_000_000,
 		});
 		reporter.onEvent({ type: "gate:started", steps: [summary("fmt")] });
@@ -163,6 +164,24 @@ describe("reporter", () => {
 		expect(output).toContain("✓ fmt  5ms");
 		expect(output).toContain("vet: 1/1 checks passed");
 		expect(output).toContain("\x1b[?25h");
+	});
+
+	test("tty mode honors NO_COLOR and omits glyph color", () => {
+		const chunks: string[] = [];
+		const reporter = createReporter({
+			mode: "tty",
+			stream: { write: (text) => chunks.push(text), isTTY: true, columns: 80, rows: 40 },
+			env: { NO_COLOR: "1" },
+			nowNs: () => 1_000_000,
+		});
+		reporter.onEvent({ type: "gate:started", steps: [summary("fmt")] });
+		reporter.onEvent({ type: "step:finished", ...report("fmt", "passed", 5) });
+		reporter.onEvent({ type: "gate:finished", outcome: okOutcome(1) });
+		reporter.dispose();
+		const output = chunks.join("");
+		expect(output).not.toContain("\x1b[32m");
+		expect(output).toContain("✓ fmt  5ms");
+		expect(output).toContain("vet: 1/1 checks passed");
 	});
 
 	test("failure output is bounded with an omission marker", () => {

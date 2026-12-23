@@ -20,7 +20,7 @@ import {
 	readOwned_src_file_contract_scan_selection
 } from "../scan/selection";
 import type { BaselineDocument } from "../types/baseline";
-import { buildViolationCountMap } from "../report/violation-count";
+import { buildViolationCountMap } from "../report/evaluate";
 import {
 	evaluateAgainstBaseline,
 	exitCodeWithoutBaseline,

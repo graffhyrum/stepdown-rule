@@ -1,5 +1,5 @@
 import { readOwned_src_file_contract_types } from "../types/contract";
-import { comparePath } from "../baseline/compare-path";
+import { comparePath } from "../scan/path-key";
 import { QUALITY_REPORT_SCHEMA, type QualityReport, type QualityReportFile } from "../types/report";
 
 export function buildQualityReport(rows: QualityReportFile[], exitCode: number) {

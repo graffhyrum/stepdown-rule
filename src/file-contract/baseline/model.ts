@@ -1,6 +1,5 @@
 import { readOwned_src_file_contract_types } from "../types/contract";
-import { comparePath } from "./compare-path";
-import { UsageError } from "../scan/path-key";
+import { comparePath, UsageError } from "../scan/path-key";
 import { pathExists } from "../scan/read-inputs";
 import { BASELINE_VERSION, type BaselineDocument, type RenamePair } from "../types/baseline";
 
