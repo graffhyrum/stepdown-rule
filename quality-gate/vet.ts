@@ -62,8 +62,8 @@ export const STEPS: readonly VetCheck[] = [
 	{
 		label: "rule-validator",
 		argv: ["bun", "run", "rule-validator"],
-		rule: "Rule metadata passes @graffhyrum/rule-validator.",
-		fix: "Correct the reported rule metadata.",
+		rule: "Sources pass @graffhyrum/rule-validator oxlint rules.",
+		fix: "Correct the reported rule violations.",
 		kind: "concurrent",
 		after: []
 	},

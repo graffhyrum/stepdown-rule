@@ -36,9 +36,7 @@ export function analyzeWithRules(
 function violationsToAnalysisResult(ctx: RuleContext, violations: Violation[]) {
 	const stepdownViolations = violations.filter(isStepdownViolation);
 
-	const nestedFunctionViolations = violations.filter(
-		(v): v is NestedFunctionViolation => readOwned_src_engine_types(v, "kind") === "nested"
-	);
+	const nestedFunctionViolations = violations.filter(isNestedFunctionViolation);
 
 	const circularDependencies = detectCircularDependencies(
 		readOwned_src_engine_rules_shared_rule_context(ctx, "functions"),
@@ -91,4 +89,8 @@ export function buildRuleContext(parsedFile: ParsedFile) {
 
 function isStepdownViolation(v: Violation): v is StepdownViolation {
 	return readOwned_src_engine_types(v, "kind") === "stepdown";
+}
+
+function isNestedFunctionViolation(v: Violation): v is NestedFunctionViolation {
+	return readOwned_src_engine_types(v, "kind") === "nested";
 }

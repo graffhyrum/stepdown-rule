@@ -42,14 +42,7 @@ interface BlockOrderModel {
 export function reorderBlockFromModel(block: ts.Block, sourceFile: ts.SourceFile) {
 	const model = buildBlockOrderModel(block, sourceFile);
 
-	const nestedFuncs = model.stmts.filter(
-		(
-			s
-		): s is BlockStmt & {
-			kind: "nestedFunc";
-			name: string;
-		} => s.kind === "nestedFunc" && s.name !== undefined
-	);
+	const nestedFuncs = model.stmts.filter(isNamedNestedFuncBlockStmt);
 
 	if (nestedFuncs.length === 0) return null;
 
@@ -85,9 +78,7 @@ export function reorderBlockFromModel(block: ts.Block, sourceFile: ts.SourceFile
 	const sortedNames = topologicalSort(dependencies, sourceOrder).reverse();
 	const byName = new Map(movable.map((m) => [m.name, m.node]));
 
-	const sortedMovable = sortedNames
-		.map((n) => byName.get(n))
-		.filter((s): s is ts.Statement => s !== undefined);
+	const sortedMovable = sortedNames.map((n) => byName.get(n)).filter(isDefinedStatement);
 
 	const newStatements = [...pinned, ...sortedMovable];
 
@@ -272,6 +263,16 @@ function nestedFuncName(stmt: ts.Statement, sourceFile: ts.SourceFile) {
 	}
 
 	return null;
+}
+
+function isNamedNestedFuncBlockStmt(
+	s: BlockStmt
+): s is BlockStmt & { kind: "nestedFunc"; name: string } {
+	return s.kind === "nestedFunc" && s.name !== undefined;
+}
+
+function isDefinedStatement(s: ts.Statement | undefined): s is ts.Statement {
+	return s !== undefined;
 }
 
 export function readOwned_src_engine_rules_nested_block_order<T extends object, K extends keyof T>(
