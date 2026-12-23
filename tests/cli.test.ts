@@ -218,7 +218,6 @@ for (const command of ["analyze", "fix"] as const) {
 test("config file ignore patterns are respected", async () => {
 	const dirName = `config-ignore-${Date.now()}`;
 	const dir = createTempDir(dirName);
-	const relDir = `tests/${dirName}`;
 	try {
 		await Bun.write(`${dir}/keep.ts`, "export const keep = 1;\n");
 		await Bun.write(`${dir}/skip.ts`, "export const skip = 2;\n");
@@ -229,9 +228,9 @@ test("config file ignore patterns are respected", async () => {
 
 		const result = await runCli([
 			"analyze",
-			`${relDir}/*.ts`,
+			`${dir}/*.ts`,
 			"--config",
-			`${relDir}/.stepdownrc.json`,
+			`${dir}/.stepdownrc.json`,
 		]);
 		expect(result.exitCode).toBe(0);
 		expect(result.stdout).toContain("1 file analyzed");
@@ -243,7 +242,6 @@ test("config file ignore patterns are respected", async () => {
 test("config file basename ignore patterns are respected", async () => {
 	const dirName = `config-basename-ignore-${Date.now()}`;
 	const dir = createTempDir(dirName);
-	const relDir = `tests/${dirName}`;
 	try {
 		await Bun.write(`${dir}/keep.ts`, "export const keep = 1;\n");
 		await Bun.write(`${dir}/foo.test.ts`, "export const testValue = 2;\n");
@@ -254,9 +252,9 @@ test("config file basename ignore patterns are respected", async () => {
 
 		const result = await runCli([
 			"analyze",
-			`${relDir}/*.ts`,
+			`${dir}/*.ts`,
 			"--config",
-			`${relDir}/.stepdownrc.json`,
+			`${dir}/.stepdownrc.json`,
 		]);
 		expect(result.exitCode).toBe(0);
 		expect(result.stdout).toContain("1 file analyzed");
@@ -268,7 +266,6 @@ test("config file basename ignore patterns are respected", async () => {
 test("agents analyze config file ignore patterns are respected", async () => {
 	const dirName = `config-agents-ignore-${Date.now()}`;
 	const dir = createTempDir(dirName);
-	const relDir = `tests/${dirName}`;
 	try {
 		await Bun.write(`${dir}/keep.ts`, "export const keep = 1;\n");
 		await Bun.write(`${dir}/skip.ts`, "export const skip = 2;\n");
@@ -280,9 +277,9 @@ test("agents analyze config file ignore patterns are respected", async () => {
 		const result = await runCli([
 			"agents",
 			"analyze",
-			`${relDir}/*.ts`,
+			`${dir}/*.ts`,
 			"--config",
-			`${relDir}/.stepdownrc.json`,
+			`${dir}/.stepdownrc.json`,
 		]);
 		expect(result.exitCode).toBe(0);
 		const envelope = JSON.parse(result.stdout) as { summary: { files: number } };

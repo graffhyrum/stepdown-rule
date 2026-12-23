@@ -1,5 +1,10 @@
 import path from "node:path";
 
+/** UTF-16 code unit order (JavaScript string comparison). */
+export function comparePath(a: string, b: string) {
+	return a < b ? -1 : a > b ? 1 : 0;
+}
+
 export function normalizeBaselineKey(raw: string, cwd = process.cwd()) {
 	const stripped = raw.replace(/\r$/, "");
 

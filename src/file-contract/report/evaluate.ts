@@ -1,8 +1,10 @@
+import { readOwned_src_engine_types } from "../../engine/types/access";
 import { readOwned_src_file_contract_types } from "../types/contract";
 import { allowedCount, buildSeedBaseline, pruneMissingKeys } from "../baseline/model";
 import { writeBaselineIfChanged } from "../baseline/io";
 import type { BaselineDocument } from "../types/baseline";
 import { buildQualityReport } from "./quality-report";
+import type { AnalysisResult } from "../../engine/types/violations";
 import type { QualityReport, QualityReportFile } from "../types/report";
 
 export type EvaluateOptions = {
@@ -104,9 +106,27 @@ export function exitCodeWithoutBaseline(
 	return 0;
 }
 
+export function buildViolationCountMap(results: AnalysisResult[]) {
+	const map = new Map<string, number>();
+
+	for (const result of results) {
+		map.set(readOwned_src_engine_types(result, "file"), violationCountForFile(result));
+	}
+
+	return map;
+}
+
 export function readOwned_src_file_contract_report_evaluate<T extends object, K extends keyof T>(
 	value: T,
 	key: K
 ) {
 	return value[key];
+}
+
+function violationCountForFile(result: AnalysisResult) {
+	return (
+		readOwned_src_engine_types(result, "violations").length +
+		readOwned_src_engine_types(result, "nestedFunctionViolations").length +
+		readOwned_src_engine_types(result, "circularDependencies").length
+	);
 }

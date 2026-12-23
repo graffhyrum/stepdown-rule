@@ -1,10 +1,10 @@
 import type { IFileService } from "../../services/types";
-import { comparePath } from "../baseline/compare-path";
-import { shouldProcessExplicitListFile } from "./file-filter";
-import { normalizeBaselineKey } from "./path-key";
+import { toPosixPath } from "../../services/file-service-common";
+import { comparePath, normalizeBaselineKey } from "./path-key";
 import { pathExists } from "./read-inputs";
 
 const DEFAULT_SCAN_PATTERN = "src/**/*.ts";
+const EXPLICIT_EXTENSIONS = [".ts", ".tsx", ".mts", ".cts"] as const;
 
 type SelectionMode = "full" | "scoped";
 
@@ -84,6 +84,19 @@ export function resolveSelectionMode(inputs: TargetingInputs) {
 	return "scoped";
 }
 
+export async function discoverFullScanKeys(patterns: string[], fileService: IFileService) {
+	const files = await fileService.resolveFiles(patterns);
+
+	return files.map((f) => normalizeBaselineKey(f));
+}
+
+export function readOwned_src_file_contract_scan_selection<T extends object, K extends keyof T>(
+	value: T,
+	key: K
+) {
+	return value[key];
+}
+
 async function filterScopedKeys(keys: string[]) {
 	const out: string[] = [];
 
@@ -98,15 +111,16 @@ async function filterScopedKeys(keys: string[]) {
 	return out;
 }
 
-export async function discoverFullScanKeys(patterns: string[], fileService: IFileService) {
-	const files = await fileService.resolveFiles(patterns);
-
-	return files.map((f) => normalizeBaselineKey(f));
+function shouldProcessExplicitListFile(file: string, excludeName = "stepdown-rule") {
+	return hasExplicitListExtension(file) && !isSelfPath(file, excludeName);
 }
 
-export function readOwned_src_file_contract_scan_selection<T extends object, K extends keyof T>(
-	value: T,
-	key: K
-) {
-	return value[key];
+function hasExplicitListExtension(filePath: string) {
+	return EXPLICIT_EXTENSIONS.some((ext) => filePath.endsWith(ext));
+}
+
+function isSelfPath(file: string, excludeName: string) {
+	const segments = toPosixPath(file).split("/");
+
+	return segments.some((s) => s === excludeName || s.startsWith(`${excludeName}.`));
 }

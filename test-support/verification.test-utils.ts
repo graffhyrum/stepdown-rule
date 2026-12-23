@@ -64,7 +64,7 @@ export async function withTempFile(
 }
 
 export function createTempDir(name: string) {
-	const dir = join(process.cwd(), "tests", name);
+	const dir = join(process.cwd(), ".tmp", "stepdown-rule-tests", name);
 
 	rmSync(dir, { recursive: true, force: true });
 
