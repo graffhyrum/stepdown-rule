@@ -1,8 +1,9 @@
-import type { DoctorOptions, Finding, RunPaths } from "../types";
-import { readOwned_src_doctor_types } from "../types";
+import type { DoctorOptions, Finding, RunPaths } from "./types";
+import { readOwned_src_doctor_types } from "./types";
 import { applyFixes, readOwned_src_doctor_fixers, type FixOutcome } from "../fixers";
 import { detectAll, type DetectContext } from "../detectors";
 import type { MutateContext } from "../mutate/context";
+import { withDoctorLock } from "../mutate/lock";
 import { createRun as createRunStore } from "./run-store";
 import { computeRunIdSync, printJson } from "./mode-io/format";
 import { writeReport } from "./mode-io/report";
@@ -17,7 +18,15 @@ interface DoctorResult extends SettledFindings {
 	findings: Finding[];
 }
 
-export async function diagnose(options: DoctorOptions, detectCtx: DetectContext) {
+export async function runDiagnose(options: DoctorOptions) {
+	const detectCtx = detectContextFor(options);
+
+	if (!needsFixLock(options)) return diagnose(options, detectCtx);
+
+	return withDoctorLock(() => diagnose(options, detectCtx));
+}
+
+async function diagnose(options: DoctorOptions, detectCtx: DetectContext) {
 	const findings = await detectAll(detectCtx);
 
 	if (readOwned_src_doctor_types(options, "mode") === "explain")
@@ -34,7 +43,7 @@ export async function diagnose(options: DoctorOptions, detectCtx: DetectContext)
 	return reportAndEmit(options, run, result);
 }
 
-export function detectContextFor(options: DoctorOptions) {
+function detectContextFor(options: DoctorOptions) {
 	return {
 		cwd: process.cwd(),
 		patterns: ["src/**/*.ts"],
@@ -44,7 +53,7 @@ export function detectContextFor(options: DoctorOptions) {
 	};
 }
 
-export function needsFixLock(options: DoctorOptions) {
+function needsFixLock(options: DoctorOptions) {
 	return (
 		readOwned_src_doctor_types(options, "fix") && !readOwned_src_doctor_types(options, "dryRun")
 	);

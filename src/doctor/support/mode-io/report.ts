@@ -1,5 +1,5 @@
-import { readOwned_src_doctor_types } from "../../types";
-import type { Finding, RunPaths } from "../../types";
+import { readOwned_src_doctor_types } from "../types";
+import type { Finding, RunPaths } from "../types";
 
 export async function writeReport(
 	run: RunPaths,

@@ -1,5 +1,5 @@
 import { dirname, relative, resolve } from "node:path";
-import type { ActionRecord } from "../types";
+import type { ActionRecord } from "../support/types";
 import { atomicWriteFile, ensureDir, sha256Buffer } from "./files";
 import { isPathAllowed } from "./paths";
 

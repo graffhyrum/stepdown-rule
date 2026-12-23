@@ -1,8 +1,10 @@
-import { readOwned_src_doctor_types } from "./types";
+import { readOwned_src_doctor_types } from "./support/types";
 import { readdirSync, rmSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { mutate, type MutateContext } from "./mutate/context";
-import type { Finding } from "./types";
+import { withDoctorLock } from "./mutate/lock";
+import { printJson } from "./support/mode-io/format";
+import type { DoctorOptions, Finding } from "./support/types";
 
 export interface FixOutcome {
 	findingId: string;
@@ -11,6 +13,34 @@ export interface FixOutcome {
 	skipped: boolean;
 	reason?: string;
 	action?: Awaited<ReturnType<typeof mutate>>;
+}
+
+export async function runGc(options: DoctorOptions) {
+	const gcBefore = readOwned_src_doctor_types(options, "gcBefore");
+	const gcYes = readOwned_src_doctor_types(options, "gcYes");
+
+	if (!gcBefore || !gcYes) {
+		console.error("gc requires --before <date> and --yes");
+
+		return 64;
+	}
+
+	return withDoctorLock(async () => {
+		const dryRun = readOwned_src_doctor_types(options, "dryRun");
+		const res = gcRuns(gcBefore, gcYes, dryRun);
+
+		if (readOwned_src_doctor_fixers(res, "refused")) {
+			console.error("gc refused: missing or invalid args");
+
+			return 64;
+		}
+
+		const removed = readOwned_src_doctor_fixers(res, "removed");
+
+		printJson(dryRun ? { wouldRemove: removed } : { removed });
+
+		return 0;
+	});
 }
 
 export async function applyFixes(ctx: MutateContext, findings: Finding[], dryRun: boolean) {

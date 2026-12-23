@@ -3,7 +3,7 @@ import { readdirSync, statSync, symlinkSync, lstatSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { ensureDir } from "../mutate/files";
 import { RUNS_DIR } from "../mutate/paths";
-import type { RunPaths } from "../types";
+import type { RunPaths } from "./types";
 
 export function computeRunId(targetSha: string) {
 	const iso = new Date().toISOString().replace(/[:.]/g, "");
