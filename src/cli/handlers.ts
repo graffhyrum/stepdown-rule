@@ -1,7 +1,6 @@
-import { readOwned_src_engine_rules_shared_reporter } from "../engine/rules/shared/reporter";
 import { emitCliError } from "./io/errors";
 import { ExitInternal } from "../engine/rules/shared/exit-codes";
-import { createReporter, type Reporter } from "../engine/rules/shared/reporter";
+import { createReporter, readOwned_src_cli_reporter, type Reporter } from "./reporter";
 
 export function handleUnexpectedError(
 	error: unknown,
@@ -27,7 +26,5 @@ export function handleUnexpectedError(
 }
 
 function agentsCommand(reporter: Reporter, kind: "analyze" | "fix") {
-	return readOwned_src_engine_rules_shared_reporter(reporter, "format") === "agents"
-		? `agents/${kind}`
-		: kind;
+	return readOwned_src_cli_reporter(reporter, "format") === "agents" ? `agents/${kind}` : kind;
 }

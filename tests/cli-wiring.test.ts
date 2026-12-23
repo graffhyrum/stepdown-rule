@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildConfigFromCliSafe } from "../src/cli/io/runners/config";
-import { prepareAnalyze, prepareFix } from "../src/cli/io/runners/prepare";
+import { prepareAnalyze } from "../src/cli/io/runners/prepare";
 import { resolvePatterns } from "../src/cli/io/runners/patterns";
 import { runAnalyze, runFix } from "../src/cli/io/runners/run";
 import { createProgram } from "../src/cli/program";
@@ -61,9 +61,9 @@ test("prepareAnalyze returns config, FileService and resolved files for matching
     expect(result.config.enabledRuleIds).toBeUndefined();
     expect(await result.fileService.readFile("src/a.ts")).toBe(CLEAN);
 });
-test("prepareFix resolves files and exposes the service used for preflight", async () => {
+test("prepareAnalyze resolves files and exposes the service used for fix preflight", async () => {
     writeSource("src/fix.ts", VIOLATION);
-    const result = await prepareFix(["src/fix.ts"], {});
+    const result = await prepareAnalyze(["src/fix.ts"], {});
     expect(result.ok).toBe(true);
     if (!result.ok)
         return;
@@ -83,9 +83,9 @@ test("prepareAnalyze reports CONFIG_ERROR with a repair hint for invalid config"
     expect(result.errors[0]?.message).toContain("Invalid JSON");
     expect(result.errors[0]?.hint).toBe("Fix .stepdownrc.json or pass --config with a valid JSON file.");
 });
-test("prepareFix reports NO_FILES when the pattern matches nothing", async () => {
+test("prepareAnalyze reports NO_FILES when the pattern matches nothing", async () => {
     writeSource("src/a.ts", CLEAN);
-    const result = await prepareFix(["src/missing/**/*.ts"], {});
+    const result = await prepareAnalyze(["src/missing/**/*.ts"], {});
     expect(result.ok).toBe(false);
     if (result.ok)
         return;

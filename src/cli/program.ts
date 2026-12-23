@@ -3,25 +3,14 @@ import packageJson from "../../package.json" with { type: "json" };
 
 import { registerAgentsCommand } from "./agents";
 import { handleUnexpectedError } from "./handlers";
-import { createReporter, resolveFormat } from "../engine/rules/shared/reporter";
-import {
-	baselineOption,
-	reportOption,
-	seedOption,
-	updateBaselineOption
-} from "../file-contract/contract-options/report";
-import {
-	filesFromOption,
-	makeFilesOption,
-	renamesFromOption
-} from "../file-contract/contract-options/files";
+import { createReporter, resolveFormat } from "./reporter";
 import { runContractCommand } from "../file-contract/contract-runner";
 import { runDoctor } from "../doctor/handler";
 import type { DoctorOptions } from "../doctor/types";
 import { dryRunOption } from "./dry-run";
-import { configOption, rulesOption } from "./options/config";
+import { rulesOption } from "./options/config";
 import { formatOption, jsonOption, verboseOption } from "./options/output";
-import { ignoreOption, patternsArgument } from "./options/scan";
+import { addContractTargetingOptions, addSharedScanOptions } from "./options/register";
 
 export function createProgram() {
 	const program = new Command();
@@ -39,32 +28,29 @@ export function createProgram() {
 		.name("analyze")
 		.description(
 			"Analyze files for stepdown rule violations; exits with code 1 when violations are found (default command)"
-		)
-		.addArgument(patternsArgument)
-		.addOption(ignoreOption)
-		.addOption(configOption)
+		);
+
+	addSharedScanOptions(analyzeCommand);
+
+	analyzeCommand
 		.addOption(jsonOption)
 		.addOption(formatOption)
 		.addOption(verboseOption)
-		.addOption(rulesOption)
-		.addOption(makeFilesOption().default([]))
-		.addOption(filesFromOption)
-		.addOption(renamesFromOption)
-		.addOption(reportOption)
-		.addOption(baselineOption)
-		.addOption(updateBaselineOption)
-		.addOption(seedOption)
-		.action(async (patterns: string[], options) => {
-			try {
-				await runContractCommand({
-					command: "analyze",
-					patterns,
-					options
-				});
-			} catch (error) {
-				handleUnexpectedError(error, createReporter(resolveFormat(options)));
-			}
-		});
+		.addOption(rulesOption);
+
+	addContractTargetingOptions(analyzeCommand);
+
+	analyzeCommand.action(async (patterns: string[], options) => {
+		try {
+			await runContractCommand({
+				command: "analyze",
+				patterns,
+				options
+			});
+		} catch (error) {
+			handleUnexpectedError(error, createReporter(resolveFormat(options)));
+		}
+	});
 
 	const fixCommand = new Command();
 
@@ -72,32 +58,29 @@ export function createProgram() {
 		.name("fix")
 		.description(
 			"Reorder functions in-place to satisfy stepdown/nested rules; rewrites only files that have violations"
-		)
-		.addArgument(patternsArgument)
-		.addOption(ignoreOption)
-		.addOption(configOption)
+		);
+
+	addSharedScanOptions(fixCommand);
+
+	fixCommand
 		.addOption(jsonOption)
 		.addOption(formatOption)
 		.addOption(rulesOption)
-		.addOption(dryRunOption)
-		.addOption(makeFilesOption().default([]))
-		.addOption(filesFromOption)
-		.addOption(renamesFromOption)
-		.addOption(reportOption)
-		.addOption(baselineOption)
-		.addOption(updateBaselineOption)
-		.addOption(seedOption)
-		.action(async (patterns: string[], options) => {
-			try {
-				await runContractCommand({
-					command: "fix",
-					patterns,
-					options
-				});
-			} catch (error) {
-				handleUnexpectedError(error, createReporter(resolveFormat(options)));
-			}
-		});
+		.addOption(dryRunOption);
+
+	addContractTargetingOptions(fixCommand);
+
+	fixCommand.action(async (patterns: string[], options) => {
+		try {
+			await runContractCommand({
+				command: "fix",
+				patterns,
+				options
+			});
+		} catch (error) {
+			handleUnexpectedError(error, createReporter(resolveFormat(options)));
+		}
+	});
 
 	const doctorCommand = new Command();
 

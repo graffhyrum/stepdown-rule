@@ -9,14 +9,7 @@ export type ConfigSafeResult = { config: Config } | { error: CliErrorPayload };
 export type ResolvePatternsResult = { files: string[] } | { error: CliErrorPayload };
 
 /**
- * Shared preflight for fix commands: build config, resolve files.
- */
-export async function prepareFix(patterns: string[], options: CliOptions) {
-	return prepareAnalyze(patterns, options);
-}
-
-/**
- * Shared preflight for analyze commands: build config, resolve files.
+ * Shared preflight for analyze and fix commands: build config, resolve files.
  */
 export async function prepareAnalyze(patterns: string[], options: CliOptions) {
 	const built: ConfigSafeResult = await buildConfigFromCliSafe(options);

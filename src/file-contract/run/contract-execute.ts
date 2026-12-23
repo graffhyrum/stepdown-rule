@@ -1,8 +1,8 @@
 import { readOwned_src_file_contract_types } from "../types/contract";
 import { readOwned_src_file_contract_run_contract_prepare } from "./contract-prepare";
-import { readOwned_src_engine_rules_shared_reporter } from "../../engine/rules/shared/reporter";
+import { readOwned_src_cli_reporter } from "../../cli/reporter";
 import { runAnalyze, runFix } from "../../cli/io/runners/run";
-import type { Reporter } from "../../engine/rules/shared/reporter";
+import type { Reporter } from "../../cli/reporter";
 import type { AnalysisResult } from "../../engine/types/violations";
 import type { FixResult } from "../../engine/types/fixes";
 import { applyRenamesInMemory } from "../baseline/model";
@@ -271,7 +271,7 @@ function emitLegacyOutput(context: {
 
 	const verbose =
 		readOwned_src_file_contract_types(options, "verbose") ||
-		readOwned_src_engine_rules_shared_reporter(reporter, "format") === "json";
+		readOwned_src_cli_reporter(reporter, "format") === "json";
 
 	const code = reporter.reportAnalyze(analysisResults, {
 		verbose,

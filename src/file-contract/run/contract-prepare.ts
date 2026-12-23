@@ -14,7 +14,7 @@ import {
 	readOwned_src_cli_io_errors
 } from "../../cli/io/errors";
 import { ExitUsage } from "../../engine/rules/shared/exit-codes";
-import { createReporter, type Reporter, resolveFormat } from "../../engine/rules/shared/reporter";
+import { createReporter, type Reporter, resolveFormat } from "../../cli/reporter";
 import { FileService } from "../../services/FileService";
 import type { Config } from "../../engine/types/config";
 import { DEFAULT_BASELINE_PATH } from "../baseline/io";
