@@ -1,4 +1,11 @@
 import packageJson from "../../../package.json" with { type: "json" };
+import { printJson } from "./mode-io/format";
+
+export function runCapabilities() {
+	printJson(buildCapabilities());
+
+	return 0;
+}
 
 export const DOCTOR_CONTRACT_VERSION = 1;
 export const SCHEMA_VERSION = 1;

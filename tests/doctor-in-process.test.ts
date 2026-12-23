@@ -24,7 +24,7 @@ import { atomicWriteFile, ensureDir, sha256Buffer, sha256File } from "../src/doc
 import { isPathAllowed } from "../src/doctor/mutate/paths";
 import { mutate, type MutateContext } from "../src/doctor/mutate/context";
 import { computeRunId, createRun, listRuns, readActions } from "../src/doctor/support/run-store";
-import type { DoctorOptions, Finding } from "../src/doctor/types";
+import type { DoctorOptions, Finding } from "../src/doctor/support/types";
 
 const ORIGINAL_CWD = process.cwd();
 // handler.ts resolves its lock path once, at module load time, from the cwd at
@@ -301,6 +301,17 @@ describe("detectAll", () => {
 		const error = findings.find((f) => f.fmId === "file_resolution_error");
 		expect(error?.severity).toBe("high");
 		expect(error?.detail).toContain("ENOTDIR");
+		expect(findings.map((f) => f.fmId)).not.toContain("parse_error");
+		expect(findings.map((f) => f.fmId)).not.toContain("no_files_matched");
+	});
+
+	test("full detection reports both unmatched files and parse errors from one scan", async () => {
+		ensureDir(join(dir, "src"));
+		symlinkSync("does-not-exist.ts", join(dir, "src", "broken.ts"));
+		const findings = await detectAll(detectCtx({ quick: false }));
+		expect(findings.map((f) => f.fmId)).toContain("parse_error");
+		expect(findings.map((f) => f.fmId)).not.toContain("no_files_matched");
+		expect(findings.map((f) => f.fmId)).not.toContain("file_resolution_error");
 	});
 
 	test("more than 20 runs produces a fixable stale_runs finding", async () => {
@@ -804,6 +815,24 @@ describe("runDoctor", () => {
 		expect(await runDoctor(options({ fix: true, quick: true }))).toBe(5);
 		expect(io.errors.join(" ")).toContain("concurrency lost");
 		expect(readFileSync(join(dir, ".gitignore"), "utf8")).toBe("node_modules\n");
+	});
+
+	test("read-only diagnose proceeds while the lock is held", async () => {
+		makeHealthyProject();
+		ensureDir(dirname(HANDLER_LOCK_PATH));
+		writeFileSync(HANDLER_LOCK_PATH, String(process.pid));
+		expect(await runDoctor(options({ quick: true }))).toBe(0);
+		expect(io.logs.join(" ")).toContain("0 findings");
+		expect(io.errors.join(" ")).not.toContain("concurrency lost");
+	});
+
+	test("fix --dry-run proceeds while the lock is held and leaves files untouched", async () => {
+		writeFileSync(join(dir, ".gitignore"), "node_modules\n");
+		ensureDir(dirname(HANDLER_LOCK_PATH));
+		writeFileSync(HANDLER_LOCK_PATH, String(process.pid));
+		expect(await runDoctor(options({ fix: true, dryRun: true, quick: true }))).toBe(0);
+		expect(readFileSync(join(dir, ".gitignore"), "utf8")).toBe("node_modules\n");
+		expect(io.errors.join(" ")).not.toContain("concurrency lost");
 	});
 
 	test("robot-triage reports a summary, findings and a recommended command", async () => {

@@ -1,6 +1,32 @@
 import { resolve } from "node:path";
 import { sha256Buffer, sha256File } from "../../mutate/files";
+import { RUNS_DIR } from "../../mutate/paths";
+import { readOwned_src_doctor_types } from "../types";
+import type { DoctorOptions } from "../types";
 import { readActions } from "../run-store";
+import { directoryExists, runIdFromArg } from "./inspect";
+
+export async function runUndo(options: DoctorOptions) {
+	const runId = await runIdFromArg(readOwned_src_doctor_types(options, "undo") ?? "latest");
+
+	const runDir = resolve(RUNS_DIR, runId);
+
+	if (!directoryExists(runDir)) {
+		console.error(`run not found: ${runId}`);
+
+		return 66;
+	}
+
+	const dryRun = readOwned_src_doctor_types(options, "dryRun");
+
+	const refused = await restoreUndoActions(runDir, dryRun);
+
+	if (refused > 0) return 4;
+
+	console.log(dryRun ? `dry-run: nothing restored for run ${runId}` : `undone run ${runId}`);
+
+	return 0;
+}
 
 export async function restoreUndoActions(runDir: string, dryRun: boolean | undefined) {
 	const actions = (await readActions(runDir)).reverse();

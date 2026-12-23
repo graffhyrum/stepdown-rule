@@ -6,7 +6,7 @@ import { handleUnexpectedError } from "./handlers";
 import { createReporter, resolveFormat } from "./reporter";
 import { runContractCommand } from "../file-contract/contract-runner";
 import { runDoctor } from "../doctor/handler";
-import type { DoctorOptions } from "../doctor/types";
+import type { DoctorOptions } from "../doctor/support/types";
 import { dryRunOption } from "./dry-run";
 import { rulesOption } from "./options/config";
 import { formatOption, jsonOption, verboseOption } from "./options/output";
