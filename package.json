@@ -54,7 +54,7 @@
 		"test:coverage": "bun quality-gate/checks/coverage.ts",
 		"typecheck": "bun check -p tsconfig.check.json",
 		"stepdown": "bun quality-gate/checks/stepdown.ts",
-		"rule-validator": "rule-validator",
+		"rule-validator": "bun quality-gate/checks/rule-validator.ts",
 		"crap4ts": "bun quality-gate/checks/crap.ts",
 		"deslop": "deslop-please-ts .",
 		"mutate4ts": "bun mutation-testing/gate.ts",
@@ -73,11 +73,11 @@
 	},
 	"devDependencies": {
 		"@changesets/cli": "^3.1.0",
-		"@graffhyrum/crap4ts": "^2.2.0",
-		"@graffhyrum/deslop-please-ts": "^0.4.0",
-		"@graffhyrum/file-selector": "^0.2.0",
-		"@graffhyrum/mutate4ts": "^3.1.1",
-		"@graffhyrum/rule-validator": "^1.4.0",
+		"@graffhyrum/crap4ts": "^2.2.2",
+		"@graffhyrum/deslop-please-ts": "^1.2.1",
+		"@graffhyrum/file-selector": "^1.0.1",
+		"@graffhyrum/mutate4ts": "^3.2.1",
+		"@graffhyrum/rule-validator": "^2.2.1",
 		"@interfere/landmines": "^0.4.0",
 		"@types/bun": "^1.4.5",
 		"@types/node": "^26.6.11"
@@ -85,8 +85,5 @@
 	"engines": {
 		"bun": "^1.4.5"
 	},
-	"packageManager": "bun@1.4.5",
-	"patchedDependencies": {
-		"@graffhyrum/deslop-please-ts@0.4.0": "patches/@graffhyrum%2Fdeslop-please-ts@0.4.0.patch"
-	}
+	"packageManager": "bun@1.4.5"
 }

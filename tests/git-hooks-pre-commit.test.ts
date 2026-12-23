@@ -93,7 +93,7 @@ describe("pre-commit", () => {
 			{ failedStep: "fmt", marker: "fmt --no-script --check", code: 2, later: "lint --type-aware" },
 			{ failedStep: "lint", marker: "lint --type-aware", code: 3, later: "src/cli.ts" },
 			{ failedStep: "stepdown", marker: "src/cli.ts analyze", code: 4, later: "rule-validator" },
-			{ failedStep: "rule-validator", marker: "rule-validator --files-from", code: 5, later: "" },
+			{ failedStep: "rule-validator", marker: "bun lint --no-script", code: 5, later: "" },
 		];
 		for (const gate of gates) {
 			const dir = await mkdtemp(join(tmpdir(), "pre-commit-"));
@@ -141,7 +141,7 @@ describe("pre-commit", () => {
 		);
 		expect(joined).not.toContain("lint --type-aware src/a.ts README.md");
 		expect(joined).toContain("bun src/cli.ts analyze --files-from ");
-		expect(joined).toContain("rule-validator --files-from ");
+		expect(joined).toContain("bun lint --no-script --no-error-on-unmatched-pattern src/a.ts");
 		const row = await readMetric(join(dir, "metrics.jsonl"));
 		expect(row).toMatchObject({ hook: "pre-commit", fileCount: 2, exitCode: 0, failedStep: null });
 		await rm(dir, { recursive: true, force: true });
@@ -168,7 +168,7 @@ describe("pre-commit", () => {
 		});
 		expect(code).toBe(0);
 		expect(stepdownList).toBe("src/a.ts\n");
-		expect(calls.join("\n")).toContain("rule-validator --files-from");
+		expect(calls.join("\n")).toContain("bun lint --no-script --no-error-on-unmatched-pattern fixtures/bad.ts");
 		await rm(dir, { recursive: true, force: true });
 	});
 
@@ -188,7 +188,7 @@ describe("pre-commit", () => {
 		});
 		expect(code).toBe(0);
 		expect(calls.join("\n")).not.toContain("src/cli.ts analyze");
-		expect(calls.join("\n")).toContain("rule-validator --files-from");
+		expect(calls.join("\n")).toContain("bun lint --no-script --no-error-on-unmatched-pattern fixtures/bad.ts");
 		await rm(dir, { recursive: true, force: true });
 	});
 

@@ -114,11 +114,10 @@ async function runSourceGates(files: readonly string[], spawn: Spawn) {
 				return { exitCode: stepdown.exitCode, failedStep: "stepdown", stdout: "", stderr: "" };
 		}
 
-		const list = join(dir, "files.txt");
-
-		await Bun.write(list, `${files.join("\n")}\n`);
-
-		const rules = await spawn(["rule-validator", "--files-from", list], "inherit");
+		const rules = await spawn(
+			["bun", "lint", "--no-script", "--no-error-on-unmatched-pattern", ...files],
+			"inherit"
+		);
 
 		if (rules.exitCode !== 0)
 			return { exitCode: rules.exitCode, failedStep: "rule-validator", stdout: "", stderr: "" };

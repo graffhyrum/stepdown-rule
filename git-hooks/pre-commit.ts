@@ -81,7 +81,7 @@ function resolveArgv(argv: readonly string[]) {
 
 	if (command === "bun") return [process.execPath, ...rest];
 
-	if (command === "file-selector" || command === "rule-validator") {
+	if (command === "file-selector") {
 		return [join(import.meta.dir, "..", "node_modules", ".bin", command), ...rest];
 	}
 
