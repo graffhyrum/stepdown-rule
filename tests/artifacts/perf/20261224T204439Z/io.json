@@ -1,0 +1,129 @@
+{
+	"run_id": "20261224T204439Z",
+	"scenario": "analyze_self_gate",
+	"phase": "Phase 5 (PROFILE — I/O and file discovery)",
+	"captured_at_utc": "2026-12-24T21:22:06Z",
+	"git_sha": "9ab5cdd5df335ebc369cc01745107e150b69f5ac",
+	"kernel_tuning_applied": false,
+	"strace_permitted": true,
+	"strace_note": "strace ran on own child processes under kernel.yama.ptrace_scope=1. strace -f inflates wall time (0.55 s vs 0.31 s clean) and syscall durations due to ptrace stops; syscall counts and byte totals are reliable, per-call durations are upper bounds.",
+	"commands": {
+		"warmup": "bun src/cli.ts analyze \"src/**/*.ts\" \"quality-gate/**/*.ts\" \"git-hooks/**/*.ts\" \"mutation-testing/**/*.ts\" \"distribution/**/*.ts\" \"tests/**/*.ts\" \"test-support/**/*.ts\"",
+		"strace_summary": "strace -c -f -o /tmp/opencode/perf/io/strace_c.txt bun src/cli.ts analyze \"src/**/*.ts\" \"quality-gate/**/*.ts\" \"git-hooks/**/*.ts\" \"mutation-testing/**/*.ts\" \"distribution/**/*.ts\" \"tests/**/*.ts\" \"test-support/**/*.ts\"",
+		"strace_bytes_and_durations": "strace -f -T -e trace=read,pread64,openat,getdents64,statx,newfstatat,fstat -o /tmp/opencode/perf/io/syscalls.txt bun src/cli.ts analyze \"src/**/*.ts\" \"quality-gate/**/*.ts\" \"git-hooks/**/*.ts\" \"mutation-testing/**/*.ts\" \"distribution/**/*.ts\" \"tests/**/*.ts\" \"test-support/**/*.ts\"",
+		"strace_timeline": "strace -f -tt -T -e trace=futex,read,pread64,openat,getdents64,fstat,statx,madvise,epoll_pwait2,close,access -o /tmp/opencode/perf/io/syscalls_tt.txt bun src/cli.ts analyze \"src/**/*.ts\" \"quality-gate/**/*.ts\" \"git-hooks/**/*.ts\" \"mutation-testing/**/*.ts\" \"distribution/**/*.ts\" \"tests/**/*.ts\" \"test-support/**/*.ts\"",
+		"clean_time_v": "/usr/bin/time -v bun src/cli.ts analyze \"src/**/*.ts\" \"quality-gate/**/*.ts\" \"git-hooks/**/*.ts\" \"mutation-testing/**/*.ts\" \"distribution/**/*.ts\" \"tests/**/*.ts\" \"test-support/**/*.ts\""
+	},
+	"raw_artifacts_not_committed": {
+		"strace_c": "/tmp/opencode/perf/io/strace_c.txt",
+		"syscalls_T": "/tmp/opencode/perf/io/syscalls.txt",
+		"syscalls_tt_T": "/tmp/opencode/perf/io/syscalls_tt.txt",
+		"clean_time_v": "/tmp/opencode/perf/io/clean.time.txt"
+	},
+	"pass3_spans": {
+		"artifact": "tests/artifacts/perf/20261224T204439Z/span_summary.json",
+		"resolve_files": {
+			"count": 1,
+			"cumulative_us": 11463.4,
+			"pct_of_p95": 3.45,
+			"pct_of_pipeline_run": 10.02
+		},
+		"read_file": {
+			"count": 177,
+			"cumulative_us": 5752.3,
+			"p50_us": 30.1,
+			"p95_us": 52.6,
+			"max_us": 71.9,
+			"pct_of_p95": 1.73,
+			"pct_of_pipeline_run": 5.03
+		},
+		"combined_ms": 17.2157,
+		"combined_pct_of_p95": 5.18
+	},
+	"file_discovery": {
+		"files_in_self_gate": 177,
+		"on_disk_bytes": 493695,
+		"size_histogram": {
+			">=128KiB": 0,
+			"64-128KiB": 0,
+			"32-64KiB": 1,
+			"16-32KiB": 2,
+			"8-16KiB": 9,
+			"4-8KiB": 21,
+			"<4KiB": 144
+		},
+		"strace_openat_project_ts": 277,
+		"strace_unique_project_ts_opened": 177,
+		"getdents64_calls": 241,
+		"fstat_calls": 329,
+		"statx_calls": 15,
+		"traced_metadata_durations_ms": {
+			"getdents64": 3.727,
+			"openat_project_ts": 4.993,
+			"fstat": 3.701,
+			"note": "Sum of per-thread syscall durations under strace -T (inflated by ptrace); compare with the unperturbed resolve_files span 11.463 ms."
+		},
+		"timeline": {
+			"sampling_wall_ms": 567.053,
+			"thread_count": 28,
+			"first_project_openat_ms": 2.251,
+			"first_getdents64_ms": 4.294,
+			"last_getdents64_ms": 290.571,
+			"getdents_calls_in_window": 241
+		}
+	},
+	"file_read": {
+		"bytes_read_from_project_ts": 670739,
+		"read_calls_touching_project_ts": 276,
+		"unique_project_ts_files_read": 177,
+		"bytes_read_node_modules": 9930737,
+		"largest_single_read_bytes": 9127832,
+		"largest_single_read_identity": "node_modules/typescript/lib/typescript.js (~9.13 MB, page-cache hit)",
+		"bytes_read_all_sources_and_deps": 22000071,
+		"read_throughput_project_ts_mb_per_s": 116.6,
+		"read_throughput_project_ts_mib_per_s": 111.2,
+		"read_throughput_on_disk_bytes_mb_per_s": 85.8,
+		"strace_syscall_counts": {
+			"openat": 750,
+			"read": 968,
+			"pread64": 148,
+			"close": 744,
+			"getdents64": 241,
+			"fstat": 329,
+			"statx": 15
+		}
+	},
+	"disk_vs_cache": {
+		"clean_time_v": {
+			"wall_s": 0.31,
+			"user_s": 0.73,
+			"system_s": 0.09,
+			"cpu_pct": 265,
+			"peak_rss_kib": 197720,
+			"major_page_faults": 0,
+			"minor_page_faults": 42998,
+			"fs_inputs": 0,
+			"fs_outputs": 0,
+			"voluntary_context_switches": 4703
+		},
+		"strace_time_v": {
+			"wall_s": 0.55,
+			"major_page_faults": 0,
+			"fs_inputs": 0
+		},
+		"verdict": "Zero major page faults and zero filesystem inputs on the clean run prove all 177 project files plus the ~9.13 MB typescript.js came from the warm page cache. Disk throughput is not a p95 contributor."
+	},
+	"verdict": {
+		"disk_io": "negligible — 0 major faults, 0 FS inputs, ~0.67 MB project source read at ~116.6 MB/s from page cache",
+		"filesystem_metadata": "minor contributor — resolve_files 11.463 ms = 3.45% of p95 (10.0% of pipeline), driven by 241 getdents64 + 277 openat + 329 fstat metadata syscalls, not disk bandwidth",
+		"read_file": "minor contributor — 5.752 ms = 1.73% of p95 (5.0% of pipeline), p50 30.1 us / p95 52.6 us per file",
+		"combined_discovery_and_read": "5.18% of p95 (15.05% of pipeline.run)",
+		"largest_file_io": "startup module load of typescript.js (~9.13 MB from page cache) dwarfs project source bytes; its cost is CPU parse/module-eval (pass-4 30.3% typescript_parser_ast + 18.5% typescript_module_init), not disk I/O"
+	},
+	"golden_verification": {
+		"expected_stdout_sha256": "c1d3851a840f105a36621b1447ba5b08431a6df4766235b12581b5d7aae0b980",
+		"exit_code": 0,
+		"empty_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+		"all_io_commands_match": true
+	}
+}

@@ -1,0 +1,272 @@
+{
+	"run_id": "20261224T204439Z",
+	"scenario": "analyze_self_gate",
+	"phase": "Phase 5 (PROFILE — off-CPU / event-loop delay / contention)",
+	"captured_at_utc": "2026-12-24T21:23:00Z",
+	"git_sha": "9ab5cdd5df335ebc369cc01745107e150b69f5ac",
+	"kernel_tuning_applied": false,
+	"kernel_stack_offcpu_sampling_available": false,
+	"kernel_state": {
+		"source": "tests/artifacts/perf/20261224T204439Z/tuning.json",
+		"kernel.perf_event_paranoid": "4",
+		"kernel.kptr_restrict": "1",
+		"kernel.nmi_watchdog": "1",
+		"kernel.yama.ptrace_scope": "1",
+		"note": "Kernel tuning was NOT applied (no approval, requires sudo/global state change). perf event sampling and kernel-stack off-CPU flamegraphs are unavailable; user-space procfs thread-state sampling, strace futex accounting, and monitorEventLoopDelay were used instead."
+	},
+	"wall_vs_cpu": {
+		"clean_time_v": {
+			"source": "/tmp/opencode/perf/io/clean.time.txt",
+			"wall_s": 0.31,
+			"user_s": 0.73,
+			"system_s": 0.09,
+			"cpu_pct": 265,
+			"voluntary_context_switches": 4703,
+			"involuntary_context_switches": 114,
+			"major_page_faults": 0,
+			"minor_page_faults": 42998,
+			"peak_rss_kib": 197720
+		},
+		"baseline_pass2": {
+			"source": "tests/artifacts/perf/20261224T204439Z/BASELINE.md",
+			"p50_ms": 316.371,
+			"p95_ms": 332.451,
+			"p99_ms": 335.681,
+			"cpu_avg_pct": 261,
+			"throughput_ops_per_sec": 3.15,
+			"peak_rss_mib": 189.29
+		},
+		"interpretation": "CPU% ≈ 261–273% (>100%) because Bun runs JIT/GC/I/O worker threads concurrently; wall time is NOT single-thread CPU time. Wall 0.31 s vs user+sys 0.82 s means ~2.6 core-seconds of work in 0.31 s wall, so the main thread is largely on-CPU rather than parked."
+	},
+	"event_loop_delay": {
+		"instrumentation": "node:perf_hooks monitorEventLoopDelay({resolution: 1}) started in /tmp/opencode/perf/offcpu_preload.ts via bun --preload; writes JSON on process exit. Bun exposes min/max/mean/stddev/percentile but not countExceeds.",
+		"limitation": "process.cpuUsage() and process.resourceUsage() in Bun 1.5.1 report process-wide CPU (all threads), not main-thread-only CPU; main-thread blocking is therefore measured via monitorEventLoopDelay and /proc/<pid>/task state sampling.",
+		"runs": [
+			{
+				"label": "uninstrumented_1",
+				"artifact": "/tmp/opencode/perf/offcpu/event_loop_1.json",
+				"measured_from": "preload entry to process exit (excludes Bun VM startup before preload)",
+				"elapsed_ms": 290.022,
+				"main_thread_cpu_ms": {
+					"user": 707.74,
+					"system": 64.881,
+					"total": 772.621,
+					"pct_of_elapsed": 266.4
+				},
+				"monitorEventLoopDelay": {
+					"api_keys": [],
+					"min_ms": 1,
+					"max_ms": 10.6,
+					"mean_ms": 1.8,
+					"stddev_ms": 1.517,
+					"p50_ms": 1.371,
+					"p95_ms": 3.273,
+					"p99_ms": 9.159,
+					"count_over_50ms": null,
+					"count_over_100ms": null
+				},
+				"resource_usage": {
+					"max_rss_kb": 194880,
+					"voluntary_context_switches": 4626,
+					"involuntary_context_switches": 127,
+					"user_cpu_ms": 718.764,
+					"system_cpu_ms": 87.928
+				}
+			},
+			{
+				"label": "uninstrumented_2",
+				"artifact": "/tmp/opencode/perf/offcpu/event_loop_2.json",
+				"measured_from": "preload entry to process exit (excludes Bun VM startup before preload)",
+				"elapsed_ms": 309.447,
+				"main_thread_cpu_ms": {
+					"user": 764.925,
+					"system": 82.416,
+					"total": 847.341,
+					"pct_of_elapsed": 273.82
+				},
+				"monitorEventLoopDelay": {
+					"api_keys": [],
+					"min_ms": 1.002,
+					"max_ms": 81.199,
+					"mean_ms": 3.088,
+					"stddev_ms": 9.508,
+					"p50_ms": 1.294,
+					"p95_ms": 5.89,
+					"p99_ms": 12.141,
+					"count_over_50ms": null,
+					"count_over_100ms": null
+				},
+				"resource_usage": {
+					"max_rss_kb": 195312,
+					"voluntary_context_switches": 4779,
+					"involuntary_context_switches": 132,
+					"user_cpu_ms": 773.05,
+					"system_cpu_ms": 96.631
+				}
+			},
+			{
+				"label": "uninstrumented_3",
+				"artifact": "/tmp/opencode/perf/offcpu/event_loop_3.json",
+				"measured_from": "preload entry to process exit (excludes Bun VM startup before preload)",
+				"elapsed_ms": 298.95,
+				"main_thread_cpu_ms": {
+					"user": 690.512,
+					"system": 76.622,
+					"total": 767.134,
+					"pct_of_elapsed": 256.61
+				},
+				"monitorEventLoopDelay": {
+					"api_keys": [],
+					"min_ms": 1.004,
+					"max_ms": 11.633,
+					"mean_ms": 1.83,
+					"stddev_ms": 1.582,
+					"p50_ms": 1.346,
+					"p95_ms": 3.535,
+					"p99_ms": 8.249,
+					"count_over_50ms": null,
+					"count_over_100ms": null
+				},
+				"resource_usage": {
+					"max_rss_kb": 199428,
+					"voluntary_context_switches": 5033,
+					"involuntary_context_switches": 169,
+					"user_cpu_ms": 697.414,
+					"system_cpu_ms": 92.392
+				}
+			},
+			{
+				"label": "with_pass3_spans",
+				"artifact": "/tmp/opencode/perf/offcpu/event_loop_inst.json",
+				"measured_from": "preload entry to process exit (excludes Bun VM startup before preload)",
+				"elapsed_ms": 328.668,
+				"main_thread_cpu_ms": {
+					"user": 775.089,
+					"system": 84.024,
+					"total": 859.113,
+					"pct_of_elapsed": 261.39
+				},
+				"monitorEventLoopDelay": {
+					"api_keys": [],
+					"min_ms": 1.001,
+					"max_ms": 92.602,
+					"mean_ms": 4.247,
+					"stddev_ms": 13.894,
+					"p50_ms": 1.292,
+					"p95_ms": 8.454,
+					"p99_ms": 81.92,
+					"count_over_50ms": null,
+					"count_over_100ms": null
+				},
+				"resource_usage": {
+					"max_rss_kb": 195576,
+					"voluntary_context_switches": 4823,
+					"involuntary_context_switches": 213,
+					"user_cpu_ms": 783.208,
+					"system_cpu_ms": 107.358
+				}
+			}
+		],
+		"summary": {
+			"p50_ms_range": [1.237, 1.371],
+			"p95_ms_range": [3.273, 8.454],
+			"p99_ms_range": [8.249, 81.92],
+			"max_ms_range": [10.6, 92.602],
+			"note": "1 ms resolution floor: p50 ≈ 1.3 ms means no measurable sustained main-thread block. Occasional ~80–93 ms stalls in 2/4 runs are synchronous stretches (consistent with pass-4 TypeScript module-eval 75.7 ms self / GC), not lock or I/O waits."
+		}
+	},
+	"thread_state_sampling": {
+		"instrumentation": "/tmp/opencode/perf/watch_threads.ts polls /proc/<pid>/task/<tid>/stat and wchan every 2 ms from an external process",
+		"artifact": "/tmp/opencode/perf/offcpu/thread_states.json",
+		"sample_count": 142,
+		"wall_ms": 326.422,
+		"exit_code": 0,
+		"stdout_sha256": "c1d3851a840f105a36621b1447ba5b08431a6df4766235b12581b5d7aae0b980",
+		"threads": {
+			"mean": 23.27,
+			"min": 1,
+			"max": 32
+		},
+		"R_running": {
+			"mean": 2.61,
+			"min": 1,
+			"max": 8
+		},
+		"S_sleeping": {
+			"mean": 20.62,
+			"min": 0,
+			"max": 30
+		},
+		"D_uninterruptible_disk": {
+			"mean": 0,
+			"min": 0,
+			"max": 0
+		},
+		"main_thread_states": {
+			"R": 131,
+			"S": 5,
+			"Z": 6
+		},
+		"main_thread_wchans": {
+			"0": 138,
+			"ep_poll": 2,
+			"futex_do_wait": 2
+		},
+		"active_thread_wchans": {
+			"futex_do_wait": 8
+		},
+		"interpretation": "Main thread is R in 131/142 samples (92.3%), S in 5 (3.5%: 2 ep_poll, 2 futex_do_wait, 1 with wchan 0), Z in 6 (exit teardown). D state (uninterruptible disk I/O) is 0 in all samples. Background thread count ramps 1 → 20 by ~23 ms → 26 by ~91 ms → 32 near teardown; 20.6 threads on average sit in S (futex_do_wait) = Bun's parked worker pool. Mean R 2.61 matches ~261% CPU."
+	},
+	"contention_syscalls": {
+		"strace_c_artifact": "/tmp/opencode/perf/io/strace_c.txt",
+		"futex_calls": 17520,
+		"futex_errors": 916,
+		"futex_reported_seconds": 3.370173,
+		"futex_pct_of_traced_syscall_time": 97.48,
+		"thread_count_strace_tt": 28,
+		"futex_ge_1ms_calls": 958,
+		"concurrent_87ms_waits": "In /tmp/opencode/perf/io/timeline_analysis.json, ~10 worker threads simultaneously park in futex_do_wait for ~87 ms starting ~25–26 ms after exec; this is Bun worker-pool idle parking during startup, not application lock contention.",
+		"limitation": "strace -f ptrace stops inflate futex durations ~2× (strace run 0.55 s vs clean 0.31 s) and futex time is summed across 28 threads (8.5 s thread-time, not wall time). No kernel lock/futex stack sampling (perf_event_paranoid=4)."
+	},
+	"causes_of_off_cpu_time": [
+		{
+			"cause": "main-thread wait / event-loop stall",
+			"share": "p50 ~1.3 ms, p95 3.3–8.5 ms; 5/142 procfs samples S",
+			"verdict": "negligible as a p95 contributor; occasional ~80 ms synchronous stall"
+		},
+		{
+			"cause": "disk / filesystem wait",
+			"share": "0 D-state samples, 0 major faults, 0 FS inputs",
+			"verdict": "none"
+		},
+		{
+			"cause": "application lock contention",
+			"share": "no main-thread futex_do_wait except 2 samples near teardown; strace futex waits are parked worker threads",
+			"verdict": "not a demonstrated p95 contributor"
+		},
+		{
+			"cause": "Bun runtime startup / worker-thread parking",
+			"share": "1 → 28 threads by ~25 ms, ~20.6 sleeping on average",
+			"verdict": "real but non-blocking for the main thread"
+		},
+		{
+			"cause": "on-CPU startup module init + JIT/GC",
+			"share": "65.6% (~218 ms) wall outside pipeline.run; pass-4 TS module-eval 18.1% self, keys 11.3%, arktype 13.4%",
+			"verdict": "dominant p95 driver — CPU, not off-CPU"
+		}
+	],
+	"verdict": "Off-CPU / contention is NOT a p95 contributor. The 332 ms p95 is on-CPU work (265% process CPU, main thread R 92% of samples, event-loop delay p50 1.3 ms), dominated by Bun startup + TypeScript/ArkType module initialization and the 177-file AST parse. Kernel-stack off-CPU sampling was unavailable (tuning not applied).",
+	"golden_verification": {
+		"expected_stdout_sha256": "c1d3851a840f105a36621b1447ba5b08431a6df4766235b12581b5d7aae0b980",
+		"exit_code": 0,
+		"empty_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+		"all_event_loop_runs_match": true,
+		"watch_threads_run_match": true
+	},
+	"regeneration_commands": [
+		"/usr/bin/time -v bun src/cli.ts analyze \"src/**/*.ts\" \"quality-gate/**/*.ts\" \"git-hooks/**/*.ts\" \"mutation-testing/**/*.ts\" \"distribution/**/*.ts\" \"tests/**/*.ts\" \"test-support/**/*.ts\"",
+		"OFFCPU_OUT=/tmp/opencode/perf/offcpu/event_loop.json bun --preload /tmp/opencode/perf/offcpu_preload.ts src/cli.ts analyze \"src/**/*.ts\" \"quality-gate/**/*.ts\" \"git-hooks/**/*.ts\" \"mutation-testing/**/*.ts\" \"distribution/**/*.ts\" \"tests/**/*.ts\" \"test-support/**/*.ts\"",
+		"WATCH_OUT=/tmp/opencode/perf/offcpu/thread_states.json bun /tmp/opencode/perf/watch_threads.ts",
+		"strace -c -f -o /tmp/opencode/perf/io/strace_c.txt bun src/cli.ts analyze \"src/**/*.ts\" \"quality-gate/**/*.ts\" \"git-hooks/**/*.ts\" \"mutation-testing/**/*.ts\" \"distribution/**/*.ts\" \"tests/**/*.ts\" \"test-support/**/*.ts\""
+	]
+}

@@ -1,0 +1,875 @@
+{
+	"run_id": "20261224T204439Z",
+	"scenario": "analyze_self_gate",
+	"phase": "Phase 5 (PROFILE — allocation / heap)",
+	"captured_at_utc": "2026-12-24T21:20:54Z",
+	"git_sha": "9ab5cdd5df335ebc369cc01745107e150b69f5ac",
+	"kernel_tuning_applied": false,
+	"commands": {
+		"warmup": "bun src/cli.ts analyze \"src/**/*.ts\" \"quality-gate/**/*.ts\" \"git-hooks/**/*.ts\" \"mutation-testing/**/*.ts\" \"distribution/**/*.ts\" \"tests/**/*.ts\" \"test-support/**/*.ts\"",
+		"sampled_heap": "bun --heap-prof --heap-prof-dir=/tmp/opencode/perf/heap --heap-prof-interval=65536 src/cli.ts analyze \"src/**/*.ts\" \"quality-gate/**/*.ts\" \"git-hooks/**/*.ts\" \"mutation-testing/**/*.ts\" \"distribution/**/*.ts\" \"tests/**/*.ts\" \"test-support/**/*.ts\"",
+		"markdown_snapshot": "bun --heap-prof-md --heap-prof-dir=/tmp/opencode/perf/heap --heap-prof-interval=65536 src/cli.ts analyze \"src/**/*.ts\" \"quality-gate/**/*.ts\" \"git-hooks/**/*.ts\" \"mutation-testing/**/*.ts\" \"distribution/**/*.ts\" \"tests/**/*.ts\" \"test-support/**/*.ts\"",
+		"note": "Bun 1.5.1 warns 'Both --heap-prof and --heap-prof-md specified; using --heap-prof-md'; the two samplers were therefore run separately (sampled_heap emits .heapprofile, markdown_snapshot emits .md)."
+	},
+	"raw_artifacts_not_committed": {
+		"heapprofile": "/tmp/opencode/perf/heap/Heap.20261224.151323.3764286.0.001.heapprofile",
+		"heapprofile_bytes": 12000000,
+		"heapprofile_sha256": "5e57dc1a726b5df7694b968a77bcbaca0cf4217e118f140b05e0c94d766ef538",
+		"markdown_snapshot": "/tmp/opencode/perf/heap/Heap.20261224.151313.3760263.0.001.md",
+		"markdown_snapshot_bytes": 34000000,
+		"markdown_snapshot_sha256": "dd4477fd1cfe9aff68d3063694592806ba72d1700c03ff1e4c4262f4e78a9ab8"
+	},
+	"sampler_capabilities": {
+		"node_count": 174112,
+		"edge_count": 657609,
+		"samples_count": 0,
+		"strings_count": 30063,
+		"allocation_call_site_stacks_available": false,
+		"caveat": "Bun 1.5.1 --heap-prof emits a complete V8 heap snapshot (samples: [], trace_function_count: 0) rather than sampled allocation stacks. Allocation hot spots are attributed by retained-object classification and correlation with pass-3 spans and pass-4 CPU evidence, not by call-site stack samples."
+	},
+	"summary": {
+		"total_heap_size_bytes": 27670796,
+		"total_heap_size_label": "26.3 MB",
+		"total_objects": 174107,
+		"total_edges": 687303,
+		"unique_types": 179,
+		"gc_roots": 2286,
+		"note": "Counts/labels are from --heap-prof-md Summary; self-size by V8 node type in the .heapprofile sums to 27,670,347 B (agrees within 449 B)."
+	},
+	"self_size_by_v8_node_type": [
+		{
+			"type": "code",
+			"count": 58564,
+			"self": 15923590,
+			"pct": 57.52
+		},
+		{
+			"type": "string",
+			"count": 22087,
+			"self": 3568994,
+			"pct": 12.89
+		},
+		{
+			"type": "object",
+			"count": 28173,
+			"self": 3040815,
+			"pct": 10.98
+		},
+		{
+			"type": "object shape",
+			"count": 19284,
+			"self": 2472752,
+			"pct": 8.93
+		},
+		{
+			"type": "closure",
+			"count": 35876,
+			"self": 1631444,
+			"pct": 5.89
+		},
+		{
+			"type": "hidden",
+			"count": 6166,
+			"self": 920288,
+			"pct": 3.32
+		},
+		{
+			"type": "concatenated string",
+			"count": 3455,
+			"self": 110560,
+			"pct": 0.4
+		},
+		{
+			"type": "symbol",
+			"count": 314,
+			"self": 10048,
+			"pct": 0.04
+		},
+		{
+			"type": "regexp",
+			"count": 168,
+			"self": 5376,
+			"pct": 0.02
+		},
+		{
+			"type": "sliced string",
+			"count": 15,
+			"self": 480,
+			"pct": 0
+		},
+		{
+			"type": "bigint",
+			"count": 6,
+			"self": 176,
+			"pct": 0
+		},
+		{
+			"type": "native",
+			"count": 2,
+			"self": 96,
+			"pct": 0
+		},
+		{
+			"type": "synthetic",
+			"count": 2,
+			"self": 0,
+			"pct": 0
+		}
+	],
+	"top_types_by_retained_size": [
+		{
+			"rank": 1,
+			"type": "Structure",
+			"count": 19274,
+			"selfSizeBytes": 2411725,
+			"retainedBytes": 48968499,
+			"largestInstanceBytes": 50586,
+			"retainedLabel": "46.7 MB",
+			"selfLabel": "2.3 MB"
+		},
+		{
+			"rank": 2,
+			"type": "<root>",
+			"count": 1,
+			"selfSizeBytes": 0,
+			"retainedBytes": 27577549,
+			"largestInstanceBytes": 27577549,
+			"retainedLabel": "26.3 MB",
+			"selfLabel": "0 B"
+		},
+		{
+			"rank": 3,
+			"type": "Function",
+			"count": 35702,
+			"selfSizeBytes": 1572864,
+			"retainedBytes": 9332326,
+			"largestInstanceBytes": 79155,
+			"retainedLabel": "8.9 MB",
+			"selfLabel": "1.5 MB"
+		},
+		{
+			"rank": 4,
+			"type": "string",
+			"count": 25557,
+			"selfSizeBytes": 3670016,
+			"retainedBytes": 9122611,
+			"largestInstanceBytes": 185856,
+			"retainedLabel": "8.7 MB",
+			"selfLabel": "3.5 MB"
+		},
+		{
+			"rank": 5,
+			"type": "FunctionCodeBlock",
+			"count": 5416,
+			"selfSizeBytes": 8283750,
+			"retainedBytes": 8808038,
+			"largestInstanceBytes": 138138,
+			"retainedLabel": "8.4 MB",
+			"selfLabel": "7.9 MB"
+		},
+		{
+			"rank": 6,
+			"type": "FunctionExecutable",
+			"count": 20181,
+			"selfSizeBytes": 2516582,
+			"retainedBytes": 8283750,
+			"largestInstanceBytes": 79155,
+			"retainedLabel": "7.9 MB",
+			"selfLabel": "2.4 MB"
+		},
+		{
+			"rank": 7,
+			"type": "Object",
+			"count": 8251,
+			"selfSizeBytes": 611430,
+			"retainedBytes": 5662310,
+			"largestInstanceBytes": 1048576,
+			"retainedLabel": "5.4 MB",
+			"selfLabel": "597.1 KB"
+		},
+		{
+			"rank": 8,
+			"type": "UnlinkedFunctionExecutable",
+			"count": 20709,
+			"selfSizeBytes": 1887437,
+			"retainedBytes": 3355443,
+			"largestInstanceBytes": 644608,
+			"retainedLabel": "3.2 MB",
+			"selfLabel": "1.8 MB"
+		},
+		{
+			"rank": 9,
+			"type": "UnlinkedFunctionCodeBlock",
+			"count": 4836,
+			"selfSizeBytes": 2411725,
+			"retainedBytes": 3355443,
+			"largestInstanceBytes": 644506,
+			"retainedLabel": "3.2 MB",
+			"selfLabel": "2.3 MB"
+		},
+		{
+			"rank": 10,
+			"type": "JSLexicalEnvironment",
+			"count": 6293,
+			"selfSizeBytes": 392704,
+			"retainedBytes": 2621440,
+			"largestInstanceBytes": 1572864,
+			"retainedLabel": "2.5 MB",
+			"selfLabel": "383.5 KB"
+		},
+		{
+			"rank": 11,
+			"type": "InternalScope",
+			"count": 32,
+			"selfSizeBytes": 10240,
+			"retainedBytes": 2202010,
+			"largestInstanceBytes": 262861,
+			"retainedLabel": "2.1 MB",
+			"selfLabel": "10.0 KB"
+		},
+		{
+			"rank": 12,
+			"type": "StructureRareData",
+			"count": 1889,
+			"selfSizeBytes": 181248,
+			"retainedBytes": 2202010,
+			"largestInstanceBytes": 50483,
+			"retainedLabel": "2.1 MB",
+			"selfLabel": "177.0 KB"
+		},
+		{
+			"rank": 13,
+			"type": "GetterSetter",
+			"count": 5541,
+			"selfSizeBytes": 177254,
+			"retainedBytes": 1677722,
+			"largestInstanceBytes": 3174,
+			"retainedLabel": "1.6 MB",
+			"selfLabel": "173.1 KB"
+		},
+		{
+			"rank": 14,
+			"type": "ModuleRecord",
+			"count": 247,
+			"selfSizeBytes": 1258291,
+			"retainedBytes": 1363149,
+			"largestInstanceBytes": 196915,
+			"retainedLabel": "1.3 MB",
+			"selfLabel": "1.2 MB"
+		},
+		{
+			"rank": 15,
+			"type": "JSModuleEnvironment",
+			"count": 247,
+			"selfSizeBytes": 63488,
+			"retainedBytes": 987955,
+			"largestInstanceBytes": 256205,
+			"retainedLabel": "964.8 KB",
+			"selfLabel": "62.0 KB"
+		},
+		{
+			"rank": 16,
+			"type": "ModuleLoader",
+			"count": 1,
+			"selfSizeBytes": 176,
+			"retainedBytes": 687206,
+			"largestInstanceBytes": 687206,
+			"retainedLabel": "671.1 KB",
+			"selfLabel": "176 B"
+		},
+		{
+			"rank": 17,
+			"type": "UnlinkedProgramCodeBlock",
+			"count": 2,
+			"selfSizeBytes": 884,
+			"retainedBytes": 646246,
+			"largestInstanceBytes": 645120,
+			"retainedLabel": "631.1 KB",
+			"selfLabel": "884 B"
+		},
+		{
+			"rank": 18,
+			"type": "Cell Butterfly",
+			"count": 515,
+			"selfSizeBytes": 445030,
+			"retainedBytes": 445030,
+			"largestInstanceBytes": 163840,
+			"retainedLabel": "434.6 KB",
+			"selfLabel": "434.6 KB"
+		},
+		{
+			"rank": 19,
+			"type": "Map",
+			"count": 124,
+			"selfSizeBytes": 3891,
+			"retainedBytes": 303309,
+			"largestInstanceBytes": 163840,
+			"retainedLabel": "296.2 KB",
+			"selfLabel": "3.8 KB"
+		},
+		{
+			"rank": 20,
+			"type": "FunctionRareData",
+			"count": 554,
+			"selfSizeBytes": 44237,
+			"retainedBytes": 220979,
+			"largestInstanceBytes": 40243,
+			"retainedLabel": "215.8 KB",
+			"selfLabel": "43.2 KB"
+		},
+		{
+			"rank": 21,
+			"type": "UnlinkedModuleProgramCodeBlock",
+			"count": 226,
+			"selfSizeBytes": 166400,
+			"retainedBytes": 214323,
+			"largestInstanceBytes": 27443,
+			"retainedLabel": "209.3 KB",
+			"selfLabel": "162.5 KB"
+		},
+		{
+			"rank": 22,
+			"type": "Array",
+			"count": 10502,
+			"selfSizeBytes": 168038,
+			"retainedBytes": 208691,
+			"largestInstanceBytes": 2970,
+			"retainedLabel": "203.8 KB",
+			"selfLabel": "164.1 KB"
+		},
+		{
+			"rank": 23,
+			"type": "GlobalObject",
+			"count": 1,
+			"selfSizeBytes": 11469,
+			"retainedBytes": 194253,
+			"largestInstanceBytes": 194253,
+			"retainedLabel": "189.7 KB",
+			"selfLabel": "11.2 KB"
+		},
+		{
+			"rank": 24,
+			"type": "SymbolTable",
+			"count": 1889,
+			"selfSizeBytes": 151040,
+			"retainedBytes": 185856,
+			"largestInstanceBytes": 160,
+			"retainedLabel": "181.5 KB",
+			"selfLabel": "147.5 KB"
+		},
+		{
+			"rank": 25,
+			"type": "SchemaScope",
+			"count": 4,
+			"selfSizeBytes": 896,
+			"retainedBytes": 157184,
+			"largestInstanceBytes": 81101,
+			"retainedLabel": "153.5 KB",
+			"selfLabel": "896 B"
+		},
+		{
+			"rank": 26,
+			"type": "IntersectionNode",
+			"count": 364,
+			"selfSizeBytes": 93184,
+			"retainedBytes": 93184,
+			"largestInstanceBytes": 256,
+			"retainedLabel": "91.0 KB",
+			"selfLabel": "91.0 KB"
+		},
+		{
+			"rank": 27,
+			"type": "NativeExecutable",
+			"count": 1015,
+			"selfSizeBytes": 81101,
+			"retainedBytes": 81101,
+			"largestInstanceBytes": 80,
+			"retainedLabel": "79.2 KB",
+			"selfLabel": "79.2 KB"
+		},
+		{
+			"rank": 28,
+			"type": "Set",
+			"count": 25,
+			"selfSizeBytes": 812,
+			"retainedBytes": 78234,
+			"largestInstanceBytes": 32768,
+			"retainedLabel": "76.4 KB",
+			"selfLabel": "812 B"
+		},
+		{
+			"rank": 29,
+			"type": "ks",
+			"count": 2,
+			"selfSizeBytes": 864,
+			"retainedBytes": 68506,
+			"largestInstanceBytes": 43008,
+			"retainedLabel": "66.9 KB",
+			"selfLabel": "864 B"
+		},
+		{
+			"rank": 30,
+			"type": "DomainNode",
+			"count": 233,
+			"selfSizeBytes": 59597,
+			"retainedBytes": 59597,
+			"largestInstanceBytes": 256,
+			"retainedLabel": "58.2 KB",
+			"selfLabel": "58.2 KB"
+		},
+		{
+			"rank": 31,
+			"type": "ModuleRegistryEntry",
+			"count": 247,
+			"selfSizeBytes": 23654,
+			"retainedBytes": 55296,
+			"largestInstanceBytes": 224,
+			"retainedLabel": "54.0 KB",
+			"selfLabel": "23.1 KB"
+		},
+		{
+			"rank": 32,
+			"type": "ProtoNode",
+			"count": 155,
+			"selfSizeBytes": 49562,
+			"retainedBytes": 49562,
+			"largestInstanceBytes": 320,
+			"retainedLabel": "48.4 KB",
+			"selfLabel": "48.4 KB"
+		},
+		{
+			"rank": 33,
+			"type": "Uint16Array",
+			"count": 6,
+			"selfSizeBytes": 49357,
+			"retainedBytes": 49357,
+			"largestInstanceBytes": 8192,
+			"retainedLabel": "48.2 KB",
+			"selfLabel": "48.2 KB"
+		},
+		{
+			"rank": 34,
+			"type": "InternalModuleRegistry",
+			"count": 1,
+			"selfSizeBytes": 1741,
+			"retainedBytes": 48538,
+			"largestInstanceBytes": 48538,
+			"retainedLabel": "47.4 KB",
+			"selfLabel": "1.7 KB"
+		},
+		{
+			"rank": 35,
+			"type": "UnionNode",
+			"count": 179,
+			"selfSizeBytes": 45773,
+			"retainedBytes": 45773,
+			"largestInstanceBytes": 256,
+			"retainedLabel": "44.7 KB",
+			"selfLabel": "44.7 KB"
+		},
+		{
+			"rank": 36,
+			"type": "UnitNode",
+			"count": 171,
+			"selfSizeBytes": 43725,
+			"retainedBytes": 43725,
+			"largestInstanceBytes": 256,
+			"retainedLabel": "42.7 KB",
+			"selfLabel": "42.7 KB"
+		},
+		{
+			"rank": 37,
+			"type": "AsyncFunction",
+			"count": 126,
+			"selfSizeBytes": 4096,
+			"retainedBytes": 42394,
+			"largestInstanceBytes": 13312,
+			"retainedLabel": "41.4 KB",
+			"selfLabel": "4.0 KB"
+		},
+		{
+			"rank": 38,
+			"type": "RegExp",
+			"count": 346,
+			"selfSizeBytes": 39936,
+			"retainedBytes": 41165,
+			"largestInstanceBytes": 1946,
+			"retainedLabel": "40.2 KB",
+			"selfLabel": "39.0 KB"
+		},
+		{
+			"rank": 39,
+			"type": "ModuleProgramExecutable",
+			"count": 198,
+			"selfSizeBytes": 37990,
+			"retainedBytes": 37990,
+			"largestInstanceBytes": 192,
+			"retainedLabel": "37.1 KB",
+			"selfLabel": "37.1 KB"
+		},
+		{
+			"rank": 40,
+			"type": "Promise",
+			"count": 745,
+			"selfSizeBytes": 23757,
+			"retainedBytes": 32358,
+			"largestInstanceBytes": 653,
+			"retainedLabel": "31.6 KB",
+			"selfLabel": "23.2 KB"
+		},
+		{
+			"rank": 41,
+			"type": "RootModule",
+			"count": 88,
+			"selfSizeBytes": 5734,
+			"retainedBytes": 29798,
+			"largestInstanceBytes": 6349,
+			"retainedLabel": "29.1 KB",
+			"selfLabel": "5.6 KB"
+		},
+		{
+			"rank": 42,
+			"type": "MorphNode",
+			"count": 88,
+			"selfSizeBytes": 28160,
+			"retainedBytes": 28160,
+			"largestInstanceBytes": 320,
+			"retainedLabel": "27.5 KB",
+			"selfLabel": "27.5 KB"
+		},
+		{
+			"rank": 43,
+			"type": "PropertyTable",
+			"count": 437,
+			"selfSizeBytes": 20890,
+			"retainedBytes": 20890,
+			"largestInstanceBytes": 48,
+			"retainedLabel": "20.4 KB",
+			"selfLabel": "20.4 KB"
+		},
+		{
+			"rank": 44,
+			"type": "StructureNode",
+			"count": 53,
+			"selfSizeBytes": 16896,
+			"retainedBytes": 16896,
+			"largestInstanceBytes": 320,
+			"retainedLabel": "16.5 KB",
+			"selfLabel": "16.5 KB"
+		},
+		{
+			"rank": 45,
+			"type": "bt",
+			"count": 2,
+			"selfSizeBytes": 64,
+			"retainedBytes": 16486,
+			"largestInstanceBytes": 8192,
+			"retainedLabel": "16.1 KB",
+			"selfLabel": "64 B"
+		},
+		{
+			"rank": 46,
+			"type": "JSPropertyNameEnumerator",
+			"count": 83,
+			"selfSizeBytes": 5222,
+			"retainedBytes": 11674,
+			"largestInstanceBytes": 744,
+			"retainedLabel": "11.4 KB",
+			"selfLabel": "5.1 KB"
+		},
+		{
+			"rank": 47,
+			"type": "Uint8Array",
+			"count": 1,
+			"selfSizeBytes": 129,
+			"retainedBytes": 10547,
+			"largestInstanceBytes": 10547,
+			"retainedLabel": "10.3 KB",
+			"selfLabel": "129 B"
+		},
+		{
+			"rank": 48,
+			"type": "symbol",
+			"count": 314,
+			"selfSizeBytes": 10035,
+			"retainedBytes": 10035,
+			"largestInstanceBytes": 32,
+			"retainedLabel": "9.8 KB",
+			"selfLabel": "9.8 KB"
+		},
+		{
+			"rank": 49,
+			"type": "ProcessEnv",
+			"count": 1,
+			"selfSizeBytes": 142,
+			"retainedBytes": 9523,
+			"largestInstanceBytes": 9523,
+			"retainedLabel": "9.3 KB",
+			"selfLabel": "142 B"
+		},
+		{
+			"rank": 50,
+			"type": "PatternNode",
+			"count": 37,
+			"selfSizeBytes": 9421,
+			"retainedBytes": 9421,
+			"largestInstanceBytes": 256,
+			"retainedLabel": "9.2 KB",
+			"selfLabel": "9.2 KB"
+		}
+	],
+	"largest_objects": [
+		{
+			"rank": 1,
+			"id": 0,
+			"type": "<root>",
+			"selfBytes": 0,
+			"retainedBytes": 27577549,
+			"outEdges": 16021,
+			"inEdges": 0
+		},
+		{
+			"rank": 2,
+			"id": 12363,
+			"type": "JSLexicalEnvironment",
+			"selfBytes": 41165,
+			"retainedBytes": 1572864,
+			"outEdges": 5076,
+			"inEdges": 10477
+		},
+		{
+			"rank": 3,
+			"id": 11358,
+			"type": "Object",
+			"selfBytes": 2253,
+			"retainedBytes": 1048576,
+			"outEdges": 2249,
+			"inEdges": 4
+		},
+		{
+			"rank": 4,
+			"id": 6705,
+			"type": "ModuleLoader",
+			"selfBytes": 176,
+			"retainedBytes": 687206,
+			"outEdges": 250,
+			"inEdges": 990
+		},
+		{
+			"rank": 5,
+			"id": 11861,
+			"type": "UnlinkedProgramCodeBlock",
+			"selfBytes": 442,
+			"retainedBytes": 645120,
+			"outEdges": 2,
+			"inEdges": 3
+		},
+		{
+			"rank": 6,
+			"id": 11876,
+			"type": "UnlinkedFunctionExecutable",
+			"selfBytes": 96,
+			"retainedBytes": 644608,
+			"outEdges": 2,
+			"inEdges": 1
+		},
+		{
+			"rank": 7,
+			"id": 11945,
+			"type": "UnlinkedFunctionCodeBlock",
+			"selfBytes": 389,
+			"retainedBytes": 644506,
+			"outEdges": 6,
+			"inEdges": 1
+		},
+		{
+			"rank": 8,
+			"id": 11959,
+			"type": "UnlinkedFunctionExecutable",
+			"selfBytes": 96,
+			"retainedBytes": 643482,
+			"outEdges": 2,
+			"inEdges": 1
+		},
+		{
+			"rank": 9,
+			"id": 25448,
+			"type": "UnlinkedFunctionCodeBlock",
+			"selfBytes": 435610,
+			"retainedBytes": 643379,
+			"outEdges": 16686,
+			"inEdges": 1
+		},
+		{
+			"rank": 10,
+			"id": 64887,
+			"type": "Object",
+			"selfBytes": 2253,
+			"retainedBytes": 434074,
+			"outEdges": 2249,
+			"inEdges": 1
+		},
+		{
+			"rank": 11,
+			"id": 107021,
+			"type": "InternalScope",
+			"selfBytes": 320,
+			"retainedBytes": 262861,
+			"outEdges": 34,
+			"inEdges": 225
+		},
+		{
+			"rank": 12,
+			"id": 98839,
+			"type": "JSModuleEnvironment",
+			"selfBytes": 2662,
+			"retainedBytes": 256205,
+			"outEdges": 433,
+			"inEdges": 187
+		},
+		{
+			"rank": 13,
+			"id": 48278,
+			"type": "Object",
+			"selfBytes": 64,
+			"retainedBytes": 208282,
+			"outEdges": 176,
+			"inEdges": 13
+		},
+		{
+			"rank": 14,
+			"id": 7670,
+			"type": "ModuleRecord",
+			"selfBytes": 196915,
+			"retainedBytes": 196915,
+			"outEdges": 3,
+			"inEdges": 17
+		},
+		{
+			"rank": 15,
+			"id": 444,
+			"type": "GlobalObject",
+			"selfBytes": 11469,
+			"retainedBytes": 194253,
+			"outEdges": 512,
+			"inEdges": 37324
+		}
+	],
+	"large_string_allocation_attribution": {
+		"threshold_bytes": 4096,
+		"large_string_count": 82,
+		"large_string_bytes": 2632244,
+		"large_string_mib": 2.51,
+		"pct_of_total_heap_self_size": 9.51,
+		"classification": {
+			"arktype_generated_code": {
+				"count": 82,
+				"bytes": 2632244
+			},
+			"source_like_ts": {
+				"count": 0,
+				"bytes": 0
+			},
+			"other": {
+				"count": 0,
+				"bytes": 0
+			}
+		},
+		"top5": [
+			{
+				"id": 96306,
+				"selfBytes": 185860,
+				"name": "    return {\n    intersection204Allows(data, ctx) {     return true\n     },\n    intersection204Apply(data, ctx) {     co"
+			},
+			{
+				"id": 134579,
+				"selfBytes": 185860,
+				"name": "    return {\n    intersection204Allows(data, ctx) {     return true\n     },\n    intersection204Apply(data, ctx) {     co"
+			},
+			{
+				"id": 115940,
+				"selfBytes": 123154,
+				"name": "    return {\n    intersection192Allows(data, ctx) {     return true\n     },\n    intersection192Apply(data, ctx) {     co"
+			},
+			{
+				"id": 160665,
+				"selfBytes": 123154,
+				"name": "    return {\n    intersection192Allows(data, ctx) {     return true\n     },\n    intersection192Apply(data, ctx) {     co"
+			},
+			{
+				"id": 103578,
+				"selfBytes": 60812,
+				"name": "    return {\n    intersection239Allows(data, ctx) {     if (!this.domain80Allows(data)) {\n            return false\n     "
+			}
+		],
+		"interpretation": "All 82 strings >=4 KiB are ArkType-generated 'Allows(data, ctx)' / 'Apply(data, ctx)' schema-code strings (up to 185,860 B each), matching pass-4 arktype_schema self CPU 13.4% and confirming schema compilation as a concrete allocation/retention hot spot at startup. Project source text (177 files, 493,695 B total) appears as smaller strings and does not dominate."
+	},
+	"project_source_files": {
+		"count": 177,
+		"totalBytes": 493695,
+		"sizeHistogram": {
+			">=128KiB": 0,
+			"64-128KiB": 0,
+			"32-64KiB": 1,
+			"16-32KiB": 2,
+			"8-16KiB": 9,
+			"4-8KiB": 21,
+			"<4KiB": 144
+		}
+	},
+	"sampler_overhead": {
+		"sampled_heap": {
+			"wall_s": 0.76,
+			"user_s": 1.48,
+			"system_s": 0.61,
+			"cpu_pct": 273,
+			"peak_rss_kib": 214172,
+			"minor_page_faults": 69082
+		},
+		"markdown_snapshot": {
+			"wall_s": 1.2,
+			"user_s": 1.72,
+			"system_s": 0.43,
+			"cpu_pct": 179,
+			"peak_rss_kib": 492724,
+			"minor_page_faults": 146044
+		},
+		"clean_baseline_for_comparison": {
+			"p95_wall_ms": 332.451,
+			"peak_rss_mib": 189.29
+		},
+		"note": "Heap sampling inflates wall time 2.3x (0.76 s) and RSS 1.13x (209.2 MiB); --heap-prof-md full graph dump inflates wall 3.6x (1.20 s) and RSS 2.6x (481.2 MiB). Heap sizes reflect the profiled run, not an unperturbed allocation rate."
+	},
+	"correlation": {
+		"pass3_spans": "tests/artifacts/perf/20261224T204439Z/span_summary.json",
+		"pass4_cpu": "tests/artifacts/perf/20261224T204439Z/cpu_ranked.json and CPU_PROFILE.md",
+		"parse_content": {
+			"cumulative_us": 78987.5,
+			"count": 177,
+			"pct_of_pipeline_run": 69.04
+		},
+		"cpu_categories": {
+			"typescript_parser_ast_pct": 30.3,
+			"bun_runtime_native_pct": 27.6,
+			"typescript_module_init_pct": 18.5,
+			"arktype_schema_pct": 13.4,
+			"project_src_pct": 6.9
+		},
+		"link": "Retained heap is dominated by V8 code/structures/closures from parsing typescript.js + ArkType compiled schema code; the 177-file AST parse (pass-3 parse_content 78,987.5 us; pass-4 typescript_parser_ast 30.3% CPU) creates short-lived AST/string objects that are collected rather than retained, while ArkType's 2.51 MiB of generated schema strings persists at startup. No allocation stacks exist to split retained bytes between parser AST churn and module init precisely."
+	},
+	"golden_verification": {
+		"expected_stdout_sha256": "c1d3851a840f105a36621b1447ba5b08431a6df4766235b12581b5d7aae0b980",
+		"expected_exit_code": 0,
+		"expected_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+		"sampled_heap": {
+			"stdout_sha256": "c1d3851a840f105a36621b1447ba5b08431a6df4766235b12581b5d7aae0b980",
+			"exit_code": 0,
+			"stderr": "heap-profile notice lines only; no errors"
+		},
+		"markdown_snapshot": {
+			"stdout_sha256": "c1d3851a840f105a36621b1447ba5b08431a6df4766235b12581b5d7aae0b980",
+			"exit_code": 0,
+			"stderr": "heap-profile notice lines only; no errors"
+		}
+	}
+}
