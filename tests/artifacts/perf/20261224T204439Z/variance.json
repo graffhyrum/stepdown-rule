@@ -1,0 +1,131 @@
+{
+	"run_id": "20261224T204439Z",
+	"phase": "BASELINE variance check (Phase 3)",
+	"captured_at_utc": "2026-12-24T20:50:05Z",
+	"git_sha": "c0c231542586bfa1c2ba9b0943c1e0e21d2fbe07",
+	"scenario": "analyze_self_gate",
+	"exact_command": "bun src/cli.ts analyze \"src/**/*.ts\" \"quality-gate/**/*.ts\" \"git-hooks/**/*.ts\" \"mutation-testing/**/*.ts\" \"distribution/**/*.ts\" \"tests/**/*.ts\" \"test-support/**/*.ts\"",
+	"baseline_p95_ms": 332.451,
+	"rerun_count": 5,
+	"per_rerun_warmups": 2,
+	"per_rerun_samples": 20,
+	"percentile_method": "nearest-rank: sorted[ceil(p*N)-1] on ascending wall-clock ms",
+	"p95_values_ms": [332.208, 341.828, 338.716, 327.602, 350.115],
+	"max_drift_vs_baseline_p95_pct": 5.31,
+	"consecutive_reruns_over_10pct": 0,
+	"envelope": {
+		"noise_max_drift_pct": 10,
+		"investigate_above_pct": 10,
+		"escalate_above_pct": 20,
+		"escalate_consecutive_over_10pct": 3
+	},
+	"verdict": "noise",
+	"golden_all_reruns_ok": true,
+	"results": [
+		{
+			"rerun": 1,
+			"warmups": 2,
+			"sample_count": 20,
+			"p50_ms": 315.969,
+			"p95_ms": 332.208,
+			"p99_ms": 340.813,
+			"max_ms": 340.813,
+			"mean_ms": 319.538,
+			"cv_pct": 3.03,
+			"throughput_ops_per_sec": 3.13,
+			"drift_vs_baseline_p95_pct": -0.07,
+			"abs_drift_vs_baseline_p95_pct": 0.07,
+			"golden_ok": true,
+			"failing_samples": 0,
+			"raw_samples_ms": [
+				321.283875, 322.441421, 327.099493, 332.20834, 328.237042, 313.275113, 312.50383,
+				314.772175, 303.218386, 331.061252, 311.690596, 306.601096, 311.620042, 319.440084,
+				315.968746, 310.50723, 311.507448, 330.107402, 326.398533, 340.812982
+			]
+		},
+		{
+			"rerun": 2,
+			"warmups": 2,
+			"sample_count": 20,
+			"p50_ms": 321.845,
+			"p95_ms": 341.828,
+			"p99_ms": 342.949,
+			"max_ms": 342.949,
+			"mean_ms": 324.439,
+			"cv_pct": 3.01,
+			"throughput_ops_per_sec": 3.08,
+			"drift_vs_baseline_p95_pct": 2.82,
+			"abs_drift_vs_baseline_p95_pct": 2.82,
+			"golden_ok": true,
+			"failing_samples": 0,
+			"raw_samples_ms": [
+				311.120995, 318.901793, 319.729784, 331.502961, 317.719028, 325.800447, 313.748722,
+				341.828318, 328.523936, 331.875056, 341.633699, 342.948595, 321.844928, 328.655787,
+				325.455582, 305.738357, 321.634209, 319.809175, 318.320579, 321.994653
+			]
+		},
+		{
+			"rerun": 3,
+			"warmups": 2,
+			"sample_count": 20,
+			"p50_ms": 314.927,
+			"p95_ms": 338.716,
+			"p99_ms": 340.111,
+			"max_ms": 340.111,
+			"mean_ms": 320.193,
+			"cv_pct": 3.25,
+			"throughput_ops_per_sec": 3.12,
+			"drift_vs_baseline_p95_pct": 1.88,
+			"abs_drift_vs_baseline_p95_pct": 1.88,
+			"golden_ok": true,
+			"failing_samples": 0,
+			"raw_samples_ms": [
+				338.71585, 331.594905, 332.941941, 314.927108, 314.758829, 327.666949, 312.52532,
+				340.110848, 316.634639, 312.9419, 319.129244, 328.498428, 310.500516, 331.877681,
+				309.084859, 313.770242, 311.157032, 303.931207, 322.01952, 311.081969
+			]
+		},
+		{
+			"rerun": 4,
+			"warmups": 2,
+			"sample_count": 20,
+			"p50_ms": 315.445,
+			"p95_ms": 327.602,
+			"p99_ms": 332.424,
+			"max_ms": 332.424,
+			"mean_ms": 314.392,
+			"cv_pct": 3.03,
+			"throughput_ops_per_sec": 3.18,
+			"drift_vs_baseline_p95_pct": -1.46,
+			"abs_drift_vs_baseline_p95_pct": 1.46,
+			"golden_ok": true,
+			"failing_samples": 0,
+			"raw_samples_ms": [
+				318.088929, 315.905154, 327.601505, 332.424379, 307.995521, 319.571213, 307.251298,
+				322.138154, 317.00395, 291.970384, 299.900427, 311.432354, 302.669892, 308.40637,
+				325.784656, 317.053153, 315.44477, 322.857369, 312.793578, 311.545349
+			]
+		},
+		{
+			"rerun": 5,
+			"warmups": 2,
+			"sample_count": 20,
+			"p50_ms": 319.288,
+			"p95_ms": 350.115,
+			"p99_ms": 379.908,
+			"max_ms": 379.908,
+			"mean_ms": 325.096,
+			"cv_pct": 4.82,
+			"throughput_ops_per_sec": 3.08,
+			"drift_vs_baseline_p95_pct": 5.31,
+			"abs_drift_vs_baseline_p95_pct": 5.31,
+			"golden_ok": true,
+			"failing_samples": 0,
+			"raw_samples_ms": [
+				333.442631, 350.114505, 379.908015, 310.447615, 330.19686, 330.273195, 317.819447,
+				318.430046, 311.933104, 317.040808, 319.287764, 312.824667, 320.144581, 318.854792,
+				323.652288, 326.75131, 327.250107, 329.207271, 311.749967, 312.581936
+			]
+		}
+	]
+}
