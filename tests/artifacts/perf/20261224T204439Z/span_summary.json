@@ -1,0 +1,66 @@
+[
+	{
+		"span_name": "pipeline.run",
+		"count": 1,
+		"p50_us": 114407.1,
+		"p95_us": 114407.1,
+		"cumulative_us": 114407.1,
+		"max_us": 114407.1
+	},
+	{
+		"span_name": "parse_content",
+		"count": 177,
+		"p50_us": 186.2,
+		"p95_us": 1617.8,
+		"cumulative_us": 78987.5,
+		"max_us": 5627.7
+	},
+	{
+		"span_name": "build_rule_context",
+		"count": 177,
+		"p50_us": 38.3,
+		"p95_us": 339.5,
+		"cumulative_us": 14154.3,
+		"max_us": 1061.5
+	},
+	{
+		"span_name": "rule.analyze:nested",
+		"count": 177,
+		"p50_us": 23.8,
+		"p95_us": 280.6,
+		"cumulative_us": 11925.5,
+		"max_us": 2356.6
+	},
+	{
+		"span_name": "resolve_files",
+		"count": 1,
+		"p50_us": 11463.4,
+		"p95_us": 11463.4,
+		"cumulative_us": 11463.4,
+		"max_us": 11463.4
+	},
+	{
+		"span_name": "read_file",
+		"count": 177,
+		"p50_us": 30.1,
+		"p95_us": 52.6,
+		"cumulative_us": 5752.3,
+		"max_us": 71.9
+	},
+	{
+		"span_name": "rule.analyze:stepdown",
+		"count": 177,
+		"p50_us": 4.6,
+		"p95_us": 21.4,
+		"cumulative_us": 1515.1,
+		"max_us": 238.5
+	},
+	{
+		"span_name": "detect_circular_dependencies",
+		"count": 354,
+		"p50_us": 0.9,
+		"p95_us": 5.4,
+		"cumulative_us": 591.5,
+		"max_us": 38.4
+	}
+]

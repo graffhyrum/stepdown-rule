@@ -13,13 +13,21 @@ tests/artifacts/perf/
     ├── fingerprint.json           # host, storage, OS, toolchain, build profile, isolation, cache state
     ├── tuning.json                # read-only kernel tuning state; "not applied" unless approved
     ├── golden_checksums.txt       # sha256 of golden stdout
-    ├── BASELINE.md                # Phase 3 (not yet present for 20261224T204439Z)
+    ├── BASELINE.md                # Phase 3
+    ├── INSTRUMENTATION.md         # Phase 4 (profiling-only env flag, spans, sentinels, reproduction)
+    ├── span_summary.json          # Phase 4
+    ├── trace_events.json          # Phase 4 (Chrome traceEvents)
+    ├── perf.profile.jsonl         # Phase 4 (structured perf.profile.* events)
     ├── hotspot_table.md           # Phase 6
     ├── scaling_law.md             # Phase 6
     └── hypothesis.md              # Phase 6
 ```
 
-Run `20261224T204439Z` covers Phase 1 (DEFINE) and Phase 2 (ENVIRONMENT) only. Its calibration numbers are a 12-run budget anchor, not a Phase 3 baseline.
+Run `20261224T204439Z` covers Phases 1–4 (DEFINE, ENVIRONMENT, BASELINE, INSTRUMENT). Its calibration numbers are a 12-run budget anchor, not a Phase 3 baseline.
+
+## Profiling-only instrumentation
+
+`profiling/` at the repository root holds measurement-only Bun preload modules gated behind `STEPDOWN_PROFILE=1`. They live outside the seven self-gate globs and outside `package.json` `"files"` (not shipped). They wrap the real pipeline via `bun:test` `mock.module` live bindings and emit `perf.profile.*` JSONL, `span_summary.json`, and `trace_events.json` into the active run directory; no production code is modified. See `20261224T204439Z/INSTRUMENTATION.md` for the exact reproduction command and stage attribution.
 
 ## Primary scenario
 
