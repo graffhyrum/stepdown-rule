@@ -7,23 +7,40 @@ Each timestamped directory `<run-id>/` is one measurement run for `analyze_self_
 ```
 tests/artifacts/perf/
 ├── README.md                      # this file
+├── HISTORY.md                     # cross-round results ledger
 └── <run-id>/
-    ├── DEFINE.md                  # scenario, metric, budget, golden, scope, variance, scaling axis
-    ├── BUDGETS.md                 # performance contract for the run
-    ├── fingerprint.json           # host, storage, OS, toolchain, build profile, isolation, cache state
-    ├── tuning.json                # read-only kernel tuning state; "not applied" unless approved
+    ├── DEFINE.md                  # Phase 1 (scenario, metric, budget, golden, scope, variance, scaling axis)
+    ├── BUDGETS.md                 # Phase 1 (performance contract for the run)
+    ├── fingerprint.json           # Phase 2 (host, storage, OS, toolchain, build profile, isolation, cache state)
+    ├── tuning.json                # Phase 2 (read-only kernel tuning state; "not applied" unless approved)
+    ├── golden.out                 # exact golden stdout (44 bytes)
     ├── golden_checksums.txt       # sha256 of golden stdout
-    ├── BASELINE.md                # Phase 3
+    ├── BASELINE.md                # Phase 3 (30-run baseline, RSS, variance snapshot, golden contract)
+    ├── baseline.json              # Phase 3 (raw baseline samples)
+    ├── variance.json              # Phase 3 (5 reruns × 20 samples, p95 drift check)
     ├── INSTRUMENTATION.md         # Phase 4 (profiling-only env flag, spans, sentinels, reproduction)
-    ├── span_summary.json          # Phase 4
+    ├── span_summary.json          # Phase 4 (8 deterministic stage spans)
     ├── trace_events.json          # Phase 4 (Chrome traceEvents)
     ├── perf.profile.jsonl         # Phase 4 (structured perf.profile.* events)
-    ├── hotspot_table.md           # Phase 6
-    ├── scaling_law.md             # Phase 6
-    └── hypothesis.md              # Phase 6
+    ├── CPU_PROFILE.md             # Phase 5 (CPU hotspot ranking, non-pipeline wall attribution)
+    ├── cpu_profile.md             # Phase 5 (Bun --cpu-prof-md rendered report)
+    ├── cpu.cpuprofile             # Phase 5 (raw V8 CPU profile)
+    ├── cpu_ranked.json            # Phase 5 (weighted CPU frames, categories, stage windows)
+    ├── IO_PROFILE.md              # Phase 5 (file discovery, reads, syscalls, page cache)
+    ├── io.json                    # Phase 5 (machine-readable I/O summary)
+    ├── OFF_CPU.md                 # Phase 5 (wall vs CPU, event-loop delay, thread states, futex)
+    ├── off_cpu.json               # Phase 5 (machine-readable off-CPU summary)
+    ├── heap_profile.md            # Phase 5 (heap composition, attributed hot spots, sampler overhead)
+    ├── heap_summary.json          # Phase 5 (heap snapshot summary, retained sizes, capabilities)
+    ├── hotspot_table.md           # Phase 6 (ranked, triangulated hotspot table)
+    ├── scaling_law.md             # Phase 6 (secondary file-count axis, fixed intercept)
+    ├── scaling_law.json           # Phase 6 (per-point samples, checksums, fit)
+    ├── hypothesis.md              # Phase 6 (14 hypotheses + triangulation ledger)
+    ├── HONEST_GATE.md             # Phase 7 (14-question honest-gate checklist + attestation)
+    └── HAND_OFF.md                # Phase 7 (hand-off summary, readiness, limitations)
 ```
 
-Run `20261224T204439Z` covers Phases 1–4 (DEFINE, ENVIRONMENT, BASELINE, INSTRUMENT). Its calibration numbers are a 12-run budget anchor, not a Phase 3 baseline.
+Run `20261224T204439Z` covers Phases 1–7 (DEFINE, ENVIRONMENT, BASELINE, INSTRUMENT, PROFILE, INTERPRET, HAND OFF + AUDIT) — a complete profile with **no optimization** and zero production code changes. Confirmed Phase-3 baseline: p95 332.451 ms, peak RSS 189.29 MiB, budget ≤ 165 ms / ≤ 100 MiB (0.5× targets).
 
 ## Profiling-only instrumentation
 

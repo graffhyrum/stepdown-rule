@@ -1,6 +1,6 @@
 # Performance Budgets
 
-Baseline performance contract for `@graffhyrum/stepdown-rule`. Updated when a measured improvement earns a tighter budget — never relaxed without a written reason. Phase 1/2 artifact for run `20261224T204439Z`; values remain provisional until the Phase 3 ≥ 20-run baseline confirms them on the same fingerprint.
+Baseline performance contract for `@graffhyrum/stepdown-rule`. Updated when a measured improvement earns a tighter budget — never relaxed without a written reason. Run `20261224T204439Z` covers Phases 1–7 (profile only, no optimization). The Phase-3 baseline confirmed the 0.5× targets on the same fingerprint (`BASELINE.md`, `variance.json`, max drift 5.31% → noise); canonical baseline p95 **332.451 ms** (2.02× over the ≤ 165 ms budget) and peak RSS **189.29 MiB** (1.89× over the ≤ 100 MiB budget).
 
 ## Optimization workflow
 
@@ -29,12 +29,12 @@ From `fingerprint.json` in this directory:
 
 ## Budgets by surface
 
-| Surface | Phase-1 provisional calibration | Budget | Notes |
+| Surface | Confirmed baseline | Budget | Notes |
 |---|---:|---:|---|
-| `analyze_self_gate` p95 wall-time (177 files) | 329.0 ms | **≤ 165 ms** | 12 warm calibration runs; 0.5× provisional p95, pending Phase 3 ≥ 20-run baseline |
-| `analyze_self_gate` peak RSS (177 files) | 197.3 MiB (202024 KiB) | **≤ 100 MiB** | single `/usr/bin/time -v` calibration; 0.5× provisional peak RSS |
+| `analyze_self_gate` p95 wall-time (177 files) | **332.451 ms** | **≤ 165 ms** | 30 warm samples + 5 variance reruns (`BASELINE.md`, `variance.json`); 0.5× baseline p95, gap 2.02× |
+| `analyze_self_gate` peak RSS (177 files) | **189.29 MiB** (193832 KiB) | **≤ 100 MiB** | dedicated `/usr/bin/time -v` run (`BASELINE.md:19`); 0.5× baseline peak RSS, gap 1.89× |
 | `analyze_self_gate` golden stdout sha256 | `c1d3851a840f105a36621b1447ba5b08431a6df4766235b12581b5d7aae0b980` | identical | with exit code 0 and empty stderr; mandatory on every pass |
-| Scaling axis N ∈ {1, 10, 50, 100, 177} | not measured | p95 monotonic in N | defined in `DEFINE.md`; measured in a later pass |
+| Scaling axis N ∈ {1, 10, 50, 100, 177} | p95 221.181 → 392.998 ms (N=1→177, explicit paths) | p95 monotonic in N | measured in Phase 6 (`scaling_law.md`); explicit-argv axis is not A/B-comparable to the 7-glob baseline p95 |
 
 ## Golden contract
 

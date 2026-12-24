@@ -79,5 +79,5 @@
 		"golden_stdout_sha256": "c1d3851a840f105a36621b1447ba5b08431a6df4766235b12581b5d7aae0b980",
 		"exit_code": 0
 	},
-	"notes": "Phase 1/2 artifact only. Calibration: 12 warm hyperfine runs p50 316.2 ms, p95 329.0 ms, max 329.0 ms; peak RSS 202024 KiB. No Phase 3 baseline, sampler, or optimization yet."
+	"notes": "Captured in Phase 1/2; all 7 phases now complete with no optimization and no production code changes. Calibration (12 warm runs): p50 316.2 ms, p95 329.0 ms, max 329.0 ms, peak RSS 202024 KiB. Confirmed Phase-3 canonical baseline (30 warm samples, 5 variance reruns): p95 332.451 ms, peak RSS 189.29 MiB (193832 KiB). Phase-4 spans, Phase-5 CPU/heap/I/O/off-CPU samplers, and Phase-6 hotspots/scaling/hypotheses are in this directory."
 }

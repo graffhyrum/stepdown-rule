@@ -31,7 +31,7 @@ All profiled commands: stdout sha256 `c1d3851a840f105a36621b1447ba5b08431a6df476
 
 - 177 self-gate `.ts` files, **493,695 B on disk** (1 file 32–64 KiB, 2 files 16–32 KiB, 9 files 8–16 KiB, 21 files 4–8 KiB, 144 files <4 KiB — `heap_summary.json:project_source_files`).
 - `strace -c -f` totals: 750 `openat`, 329 `fstat`, 241 `getdents64`, 15 `statx`, 968 `read`, 148 `pread64`, 744 `close` (`io.json:file_read.strace_syscall_counts`).
-- Under `strace -T`, metadata syscall durations sum to 6.768 ms `getdents64` (p50 12 µs, p95 35 µs), 4.993 ms `openat` on project `.ts` paths (p50 13 µs, p95 26 µs), 3.701 ms `fstat` (p50 8 µs, p95 38 µs) — inflated by ptrace, consistent with the unperturbed 11.463 ms `resolve_files` span being metadata/directory-walk bound rather than data-transfer bound.
+- Under `strace -T`, metadata syscall durations sum to **3.727 ms** `getdents64` (241 calls; p50 12 µs, p95 35 µs, max 93 µs), 4.993 ms `openat` on project `.ts` paths (p50 13 µs, p95 26 µs), 3.701 ms `fstat` (p50 8 µs, p95 38 µs) — inflated by ptrace, consistent with the unperturbed 11.463 ms `resolve_files` span being metadata/directory-walk bound rather than data-transfer bound. Canonical `getdents64` sum is 3.727 ms from `io.json:file_discovery.traced_metadata_durations_ms.getdents64` and the raw parser output `/tmp/opencode/perf/io/io_analysis.json:metadata.getdents64.durUs.sum` (3727 µs), matching `hotspot_table.md:11`; an earlier 6.768 ms figure in this line was a stale parse and has been corrected.
 
 ### Reads / throughput
 

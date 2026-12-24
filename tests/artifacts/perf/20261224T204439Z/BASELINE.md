@@ -17,7 +17,7 @@ Fingerprint: `fingerprint.json` (captured at `af58aaebc417f811bcd6443ae8579ad76e
 | samples         |            30 | 3 warmups, then 30 measured invocations  |
 | throughput      |    3.15 ops/sec | 1000 / mean wall-clock ms; single sequential invocation per sample |
 | peak RSS        |   189.29 MiB | 193832 KiB, `/usr/bin/time -v`; budget ≤ 100 MiB (1.89× over provisional budget) |
-| heap high-water |      n/a     | not measured in Phase 3 (no allocator profiling yet) |
+| heap high-water |      n/a     | not measured in Phase 3 (no allocator profiling yet); see Phase-5 `heap_profile.md` / `heap_summary.json` for a later `--heap-prof` snapshot of 26.3 MB (27,670,796 B, 174,107 objects, 57.5% self `code`) from a perturbed run (0.76 s wall, 2.3× clean) — retained composition only, not an unperturbed Phase-3 high-water mark |
 | process CPU avg |        261 % | `/usr/bin/time -v` (user 0.72s + sys 0.09s / wall 0.31s; multi-core Bun runtime) |
 | golden check    |         PASS | stdout sha256, exit 0, empty stderr on **all 30** measured samples + all warmups + dedicated RSS run |
 | tests           |         PASS | `env -u NO_COLOR TERM=xterm-256color bun run vet --quiet` (all 9 steps, exit 0) |

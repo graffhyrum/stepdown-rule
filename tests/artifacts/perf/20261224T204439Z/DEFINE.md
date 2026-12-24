@@ -2,7 +2,7 @@
 
 Run ID: `20261224T204439Z`
 Git SHA at HEAD: `af58aaebc417f811bcd6443ae8579ad76e7baab2`
-Phase: 1 (DEFINE) and 2 (ENVIRONMENT) only. No baseline, instrumentation, profiling, or optimization has been performed.
+Phase: 1 (DEFINE) through 7 (HAND OFF + AUDIT) complete — 7-phase profile with no optimization. Phase-3 baseline, Phase-4 instrumentation, Phase-5 profiling (CPU/heap/I/O/off-CPU), and Phase-6 interpretation (hotspots, scaling law, hypotheses) are recorded in this directory; no production code was changed.
 
 ## Scenario
 
@@ -29,7 +29,7 @@ Concrete numeric target on the declared reference host (`fingerprint.json`, warm
 | p95 wall-time | 329.0 ms (12 warm calibration runs, max 329.0 ms) | **≤ 165 ms** | 0.5 × provisional p95 |
 | peak RSS | 197.3 MiB (202024 KiB, single `/usr/bin/time -v` run) | **≤ 100 MiB** | 0.5 × provisional peak RSS |
 
-These numbers are **provisional**: 12 calibration runs do not replace the Phase 3 baseline (≥ 20 runs). Phase 3 must confirm the baseline on the same fingerprint before any optimization is scored. The 0.5× default follows `profiling-software-performance` METHODOLOGY.md Phase 1; the orchestrator may accept or override the numbers before Phase 7.
+The 0.5× default follows `profiling-software-performance` METHODOLOGY.md Phase 1. Phase 3 has since confirmed the baseline on the same fingerprint with 30 warm samples plus 5 variance reruns (`BASELINE.md`, `variance.json`): canonical p95 **332.451 ms** (vs 329.0 ms calibration, within the 5.31% noise envelope) and canonical peak RSS **189.29 MiB** (vs 197.3 MiB calibration). The budgets below therefore stand at **≤ 165 ms p95** (2.02× gap) and **≤ 100 MiB peak RSS** (1.89× gap), with no optimization performed in this run.
 
 ## Golden output
 
@@ -48,7 +48,7 @@ Any later pass must reproduce all three (stdout sha256, exit code 0, empty stder
 
 In scope: warm-cache `analyze` mode on the seven self-gate globs, 177 files, single invocation per sample, same host and fingerprint.
 
-Out of scope: `fix`, `doctor`, and `agents` subcommands; `fixtures/`; cold-cache runs; cross-host comparison; kernel or CPU tuning; changes to production code (`src/`, `quality-gate/`, etc.); instrumentation; the secondary scaling axis (defined below, measured in a later pass).
+Out of scope: `fix`, `doctor`, and `agents` subcommands; `fixtures/`; cold-cache runs; cross-host comparison; kernel or CPU tuning; changes to production code (`src/`, `quality-gate/`, etc.); any optimization. Profiling-only instrumentation (`profiling/`) and the secondary scaling axis (defined below) were executed during Phases 4–6 of this run.
 
 ## Variance envelope
 
