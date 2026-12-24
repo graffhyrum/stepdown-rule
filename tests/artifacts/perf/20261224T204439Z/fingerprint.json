@@ -1,0 +1,83 @@
+{
+	"run_id": "20261224T204439Z",
+	"captured_at_utc": "2026-12-24T20:44:39Z",
+	"git_sha": "af58aaebc417f811bcd6443ae8579ad76e7baab2",
+	"git_dirty": true,
+	"git_dirty_detail": "untracked .skill-loop-progress.md present at capture time (from orchestrator, not part of this profiling pass)",
+	"hardware": {
+		"cpu_model": "AMD Ryzen 9 7950X 16-Core Processor",
+		"cpu_cores_per_socket": 16,
+		"cpu_sockets": 1,
+		"cpu_threads_total": 32,
+		"threads_per_core": 2,
+		"cpu_mhz_reported": "5335.456",
+		"cpu_mhz_min_max": "425.2920-5883.1968",
+		"ram_total": "63864996 kB",
+		"swap_total": "49520632 kB",
+		"mem_available": "20874168 kB"
+	},
+	"storage": {
+		"device": "/dev/nvme1n1p5",
+		"model": "MSI M480 2TB",
+		"mount_point": "/home/graff/projects/stepdown-rule",
+		"filesystem": "ext4",
+		"mount_options": "rw,relatime,errors=remount-ro"
+	},
+	"os": {
+		"distribution": "Ubuntu 26.04.1 LTS",
+		"kernel": "7.0.0-48-generic",
+		"arch": "x86_64"
+	},
+	"toolchain": {
+		"bun": "1.5.1",
+		"bun_revision": "1.5.1-canary.1+f4d77acea",
+		"bun_path": "/home/graff/.bun/bin/bun",
+		"node": "v24.22.1",
+		"tsc_project": "6.0.3",
+		"tsc_global": "7.1.2",
+		"rustc": null,
+		"go": null,
+		"python": null,
+		"clang": null,
+		"gcc": null
+	},
+	"build_profile": {
+		"name": "interpreted-ts-bun",
+		"language": "TypeScript",
+		"runtime": "Bun 1.5.1",
+		"opt_level": null,
+		"lto": null,
+		"codegen_units": null,
+		"debug": "source TS executed directly",
+		"panic": null,
+		"strip": false,
+		"notes": "No native compilation; no native opt/LTO/strip flags apply. src/cli.ts is run via bun from source."
+	},
+	"workload_isolation": {
+		"taskset": null,
+		"cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/... (interactive user session, no benchmark cgroup limits)",
+		"rch": false,
+		"bare": true
+	},
+	"tuning_applied": {
+		"status": "not applied",
+		"approved": false,
+		"reason": "Kernel tuning requires sudo and global state change; ask-and-approved required and approval has not been given. Values below are observed read-only state, not applied by this pass.",
+		"governor": "performance",
+		"no_turbo": "n/a (amd_pstate; /sys/devices/system/cpu/cpufreq/boost = 1)",
+		"smt_active": "1",
+		"perf_event_paranoid": "4",
+		"kptr_restrict": "1",
+		"nmi_watchdog": "1",
+		"thp": "madvise",
+		"yama_ptrace_scope": "1"
+	},
+	"cache_state": "warm",
+	"scenario": {
+		"name": "analyze_self_gate",
+		"file_count": 177,
+		"golden_stdout_sha256": "c1d3851a840f105a36621b1447ba5b08431a6df4766235b12581b5d7aae0b980",
+		"exit_code": 0
+	},
+	"notes": "Phase 1/2 artifact only. Calibration: 12 warm hyperfine runs p50 316.2 ms, p95 329.0 ms, max 329.0 ms; peak RSS 202024 KiB. No Phase 3 baseline, sampler, or optimization yet."
+}

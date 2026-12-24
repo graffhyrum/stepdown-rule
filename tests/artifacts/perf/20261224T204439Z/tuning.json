@@ -1,0 +1,61 @@
+{
+	"run_id": "20261224T204439Z",
+	"captured_at_utc": "2026-12-24T20:44:39Z",
+	"status": "not applied",
+	"approval": {
+		"required": true,
+		"granted": false,
+		"note": "Kernel tuning changes global state and requires sudo. Ask-and-approved is required; approval has NOT been given. No sysctl, cpupower, taskset, drop_caches, or sudo command was executed."
+	},
+	"current_state": {
+		"sysctl": {
+			"kernel.perf_event_paranoid": "4",
+			"kernel.kptr_restrict": "1",
+			"kernel.yama.ptrace_scope": "1",
+			"kernel.nmi_watchdog": "1",
+			"vm.swappiness": "10"
+		},
+		"cpu": {
+			"governor": "performance",
+			"smt_active": "1",
+			"smt_control": "on",
+			"amd_pstate_boost": "1",
+			"intel_pstate_no_turbo": "n/a (AMD Zen 4 host; intel_pstate path absent)",
+			"scaling_cur_freq_khz": "5333456"
+		},
+		"memory": {
+			"transparent_hugepage_enabled": "madvise",
+			"mem_available": "20874168 kB"
+		},
+		"storage": {
+			"device": "/dev/nvme1n1p5",
+			"filesystem": "ext4",
+			"mount_options": "rw,relatime,errors=remount-ro",
+			"drop_caches": "not executed"
+		},
+		"isolation": {
+			"taskset": null,
+			"cgroup": null,
+			"rch": false
+		}
+	},
+	"proposed_if_approved": {
+		"kernel.perf_event_paranoid": "-1",
+		"kernel.kptr_restrict": "0",
+		"kernel.yama.ptrace_scope": "0",
+		"kernel.nmi_watchdog": "0",
+		"cpu_governor": "performance (already active)",
+		"amd_pstate_boost": "0 (equivalent of no_turbo=1 on AMD)",
+		"smt_active": "0 (optional PMU and sibling-noise reduction)",
+		"taskset": "optional pin to isolated cores, requires isolcpus boot flag"
+	},
+	"revert_commands": [
+		"sudo sysctl -w kernel.perf_event_paranoid=4",
+		"sudo sysctl -w kernel.kptr_restrict=1",
+		"sudo sysctl -w kernel.yama.ptrace_scope=1",
+		"sudo sysctl -w kernel.nmi_watchdog=1",
+		"echo 1 | sudo tee /sys/devices/system/cpu/cpufreq/boost",
+		"echo on | sudo tee /sys/devices/system/cpu/smt/control"
+	],
+	"comparison_boundary": "Any future run that changes any current_state value (especially governor, no_turbo/boost, SMT, perf_event_paranoid) invalidates same-host A/B comparison with this run."
+}
