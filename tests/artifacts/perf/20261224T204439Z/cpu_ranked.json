@@ -1,0 +1,838 @@
+{
+	"scenario": "analyze_self_gate",
+	"run_id": "20261224T204439Z",
+	"tool": "bun --cpu-prof --cpu-prof-interval=100 --cpu-prof-md",
+	"fingerprint_source": "tests/artifacts/perf/20261224T204439Z/fingerprint.json",
+	"baseline_profile": {
+		"samples": 1501,
+		"profiledDurationMs": 417.75,
+		"wallDurationMsIncludingTimeUtility": 480,
+		"percentageBasis": "timeDelta-weighted samples",
+		"topSelf": [
+			{
+				"key": " | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:15",
+				"short": "(anonymous) (typescript.js:16)",
+				"samples": 126,
+				"us": 77221,
+				"pct": 18.5
+			},
+			{
+				"key": "keys | ",
+				"short": "keys ([native])",
+				"samples": 11,
+				"us": 47433,
+				"pct": 11.4
+			},
+			{
+				"key": "anonymous | ",
+				"short": "anonymous ([native])",
+				"samples": 14,
+				"us": 23435,
+				"pct": 5.6
+			},
+			{
+				"key": "visitForFunctionExtraction | file:///home/graff/projects/stepdown-rule/src/engine/graph/function-extraction.ts:12",
+				"short": "visitForFunctionExtraction (function-extraction.ts:13)",
+				"samples": 56,
+				"us": 9730,
+				"pct": 2.3
+			},
+			{
+				"key": "createPrinter | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:121739",
+				"short": "createPrinter (typescript.js:121740)",
+				"samples": 4,
+				"us": 8382,
+				"pct": 2
+			},
+			{
+				"key": "createBasePropertyAccessExpression | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:26593",
+				"short": "createBasePropertyAccessExpression (typescript.js:26594)",
+				"samples": 20,
+				"us": 8184,
+				"pct": 2
+			},
+			{
+				"key": "scanIdentifier | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:13285",
+				"short": "scanIdentifier (typescript.js:13286)",
+				"samples": 33,
+				"us": 6570,
+				"pct": 1.6
+			},
+			{
+				"key": "Function | ",
+				"short": "Function ([native])",
+				"samples": 36,
+				"us": 6166,
+				"pct": 1.5
+			},
+			{
+				"key": "scan | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:12799",
+				"short": "scan (typescript.js:12800)",
+				"samples": 23,
+				"us": 5688,
+				"pct": 1.4
+			},
+			{
+				"key": "repeat | ",
+				"short": "repeat ([native])",
+				"samples": 22,
+				"us": 5406,
+				"pct": 1.3
+			},
+			{
+				"key": "BaseNode | file:///home/graff/projects/stepdown-rule/node_modules/@ark/schema/out/node.js:24",
+				"short": "BaseNode (node.js:25)",
+				"samples": 27,
+				"us": 4725,
+				"pct": 1.1
+			},
+			{
+				"key": "anonymous | :0",
+				"short": "anonymous ([native]:1)",
+				"samples": 26,
+				"us": 4601,
+				"pct": 1.1
+			},
+			{
+				"key": "write | file:///home/graff/projects/stepdown-rule/node_modules/@ark/schema/out/shared/compile.js:73",
+				"short": "write (compile.js:74)",
+				"samples": 24,
+				"us": 4133,
+				"pct": 1
+			},
+			{
+				"key": "entries | ",
+				"short": "entries ([native])",
+				"samples": 13,
+				"us": 3652,
+				"pct": 0.9
+			},
+			{
+				"key": "node:path | node:path:0",
+				"short": "node:path (node:path:1)",
+				"samples": 1,
+				"us": 3367,
+				"pct": 0.8
+			},
+			{
+				"key": "Callable | file:///home/graff/projects/stepdown-rule/node_modules/@ark/util/out/functions.js:32",
+				"short": "Callable (functions.js:33)",
+				"samples": 18,
+				"us": 3357,
+				"pct": 0.8
+			},
+			{
+				"key": "gatherPossibleChildren | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:33109",
+				"short": "gatherPossibleChildren (typescript.js:33110)",
+				"samples": 18,
+				"us": 3165,
+				"pct": 0.8
+			},
+			{
+				"key": "getIdentifierToken | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:12740",
+				"short": "getIdentifierToken (typescript.js:12741)",
+				"samples": 17,
+				"us": 3028,
+				"pct": 0.7
+			},
+			{
+				"key": "createNodeArray | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:25593",
+				"short": "createNodeArray (typescript.js:25594)",
+				"samples": 12,
+				"us": 2888,
+				"pct": 0.7
+			},
+			{
+				"key": "parseVariableDeclarationList | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:38111",
+				"short": "parseVariableDeclarationList (typescript.js:38112)",
+				"samples": 3,
+				"us": 2303,
+				"pct": 0.6
+			},
+			{
+				"key": "executeContractRun | file:///home/graff/projects/stepdown-rule/src/file-contract/run/contract-execute.ts:29",
+				"short": "executeContractRun (contract-execute.ts:30)",
+				"samples": 1,
+				"us": 2054,
+				"pct": 0.5
+			},
+			{
+				"key": "visit | file:///home/graff/projects/stepdown-rule/src/engine/graph/ast/call-graph.ts:153",
+				"short": "visit (call-graph.ts:154)",
+				"samples": 12,
+				"us": 2046,
+				"pct": 0.5
+			},
+			{
+				"key": "visitForNestedViolations | file:///home/graff/projects/stepdown-rule/src/engine/rules/nested/violation-detector.ts:37",
+				"short": "visitForNestedViolations (violation-detector.ts:38)",
+				"samples": 10,
+				"us": 1921,
+				"pct": 0.5
+			},
+			{
+				"key": " | file:///home/graff/projects/stepdown-rule/node_modules/@ark/schema/out/node.js:0",
+				"short": "(anonymous) (node.js:1)",
+				"samples": 11,
+				"us": 1917,
+				"pct": 0.5
+			},
+			{
+				"key": "NodeObject | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:152478",
+				"short": "NodeObject (typescript.js:152479)",
+				"samples": 6,
+				"us": 1853,
+				"pct": 0.4
+			}
+		],
+		"topTotal": [
+			{
+				"key": "(root) | ",
+				"short": "(root) ([native])",
+				"samples": 1501,
+				"us": 417753,
+				"pct": 100
+			},
+			{
+				"key": " | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:15",
+				"short": "(anonymous) (typescript.js:16)",
+				"samples": 189,
+				"us": 133789,
+				"pct": 32
+			},
+			{
+				"key": " | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:0",
+				"short": "(anonymous) (typescript.js:1)",
+				"samples": 189,
+				"us": 133789,
+				"pct": 32
+			},
+			{
+				"key": "parseFile | file:///home/graff/projects/stepdown-rule/src/services/FileService.ts:33",
+				"short": "parseFile (FileService.ts:34)",
+				"samples": 510,
+				"us": 103164,
+				"pct": 24.7
+			},
+			{
+				"key": "parseContent | file:///home/graff/projects/stepdown-rule/src/services/file-service-common.ts:9",
+				"short": "parseContent (file-service-common.ts:10)",
+				"samples": 506,
+				"us": 102444,
+				"pct": 24.5
+			},
+			{
+				"key": "createSourceFile | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:33120",
+				"short": "createSourceFile (typescript.js:33121)",
+				"samples": 505,
+				"us": 102275,
+				"pct": 24.5
+			},
+			{
+				"key": "parseSourceFile | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:33296",
+				"short": "parseSourceFile (typescript.js:33297)",
+				"samples": 504,
+				"us": 102092,
+				"pct": 24.4
+			},
+			{
+				"key": "parseSourceFileWorker | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:33485",
+				"short": "parseSourceFileWorker (typescript.js:33486)",
+				"samples": 498,
+				"us": 101080,
+				"pct": 24.2
+			},
+			{
+				"key": "parseList | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:34451",
+				"short": "parseList (typescript.js:34452)",
+				"samples": 420,
+				"us": 86010,
+				"pct": 20.6
+			},
+			{
+				"key": "parseDelimitedList | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:34710",
+				"short": "parseDelimitedList (typescript.js:34711)",
+				"samples": 265,
+				"us": 55082,
+				"pct": 13.2
+			},
+			{
+				"key": "parseBlock | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:37348",
+				"short": "parseBlock (typescript.js:37349)",
+				"samples": 267,
+				"us": 53999,
+				"pct": 12.9
+			},
+			{
+				"key": "parseFunctionBlock | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:37372",
+				"short": "parseFunctionBlock (typescript.js:37373)",
+				"samples": 265,
+				"us": 53639,
+				"pct": 12.8
+			},
+			{
+				"key": "parseAssignmentExpressionOrHigher | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:36049",
+				"short": "parseAssignmentExpressionOrHigher (typescript.js:36050)",
+				"samples": 252,
+				"us": 52854,
+				"pct": 12.7
+			},
+			{
+				"key": "parseUnaryExpressionOrHigher | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:36466",
+				"short": "parseUnaryExpressionOrHigher (typescript.js:36467)",
+				"samples": 238,
+				"us": 50399,
+				"pct": 12.1
+			},
+			{
+				"key": "parseBinaryExpressionOrHigher | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:36389",
+				"short": "parseBinaryExpressionOrHigher (typescript.js:36390)",
+				"samples": 238,
+				"us": 50399,
+				"pct": 12.1
+			},
+			{
+				"key": "parseUpdateExpression | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:36543",
+				"short": "parseUpdateExpression (typescript.js:36544)",
+				"samples": 236,
+				"us": 50073,
+				"pct": 12
+			},
+			{
+				"key": "keys | ",
+				"short": "keys ([native])",
+				"samples": 11,
+				"us": 47433,
+				"pct": 11.4
+			},
+			{
+				"key": "parseFunctionDeclaration | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:38163",
+				"short": "parseFunctionDeclaration (typescript.js:38164)",
+				"samples": 206,
+				"us": 43095,
+				"pct": 10.3
+			},
+			{
+				"key": "export | file:///home/graff/projects/stepdown-rule/node_modules/@ark/schema/out/scope.js:320",
+				"short": "export (scope.js:321)",
+				"samples": 226,
+				"us": 41580,
+				"pct": 10
+			},
+			{
+				"key": "parseCallExpressionRest | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:37055",
+				"short": "parseCallExpressionRest (typescript.js:37056)",
+				"samples": 180,
+				"us": 38504,
+				"pct": 9.2
+			},
+			{
+				"key": "processOneFile | file:///home/graff/projects/stepdown-rule/src/engine/pipeline.ts:96",
+				"short": "processOneFile (pipeline.ts:97)",
+				"samples": 194,
+				"us": 34593,
+				"pct": 8.3
+			},
+			{
+				"key": "parseVariableDeclarationList | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:38111",
+				"short": "parseVariableDeclarationList (typescript.js:38112)",
+				"samples": 146,
+				"us": 33845,
+				"pct": 8.1
+			},
+			{
+				"key": "parseVariableStatement | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:38154",
+				"short": "parseVariableStatement (typescript.js:38155)",
+				"samples": 145,
+				"us": 33699,
+				"pct": 8.1
+			},
+			{
+				"key": "analyzeWithRules | file:///home/graff/projects/stepdown-rule/src/engine/analyzer.ts:19",
+				"short": "analyzeWithRules (analyzer.ts:20)",
+				"samples": 185,
+				"us": 32993,
+				"pct": 7.9
+			},
+			{
+				"key": "parseExpression | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:36015",
+				"short": "parseExpression (typescript.js:36016)",
+				"samples": 169,
+				"us": 32325,
+				"pct": 7.7
+			}
+		],
+		"selfByCategory": [
+			{
+				"name": "typescript_parser_ast",
+				"us": 126775,
+				"pct": 30.3
+			},
+			{
+				"name": "bun_runtime_native",
+				"us": 115385,
+				"pct": 27.6
+			},
+			{
+				"name": "typescript_module_init",
+				"us": 77221,
+				"pct": 18.5
+			},
+			{
+				"name": "arktype_schema",
+				"us": 56010,
+				"pct": 13.4
+			},
+			{
+				"name": "project_src",
+				"us": 29015,
+				"pct": 6.9
+			},
+			{
+				"name": "other_node_modules",
+				"us": 13347,
+				"pct": 3.2
+			}
+		]
+	},
+	"instrumented_profile": {
+		"samples": 1435,
+		"profiledDurationMs": 400.46,
+		"sinkDurationMs": 303,
+		"traceToCpuOffsetUs": 145811,
+		"sentinelFrameSampleCounts": {
+			"_profile_span_parseContent": 487,
+			"_profile_span_pipeline_run": 4,
+			"_profile_span_detectCircularDependencies": 3,
+			"_profile_build_rule_context": 1,
+			"_profile_span_extractFunctions": 1,
+			"_profile_span_callGraphToDependencyMap": 1
+		},
+		"stageWindows": [
+			{
+				"name": "startup_to_sink_init",
+				"startUs": 0,
+				"endUs": 145811,
+				"startMs": 0,
+				"endMs": 145.81,
+				"samples": 200,
+				"sharePct": 36.4,
+				"selfUs": 145773,
+				"topSelf": [
+					{
+						"key": " | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:15",
+						"short": "(anonymous) (typescript.js:16)",
+						"samples": 99,
+						"us": 71070,
+						"pct": 48.8
+					},
+					{
+						"key": " | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:167452",
+						"short": "(anonymous) (typescript.js:167453)",
+						"samples": 10,
+						"us": 45930,
+						"pct": 31.5
+					},
+					{
+						"key": "anonymous | ",
+						"short": "anonymous ([native])",
+						"samples": 18,
+						"us": 8066,
+						"pct": 5.5
+					},
+					{
+						"key": "createPrivateSymbol | ",
+						"short": "createPrivateSymbol ([native])",
+						"samples": 1,
+						"us": 7178,
+						"pct": 4.9
+					},
+					{
+						"key": "prepareConvertersForEnumLikeCompilerOptions | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:190175",
+						"short": "prepareConvertersForEnumLikeCompilerOptions (typescript.js:190176)",
+						"samples": 1,
+						"us": 816,
+						"pct": 0.6
+					},
+					{
+						"key": "createNodeFactory | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:24933",
+						"short": "createNodeFactory (typescript.js:24934)",
+						"samples": 4,
+						"us": 698,
+						"pct": 0.5
+					},
+					{
+						"key": "importModule | ",
+						"short": "importModule ([native])",
+						"samples": 1,
+						"us": 542,
+						"pct": 0.4
+					},
+					{
+						"key": "createPrinter | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:121739",
+						"short": "createPrinter (typescript.js:121740)",
+						"samples": 3,
+						"us": 522,
+						"pct": 0.4
+					},
+					{
+						"key": "__export | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:21",
+						"short": "__export (typescript.js:22)",
+						"samples": 3,
+						"us": 521,
+						"pct": 0.4
+					},
+					{
+						"key": "multiMapAdd | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:3176",
+						"short": "multiMapAdd (typescript.js:3177)",
+						"samples": 2,
+						"us": 364,
+						"pct": 0.2
+					}
+				]
+			},
+			{
+				"name": "sink_init_to_resolve_files",
+				"startUs": 145811,
+				"endUs": 240802.149,
+				"startMs": 145.81,
+				"endMs": 240.8,
+				"samples": 431,
+				"sharePct": 23.7,
+				"selfUs": 94791,
+				"topSelf": [
+					{
+						"key": "anonymous | ",
+						"short": "anonymous ([native])",
+						"samples": 2,
+						"us": 9417,
+						"pct": 9.9
+					},
+					{
+						"key": "Function | ",
+						"short": "Function ([native])",
+						"samples": 36,
+						"us": 6232,
+						"pct": 6.6
+					},
+					{
+						"key": "BaseNode | file:///home/graff/projects/stepdown-rule/node_modules/@ark/schema/out/node.js:24",
+						"short": "BaseNode (node.js:25)",
+						"samples": 29,
+						"us": 5055,
+						"pct": 5.3
+					},
+					{
+						"key": "(module) | file:///home/graff/projects/stepdown-rule/node_modules/commander/lib/help.js:0",
+						"short": "(module) (help.js:1)",
+						"samples": 1,
+						"us": 4004,
+						"pct": 4.2
+					},
+					{
+						"key": "anonymous | :0",
+						"short": "anonymous ([native]:1)",
+						"samples": 21,
+						"us": 3648,
+						"pct": 3.8
+					},
+					{
+						"key": "filter | :0",
+						"short": "filter ([native]:1)",
+						"samples": 10,
+						"us": 3120,
+						"pct": 3.3
+					},
+					{
+						"key": "defineColorAlias | internal:util/inspect:425",
+						"short": "defineColorAlias (inspect:426)",
+						"samples": 9,
+						"us": 2743,
+						"pct": 2.9
+					},
+					{
+						"key": "write | file:///home/graff/projects/stepdown-rule/node_modules/@ark/schema/out/shared/compile.js:73",
+						"short": "write (compile.js:74)",
+						"samples": 15,
+						"us": 2578,
+						"pct": 2.7
+					},
+					{
+						"key": "Callable | file:///home/graff/projects/stepdown-rule/node_modules/@ark/util/out/functions.js:32",
+						"short": "Callable (functions.js:33)",
+						"samples": 13,
+						"us": 2437,
+						"pct": 2.6
+					},
+					{
+						"key": " | file:///home/graff/projects/stepdown-rule/node_modules/@ark/schema/out/node.js:0",
+						"short": "(anonymous) (node.js:1)",
+						"samples": 12,
+						"us": 2152,
+						"pct": 2.3
+					}
+				]
+			},
+			{
+				"name": "resolve_files",
+				"startUs": 240802.149,
+				"endUs": 255001.73,
+				"startMs": 240.8,
+				"endMs": 255,
+				"samples": 81,
+				"sharePct": 3.6,
+				"selfUs": 14365,
+				"topSelf": [
+					{
+						"key": " | file:///home/graff/projects/stepdown-rule/node_modules/glob/dist/esm/index.min.js:0",
+						"short": "(anonymous) (index.min.js:1)",
+						"samples": 4,
+						"us": 725,
+						"pct": 5
+					},
+					{
+						"key": "#X | file:///home/graff/projects/stepdown-rule/node_modules/glob/dist/esm/index.min.js:1",
+						"short": "#X (index.min.js:2)",
+						"samples": 2,
+						"us": 534,
+						"pct": 3.7
+					},
+					{
+						"key": " | file:///home/graff/projects/stepdown-rule/node_modules/glob/dist/esm/index.min.js:1",
+						"short": "(anonymous) (index.min.js:2)",
+						"samples": 3,
+						"us": 495,
+						"pct": 3.4
+					},
+					{
+						"key": "walkCB2 | file:///home/graff/projects/stepdown-rule/node_modules/glob/dist/esm/index.min.js:1",
+						"short": "walkCB2 (index.min.js:2)",
+						"samples": 3,
+						"us": 473,
+						"pct": 3.3
+					},
+					{
+						"key": "readdirCached | file:///home/graff/projects/stepdown-rule/node_modules/glob/dist/esm/index.min.js:1",
+						"short": "readdirCached (index.min.js:2)",
+						"samples": 2,
+						"us": 398,
+						"pct": 2.8
+					},
+					{
+						"key": "#x | file:///home/graff/projects/stepdown-rule/node_modules/glob/dist/esm/index.min.js:1",
+						"short": "#x (index.min.js:2)",
+						"samples": 2,
+						"us": 385,
+						"pct": 2.7
+					},
+					{
+						"key": "R | file:///home/graff/projects/stepdown-rule/node_modules/glob/dist/esm/index.min.js:1",
+						"short": "R (index.min.js:2)",
+						"samples": 2,
+						"us": 382,
+						"pct": 2.7
+					},
+					{
+						"key": "match | file:///home/graff/projects/stepdown-rule/node_modules/glob/dist/esm/index.min.js:1",
+						"short": "match (index.min.js:2)",
+						"samples": 2,
+						"us": 363,
+						"pct": 2.5
+					},
+					{
+						"key": "#p | file:///home/graff/projects/stepdown-rule/node_modules/glob/dist/esm/index.min.js:1",
+						"short": "#p (index.min.js:2)",
+						"samples": 2,
+						"us": 359,
+						"pct": 2.5
+					},
+					{
+						"key": "#z | file:///home/graff/projects/stepdown-rule/node_modules/glob/dist/esm/index.min.js:1",
+						"short": "#z (index.min.js:2)",
+						"samples": 2,
+						"us": 343,
+						"pct": 2.4
+					}
+				]
+			},
+			{
+				"name": "gap_before_pipeline",
+				"startUs": 255001.73,
+				"endUs": 258421.51,
+				"startMs": 255,
+				"endMs": 258.42,
+				"samples": 7,
+				"sharePct": 0.9,
+				"selfUs": 3416,
+				"topSelf": [
+					{
+						"key": "executeContractRun | file:///home/graff/projects/stepdown-rule/src/file-contract/run/contract-execute.ts:29",
+						"short": "executeContractRun (contract-execute.ts:30)",
+						"samples": 1,
+						"us": 1398,
+						"pct": 40.9
+					},
+					{
+						"key": "access | ",
+						"short": "access ([native])",
+						"samples": 2,
+						"us": 1351,
+						"pct": 39.5
+					},
+					{
+						"key": "readBaselineFile | file:///home/graff/projects/stepdown-rule/src/file-contract/baseline/io.ts:26",
+						"short": "readBaselineFile (io.ts:27)",
+						"samples": 1,
+						"us": 170,
+						"pct": 5
+					},
+					{
+						"key": "filterScopedKeys | file:///home/graff/projects/stepdown-rule/src/file-contract/scan/selection.ts:86",
+						"short": "filterScopedKeys (selection.ts:87)",
+						"samples": 1,
+						"us": 169,
+						"pct": 4.9
+					},
+					{
+						"key": "run | file:///home/graff/projects/stepdown-rule/src/engine/pipeline.ts:55",
+						"short": "run (pipeline.ts:56)",
+						"samples": 1,
+						"us": 167,
+						"pct": 4.9
+					},
+					{
+						"key": "analyzeOrFix | file:///home/graff/projects/stepdown-rule/src/file-contract/run/contract-execute.ts:112",
+						"short": "analyzeOrFix (contract-execute.ts:113)",
+						"samples": 1,
+						"us": 161,
+						"pct": 4.7
+					}
+				]
+			},
+			{
+				"name": "pipeline.run",
+				"startUs": 258421.51,
+				"endUs": 399653.89300000004,
+				"startMs": 258.42,
+				"endMs": 399.65,
+				"samples": 712,
+				"sharePct": 35.3,
+				"selfUs": 141227,
+				"topSelf": [
+					{
+						"key": "visitForFunctionExtraction | file:///home/graff/projects/stepdown-rule/src/engine/graph/function-extraction.ts:12",
+						"short": "visitForFunctionExtraction (function-extraction.ts:13)",
+						"samples": 41,
+						"us": 9903,
+						"pct": 7
+					},
+					{
+						"key": "syntheticAnonymousParent | file:///home/graff/projects/stepdown-rule/src/engine/rules/nested/violation-detector.ts:70",
+						"short": "syntheticAnonymousParent (violation-detector.ts:71)",
+						"samples": 35,
+						"us": 6241,
+						"pct": 4.4
+					},
+					{
+						"key": "getIdentifierToken | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:12740",
+						"short": "getIdentifierToken (typescript.js:12741)",
+						"samples": 24,
+						"us": 4601,
+						"pct": 3.3
+					},
+					{
+						"key": "visitForNestedViolations | file:///home/graff/projects/stepdown-rule/src/engine/rules/nested/violation-detector.ts:37",
+						"short": "visitForNestedViolations (violation-detector.ts:38)",
+						"samples": 21,
+						"us": 4330,
+						"pct": 3.1
+					},
+					{
+						"key": "NodeObject | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:152478",
+						"short": "NodeObject (typescript.js:152479)",
+						"samples": 14,
+						"us": 3764,
+						"pct": 2.7
+					},
+					{
+						"key": "scan | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:12799",
+						"short": "scan (typescript.js:12800)",
+						"samples": 19,
+						"us": 3336,
+						"pct": 2.4
+					},
+					{
+						"key": "scanIdentifier | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:13285",
+						"short": "scanIdentifier (typescript.js:13286)",
+						"samples": 13,
+						"us": 2995,
+						"pct": 2.1
+					},
+					{
+						"key": "parseDelimitedList | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:34710",
+						"short": "parseDelimitedList (typescript.js:34711)",
+						"samples": 13,
+						"us": 2771,
+						"pct": 2
+					},
+					{
+						"key": "gatherPossibleChildren | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:33109",
+						"short": "gatherPossibleChildren (typescript.js:33110)",
+						"samples": 14,
+						"us": 2452,
+						"pct": 1.7
+					},
+					{
+						"key": "finishNode | file:///home/graff/projects/stepdown-rule/node_modules/typescript/lib/typescript.js:34060",
+						"short": "finishNode (typescript.js:34061)",
+						"samples": 11,
+						"us": 2229,
+						"pct": 1.6
+					}
+				]
+			},
+			{
+				"name": "post_pipeline_profiled_tail",
+				"startUs": 399653.89300000004,
+				"endUs": 400458,
+				"startMs": 399.65,
+				"endMs": 400.46,
+				"samples": 3,
+				"sharePct": 0.2,
+				"selfUs": 627,
+				"topSelf": [
+					{
+						"key": " | file:///home/graff/projects/stepdown-rule/src/file-contract/report/evaluate.ts:81",
+						"short": "(anonymous) (evaluate.ts:82)",
+						"samples": 1,
+						"us": 249,
+						"pct": 39.7
+					},
+					{
+						"key": "buildQualityReport | file:///home/graff/projects/stepdown-rule/src/file-contract/report/quality-report.ts:4",
+						"short": "buildQualityReport (quality-report.ts:5)",
+						"samples": 1,
+						"us": 193,
+						"pct": 30.8
+					},
+					{
+						"key": "emitLegacyOutput | file:///home/graff/projects/stepdown-rule/src/file-contract/run/contract-execute.ts:246",
+						"short": "emitLegacyOutput (contract-execute.ts:247)",
+						"samples": 1,
+						"us": 185,
+						"pct": 29.5
+					}
+				]
+			}
+		]
+	},
+	"pass3_span_wall_attribution": {
+		"baseline_p95_wall_ms": 332.451,
+		"pass3_sink_init_to_exit_ms": 219,
+		"pre_sink_init_ms_estimate": 113.45100000000002,
+		"trace_sink_init_to_resolve_files_ms": 94.99,
+		"resolve_files_ms": 14.2,
+		"trace_gap_before_pipeline_ms": 3.42,
+		"pipeline_run_ms": 141.232
+	}
+}
