@@ -2,11 +2,23 @@ namespace ps
 
 pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys.Env } fails { std.sys.IoError, Malformed } {
     let args = std.os.args()
+    if args.contains("doctor") {
+        return ps.cli_doctor(args)
+    }
     if args.len() > 0u64 {
         if args[0] == "fix" {
             return ps.cli_fix(args)?
         }
-        if args[0] == "analyze" || args[0].starts_with("-") {
+        let isReport = false
+        for arg in args {
+            if arg.starts_with("--report") || arg.starts_with("--baseline") || arg == "--seed" || arg == "--update-baseline" {
+                isReport = true
+            }
+        }
+        if isReport {
+            return ps.cli_report(args)
+        }
+        if args[0] == "analyze" || args[0] == "agents" || args[0].starts_with("-") {
             return ps.cli_analyze(args)
         }
     }
