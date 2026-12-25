@@ -1,0 +1,1047 @@
+namespace ps
+
+pub struct CliArgs {
+    pub format: str
+    pub json: bool
+    pub verbose: bool
+    pub configPath: str
+    pub rules: Option<str>
+    pub ignores: Vec<str>
+    pub hasIgnore: bool
+    pub files: Vec<str>
+    pub filesFrom: Option<str>
+    pub renamesFrom: Option<str>
+    pub patterns: Vec<str>
+    pub analysis: bool
+}
+
+pub struct FnRec {
+    pub name: str
+    pub kind: str
+    pub pos: u32
+    pub end_pos: u32
+    pub line: u64
+    pub column: u64
+    pub is_exported: bool
+    pub parent: str
+    pub hoisted: bool
+}
+
+pub struct CallRec {
+    pub name: str
+    pub line: u64
+    pub column: u64
+    pub pos: u32
+    pub caller: str
+}
+
+pub struct BodyScope {
+    pub start: u32
+    pub len: u32
+    pub parentInfo: OutFunctionInfo
+}
+
+pub fn ps.cli_error_exit(code: str) -> u64 {
+    if code == "CONFIG_ERROR" { return 4u64 }
+    if code == "NO_FILES" { return 3u64 }
+    if code == "USAGE" { return 2u64 }
+    5u64
+}
+
+pub fn ps.parse_cli_args(args: Vec<str>) -> CliArgs {
+    let parsed = CliArgs {
+        format: "human",
+        json: false,
+        verbose: false,
+        configPath: ".stepdownrc.json",
+        rules: .None,
+        ignores: [],
+        hasIgnore: false,
+        files: [],
+        filesFrom: .None,
+        renamesFrom: .None,
+        patterns: [],
+        analysis: true
+    }
+    let i: u64 = 0u64
+    if args.len() > 0u64 && args[0] == "analyze" {
+        i = 1u64
+    }
+    while i < args.len() {
+        let a = args[i]
+        if a == "--json" {
+            parsed.json = true
+            i += 1u64
+            continue
+        }
+        if a == "-v" || a == "--verbose" {
+            parsed.verbose = true
+            i += 1u64
+            continue
+        }
+        if a == "--format" && i + 1u64 < args.len() {
+            parsed.format = args[i + 1u64].clone()
+            i += 2u64
+            continue
+        }
+        if a == "--config" && i + 1u64 < args.len() {
+            parsed.configPath = args[i + 1u64].clone()
+            i += 2u64
+            continue
+        }
+        if a == "--rules" && i + 1u64 < args.len() {
+            parsed.rules = .Some(args[i + 1u64].clone())
+            i += 2u64
+            continue
+        }
+        if a == "--files" && i + 1u64 < args.len() {
+            parsed.files.push(args[i + 1u64].clone())
+            i += 2u64
+            continue
+        }
+        if a == "--files-from" && i + 1u64 < args.len() {
+            parsed.filesFrom = .Some(args[i + 1u64].clone())
+            i += 2u64
+            continue
+        }
+        if a == "--renames-from" && i + 1u64 < args.len() {
+            parsed.renamesFrom = .Some(args[i + 1u64].clone())
+            i += 2u64
+            continue
+        }
+        if a == "--ignore" {
+            parsed.hasIgnore = true
+            i += 1u64
+            while i < args.len() && !args[i].starts_with("-") {
+                parsed.ignores.push(args[i].clone())
+                i += 1u64
+            }
+            continue
+        }
+        if a == "--" {
+            i += 1u64
+            while i < args.len() {
+                parsed.patterns.push(args[i].clone())
+                i += 1u64
+            }
+            break
+        }
+        if a.starts_with("-") {
+            parsed.analysis = false
+            i += 1u64
+            continue
+        }
+        parsed.patterns.push(a.clone())
+        i += 1u64
+    }
+    parsed
+}
+
+pub fn ps.resolve_format(args: CliArgs) -> str {
+    if args.format != "human" {
+        return args.format.clone()
+    }
+    if args.json {
+        return "json"
+    }
+    "human"
+}
+
+pub fn ps.utf16_units(js: str, lo: u64, hi: u64) -> u64 {
+    let n: u64 = 0u64
+    let i = lo
+    while i < hi && i < js.len() {
+        let b = js.byte(i)
+        if b >= 240u8 {
+            n += 2u64
+        } else if (b & 192u8) != 128u8 {
+            n += 1u64
+        }
+        i += 1u64
+    }
+    n
+}
+
+pub fn ps.line_col_of(pos: u32, js: str) -> (u64, u64) {
+    let limit: u64 = if pos.to_u64() > js.len() { js.len() } else { pos.to_u64() }
+    let line: u64 = 1u64
+    let lineStart: u64 = 0u64
+    let i: u64 = 0u64
+    while i < limit {
+        if js.byte(i) == 10u8 {
+            line += 1u64
+            lineStart = i + 1u64
+        }
+        i += 1u64
+    }
+    (line, 1u64 + ps.utf16_units(js, lineStart, limit))
+}
+
+pub fn ps.line_of(pos: u32, js: str) -> u64 {
+    let (line, _) = ps.line_col_of(pos, js)
+    line
+}
+
+pub fn ps.trim_end_pos(pos: u32, js: str) -> u32 {
+    let end: u64 = if pos.to_u64() > js.len() { js.len() } else { pos.to_u64() }
+    while end > 0u64 {
+        let b = js.byte(end - 1u64)
+        if b == 10u8 || b == 13u8 || b == 32u8 || b == 9u8 {
+            end -= 1u64
+        } else {
+            break
+        }
+    }
+    end.to_u32()
+}
+
+pub fn ps.first_brace_after(start: u32, js: str) -> u32 {
+    let i = start.to_u64()
+    while i < js.len() {
+        if js.byte(i) == 125u8 {
+            return (i + 1u64).to_u32()
+        }
+        i += 1u64
+    }
+    start
+}
+
+pub fn ps.func_end_pos(s: StmtNode, ar: AstArena, js: str) -> u32 {
+    if s.d == 0u32 {
+        let i = s.pos.to_u64()
+        while i < js.len() && js.byte(i) != 123u8 {
+            i += 1u64
+        }
+        return ps.first_brace_after((i + 1u64).to_u32(), js)
+    }
+    let lastId = ar.id_pool[(s.c + s.d - 1u32).to_u64()]
+    let last = ar.stmts[lastId.to_u64()]
+    let start = if last.kind == STMT_VAR {
+        ps.var_end_pos(last, js)
+    } else {
+        ps.trim_end_pos(last.end_pos, js)
+    }
+    if start.to_u64() < js.len() && js.byte(start.to_u64()) == 125u8 {
+        start += 1u32
+    }
+    ps.first_brace_after(start, js)
+}
+
+pub fn ps.var_end_pos(s: StmtNode, js: str) -> u32 {
+    let trimmed = ps.trim_end_pos(s.end_pos, js)
+    let i: u64 = trimmed.to_u64()
+    while i < js.len() && (js.byte(i) == 32u8 || js.byte(i) == 9u8) {
+        i += 1u64
+    }
+    if i < js.len() && js.byte(i) == 59u8 {
+        return (i + 1u64).to_u32()
+    }
+    trimmed
+}
+
+pub fn ps.make_info(f: FnRec) -> OutFunctionInfo {
+    let parent: Option<str> = if f.parent.len() == 0u64 { .None } else { .Some(f.parent.clone()) }
+    OutFunctionInfo {
+        name: f.name.clone(),
+        kind: f.kind.clone(),
+        position: OutPosition {
+            line: f.line,
+            column: f.column,
+            start: f.pos.to_u64(),
+            end: f.end_pos.to_u64()
+        },
+        isExported: f.is_exported,
+        parentFunction: parent
+    }
+}
+
+pub fn ps.container_of(pos: u32, fns: Vec<FnRec>) -> str {
+    let bestStart: u32 = 0u32
+    let best: str = ""
+    for f in fns {
+        if pos >= f.pos && pos < f.end_pos && f.pos > bestStart {
+            bestStart = f.pos
+            best = f.name.clone()
+        }
+    }
+    best
+}
+
+pub fn ps.collect_stmts(
+    ar: AstArena,
+    js: str,
+    start: u32,
+    len: u32,
+    parent: str,
+    mut out: Vec<FnRec>
+) {
+    if len == 0u32 {
+        return
+    }
+    let i: u32 = start
+    let end: u32 = start + len
+    while i < end {
+        let sid = ar.id_pool[i.to_u64()]
+        if sid != AST_NONE {
+            ps.collect_one_stmt(ar, js, ar.stmts[sid.to_u64()], parent, false, ar.stmts[sid.to_u64()].pos, mut out)
+        }
+        i += 1u32
+    }
+}
+
+pub fn ps.collect_one_stmt(
+    ar: AstArena,
+    js: str,
+    s: StmtNode,
+    parent: str,
+    exported: bool,
+    declPos: u32,
+    mut out: Vec<FnRec>
+) {
+    if s.kind == STMT_EXPORT && s.sub_kind == 0u8 && s.a != AST_NONE {
+        ps.collect_one_stmt(ar, js, ar.stmts[s.a.to_u64()], parent, true, s.pos, mut out)
+        return
+    }
+    if s.kind == STMT_EXPORT && s.sub_kind == 1u8 && !s.flag_a && s.a != AST_NONE {
+        ps.collect_one_stmt(ar, js, ar.stmts[s.a.to_u64()], parent, true, s.pos, mut out)
+        return
+    }
+    if s.kind == STMT_FUNC && s.str_val.len() > 0u64 {
+        let (line, column) = ps.line_col_of(declPos, js)
+        let name = s.str_val.clone()
+        out.push(FnRec {
+            name: name.clone(),
+            kind: "declaration",
+            pos: declPos,
+            end_pos: ps.func_end_pos(s, ar, js),
+            line: line,
+            column: column,
+            is_exported: exported,
+            parent: parent.clone(),
+            hoisted: true
+        })
+        ps.collect_stmts(ar, js, s.c, s.d, name, mut out)
+        return
+    }
+    if s.kind == STMT_VAR {
+        let firstName: str = ""
+        let firstInit: u32 = AST_NONE
+        let j: u32 = s.a
+        while j < s.a + s.b {
+            let v = ar.var_decls[j.to_u64()]
+            if v.pat != AST_NONE && ar.pats[v.pat.to_u64()].kind == PAT_IDENT {
+                let name = ar.pats[v.pat.to_u64()].str_val.clone()
+                if name.len() > 0u64 && v.init != AST_NONE {
+                    let init = ar.exprs[v.init.to_u64()]
+                    let kind: str = if init.kind == EXPR_ARROW {
+                        "arrow-function"
+                    } else if init.kind == EXPR_FUNC {
+                        "function-expression"
+                    } else {
+                        ""
+                    }
+                    if kind.len() > 0u64 {
+                        if firstName.len() == 0u64 {
+                            firstName = name.clone()
+                            firstInit = v.init
+                        }
+                        let (line, column) = ps.line_col_of(declPos, js)
+                        out.push(FnRec {
+                            name: name,
+                            kind: kind,
+                            pos: declPos,
+                            end_pos: ps.var_end_pos(s, js),
+                            line: line,
+                            column: column,
+                            is_exported: exported,
+                            parent: parent.clone(),
+                            hoisted: false
+                        })
+                    }
+                }
+            }
+            j += 1u32
+        }
+        if firstName.len() > 0u64 && firstInit != AST_NONE {
+            let init = ar.exprs[firstInit.to_u64()]
+            if (init.kind == EXPR_ARROW && !init.flag_b) || init.kind == EXPR_FUNC {
+                ps.collect_stmts(ar, js, init.c, init.a, firstName, mut out)
+            }
+        }
+        return
+    }
+    if s.kind == STMT_BLOCK {
+        ps.collect_stmts(ar, js, s.a, s.b, parent, mut out)
+        return
+    }
+    if s.kind == STMT_IF {
+        if s.b != AST_NONE {
+            let inner = ar.stmts[s.b.to_u64()]
+            ps.collect_one_stmt(ar, js, inner, parent.clone(), false, inner.pos, mut out)
+        }
+        if s.c != AST_NONE {
+            let inner = ar.stmts[s.c.to_u64()]
+            ps.collect_one_stmt(ar, js, inner, parent, false, inner.pos, mut out)
+        }
+        return
+    }
+    if s.kind == STMT_WHILE || s.kind == STMT_DO_WHILE || s.kind == STMT_FOR
+        || s.kind == STMT_FOR_IN || s.kind == STMT_FOR_OF || s.kind == STMT_LABELED {
+        let body = if s.kind == STMT_FOR || s.kind == STMT_FOR_IN || s.kind == STMT_FOR_OF || s.kind == STMT_LABELED {
+            s.e
+        } else {
+            if s.kind == STMT_WHILE { s.b } else { s.a }
+        }
+        if body != AST_NONE {
+            let inner = ar.stmts[body.to_u64()]
+            ps.collect_one_stmt(ar, js, inner, parent, false, inner.pos, mut out)
+        }
+        return
+    }
+    if s.kind == STMT_TRY {
+        ps.collect_stmts(ar, js, s.a, s.b, parent.clone(), mut out)
+        if s.c != AST_NONE {
+            let inner = ar.stmts[s.c.to_u64()]
+            ps.collect_one_stmt(ar, js, inner, parent.clone(), false, inner.pos, mut out)
+        }
+        if s.flag_b && s.e != AST_NONE {
+            let inner = ar.stmts[s.e.to_u64()]
+            ps.collect_one_stmt(ar, js, inner, parent, false, inner.pos, mut out)
+        }
+        return
+    }
+    if s.kind == STMT_SWITCH {
+        let k: u32 = s.b
+        while k < s.b + s.c {
+            let c = ar.cases[k.to_u64()]
+            ps.collect_stmts(ar, js, c.stmts_start, c.stmts_len, parent.clone(), mut out)
+            k += 1u32
+        }
+        return
+    }
+}
+
+pub fn ps.detect_cycles(
+    callGraph: Map<str, Vec<CallRec>>,
+    names: Vec<str>
+) -> Vec<Vec<str>> {
+    let visited = Set.new<str>()
+    let stack = Set.new<str>()
+    let path: Vec<str> = []
+    let cycles: Vec<Vec<str>> = []
+    for name in names {
+        if !visited.contains(name.clone()) {
+            ps.dfs_cycle(callGraph, name.clone(), mut visited, mut stack, mut path, mut cycles)
+        }
+    }
+    cycles
+}
+
+pub fn ps.dfs_cycle(
+    callGraph: Map<str, Vec<CallRec>>,
+    name: str,
+    mut visited: Set<str>,
+    mut stack: Set<str>,
+    mut path: Vec<str>,
+    mut cycles: Vec<Vec<str>>
+) {
+    if stack.contains(name.clone()) {
+        let start: u64 = 0u64
+        let found = false
+        let k: u64 = 0u64
+        while k < path.len() {
+            if path[k] == name {
+                start = k
+                found = true
+                break
+            }
+            k += 1u64
+        }
+        if found {
+            let cycle = path.slice(start, path.len())
+            cycle.push(name.clone())
+            if cycle.len() > 2u64 {
+                cycles.push(cycle)
+            }
+        }
+        return
+    }
+    if visited.contains(name.clone()) {
+        return
+    }
+    visited.insert(name.clone())
+    stack.insert(name.clone())
+    path.push(name.clone())
+    match callGraph.lookup(name.clone()) {
+        .Some(list) => {
+            for c in list {
+                ps.dfs_cycle(callGraph, c.name.clone(), mut visited, mut stack, mut path, mut cycles)
+            }
+        }
+        .None => {}
+    }
+    let _ = stack.remove(name.clone())
+    let _ = path.pop() catch { NotFound => "" }
+}
+
+pub fn ps.collect_scopes(
+    ar: AstArena,
+    js: str,
+    start: u32,
+    len: u32,
+    parentInfo: OutFunctionInfo,
+    fnByName: Map<str, FnRec>,
+    mut out: Vec<BodyScope>
+) {
+    if len == 0u32 {
+        return
+    }
+    let i: u32 = start
+    let end: u32 = start + len
+    while i < end {
+        let sid = ar.id_pool[i.to_u64()]
+        if sid != AST_NONE {
+            ps.scope_one_stmt(ar, js, ar.stmts[sid.to_u64()], parentInfo.clone(), fnByName, mut out)
+        }
+        i += 1u32
+    }
+}
+
+pub fn ps.scope_one_stmt(
+    ar: AstArena,
+    js: str,
+    s: StmtNode,
+    parentInfo: OutFunctionInfo,
+    fnByName: Map<str, FnRec>,
+    mut out: Vec<BodyScope>
+) {
+    if s.kind == STMT_EXPORT && s.sub_kind == 0u8 && s.a != AST_NONE {
+        ps.scope_one_stmt(ar, js, ar.stmts[s.a.to_u64()], parentInfo, fnByName, mut out)
+        return
+    }
+    if s.kind == STMT_FUNC && s.str_val.len() > 0u64 {
+        match fnByName.lookup(s.str_val.clone()) {
+            .Some(f) => {
+                let info = ps.make_info(f)
+                out.push(BodyScope { start: s.c, len: s.d, parentInfo: info.clone() })
+                ps.collect_scopes(ar, js, s.c, s.d, info, fnByName, mut out)
+            }
+            .None => {}
+        }
+        return
+    }
+    if s.kind == STMT_VAR {
+        let i: u32 = s.a
+        while i < s.a + s.b {
+            let v = ar.var_decls[i.to_u64()]
+            if v.pat != AST_NONE && ar.pats[v.pat.to_u64()].kind == PAT_IDENT {
+                let name = ar.pats[v.pat.to_u64()].str_val.clone()
+                if v.init != AST_NONE {
+                    let init = ar.exprs[v.init.to_u64()]
+                    if (init.kind == EXPR_ARROW || init.kind == EXPR_FUNC) && name.len() > 0u64 {
+                        match fnByName.lookup(name.clone()) {
+                            .Some(f) => {
+                                let info = ps.make_info(f)
+                                if (init.kind == EXPR_ARROW && !init.flag_b) || init.kind == EXPR_FUNC {
+                                    out.push(BodyScope { start: init.c, len: init.a, parentInfo: info.clone() })
+                                    ps.collect_scopes(ar, js, init.c, init.a, info, fnByName, mut out)
+                                }
+                            }
+                            .None => {}
+                        }
+                    }
+                }
+            }
+            i += 1u32
+        }
+        return
+    }
+    if s.kind == STMT_BLOCK {
+        ps.collect_scopes(ar, js, s.a, s.b, parentInfo, fnByName, mut out)
+        return
+    }
+    if s.kind == STMT_IF {
+        if s.b != AST_NONE {
+            ps.scope_one_stmt(ar, js, ar.stmts[s.b.to_u64()], parentInfo.clone(), fnByName, mut out)
+        }
+        if s.c != AST_NONE {
+            ps.scope_one_stmt(ar, js, ar.stmts[s.c.to_u64()], parentInfo, fnByName, mut out)
+        }
+        return
+    }
+    if s.kind == STMT_WHILE || s.kind == STMT_DO_WHILE || s.kind == STMT_FOR
+        || s.kind == STMT_FOR_IN || s.kind == STMT_FOR_OF || s.kind == STMT_LABELED {
+        let body = if s.kind == STMT_FOR || s.kind == STMT_FOR_IN || s.kind == STMT_FOR_OF || s.kind == STMT_LABELED {
+            s.e
+        } else {
+            if s.kind == STMT_WHILE { s.b } else { s.a }
+        }
+        if body != AST_NONE {
+            ps.scope_one_stmt(ar, js, ar.stmts[body.to_u64()], parentInfo, fnByName, mut out)
+        }
+        return
+    }
+    if s.kind == STMT_TRY {
+        ps.collect_scopes(ar, js, s.a, s.b, parentInfo.clone(), fnByName, mut out)
+        if s.c != AST_NONE {
+            ps.scope_one_stmt(ar, js, ar.stmts[s.c.to_u64()], parentInfo.clone(), fnByName, mut out)
+        }
+        if s.flag_b && s.e != AST_NONE {
+            ps.scope_one_stmt(ar, js, ar.stmts[s.e.to_u64()], parentInfo, fnByName, mut out)
+        }
+        return
+    }
+    if s.kind == STMT_SWITCH {
+        let k: u32 = s.b
+        while k < s.b + s.c {
+            let c = ar.cases[k.to_u64()]
+            ps.collect_scopes(ar, js, c.stmts_start, c.stmts_len, parentInfo.clone(), fnByName, mut out)
+            k += 1u32
+        }
+    }
+}
+
+pub fn ps.nested_name_of_stmt(ar: AstArena, s: StmtNode) -> (str, bool) {
+    if s.kind == STMT_FUNC && s.str_val.len() > 0u64 {
+        return (s.str_val.clone(), true)
+    }
+    if s.kind == STMT_VAR && s.b == 1u32 {
+        let v = ar.var_decls[s.a.to_u64()]
+        if v.pat != AST_NONE && ar.pats[v.pat.to_u64()].kind == PAT_IDENT && v.init != AST_NONE {
+            let name = ar.pats[v.pat.to_u64()].str_val.clone()
+            let init = ar.exprs[v.init.to_u64()]
+            if name.len() > 0u64 && (init.kind == EXPR_ARROW || init.kind == EXPR_FUNC) {
+                return (name, false)
+            }
+        }
+    }
+    ("", false)
+}
+
+pub fn ps.collect_idents_in_range(ar: AstArena, lo: u32, hi: u32, names: Set<str>, skip: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for e in ar.exprs {
+        if e.kind == EXPR_IDENT && e.pos >= lo && e.pos <= hi
+            && names.contains(e.str_val.clone()) && e.str_val != skip {
+            out.push(e.str_val.clone())
+        }
+    }
+    out
+}
+
+pub fn ps.check_body(
+    ar: AstArena,
+    js: str,
+    scope: BodyScope,
+    fnByName: Map<str, FnRec>,
+    path: str,
+    mut out: Vec<OutNestedViolation>
+) {
+    if scope.len == 0u32 {
+        return
+    }
+    let nestedNames = Set.new<str>()
+    let hoistedNames = Set.new<str>()
+    let logicRanges: Vec<(u32, u32)> = []
+    let nestedStmts: Vec<(str, u64, u32, u32)> = []
+    let lastLogic: u64 = 0u64
+    let i: u32 = scope.start
+    let end: u32 = scope.start + scope.len
+    while i < end {
+        let sid = ar.id_pool[i.to_u64()]
+        if sid != AST_NONE {
+            let s = ar.stmts[sid.to_u64()]
+            let (name, hoisted) = ps.nested_name_of_stmt(ar, s)
+            if name.len() > 0u64 {
+                nestedNames.insert(name.clone())
+                if hoisted {
+                    hoistedNames.insert(name.clone())
+                }
+                nestedStmts.push((name, ps.line_of(s.pos, js), s.pos, s.end_pos))
+            } else {
+                let line = ps.line_of(s.pos, js)
+                if line > lastLogic {
+                    lastLogic = line
+                }
+                logicRanges.push((s.pos, s.end_pos))
+            }
+        }
+        i += 1u32
+    }
+    if lastLogic == 0u64 || nestedNames.len() == 0u64 {
+        return
+    }
+    let direct = Set.new<str>()
+    for (lo, hi) in logicRanges {
+        for id in ps.collect_idents_in_range(ar, lo, hi, nestedNames, "") {
+            direct.insert(id.clone())
+        }
+    }
+    let nestedDeps: Vec<(str, str)> = []
+    for (name, _, lo, hi) in nestedStmts {
+        for to in ps.collect_idents_in_range(ar, lo, hi, nestedNames, name.clone()) {
+            nestedDeps.push((name.clone(), to.clone()))
+        }
+    }
+    let pinned = Set.new<str>()
+    let reached = Set.new<str>()
+    let queue: Vec<str> = []
+    for name in direct.items_view() {
+        pinned.insert(name.clone())
+        reached.insert(name.clone())
+        queue.push(name.clone())
+    }
+    while queue.len() > 0u64 {
+        let cur = queue.pop() catch { NotFound => break }
+        for (from, to) in nestedDeps {
+            if from == cur && !reached.contains(to.clone()) {
+                reached.insert(to.clone())
+                queue.push(to.clone())
+                let hoisted = hoistedNames.contains(to.clone())
+                if !hoisted {
+                    pinned.insert(to.clone())
+                }
+            }
+        }
+    }
+    for (name, startLine, _, _) in nestedStmts {
+        if startLine < lastLogic && !pinned.contains(name.clone()) {
+            match fnByName.lookup(name.clone()) {
+                .Some(f) => {
+                    out.push(OutNestedViolation {
+                        kind: "nested",
+                        file: path.clone(),
+                        parent: scope.parentInfo.clone(),
+                        nested: ps.make_info(f),
+                        message: "Nested function violation: ${name} should appear after all logic in ${scope.parentInfo.name}"
+                    })
+                }
+                .None => {}
+            }
+        }
+    }
+}
+
+pub fn ps.analyze_file(src: str, path: str) -> OutFileAnalysis {
+    let empty = OutFileAnalysis {
+        file: path.clone(),
+        violations: [],
+        nestedFunctionViolations: [],
+        circularDependencies: [],
+        totalFunctions: 0u64,
+        dependencyGraph: Map.new<str, Vec<str>>()
+    }
+    let stripped = ts_strip(src)
+    if !stripped.ok {
+        return empty
+    }
+    let parsed = ps_parse_module(stripped.js, 1048576u64)
+    if !parsed.ok {
+        return empty
+    }
+    let ar = parsed.arena
+    let js = stripped.js
+    let fns: Vec<FnRec> = []
+    ps.collect_stmts(ar, js, parsed.body_start, parsed.body_len, "", mut fns)
+    let fnByName = Map.new<str, FnRec>()
+    for f in fns {
+        if !fnByName.contains(f.name.clone()) {
+            fnByName.insert(f.name.clone(), f.clone())
+        }
+    }
+    let topDecls: Vec<SdDecl> = []
+    for f in fns {
+        if f.parent.len() == 0u64 {
+            topDecls.push(SdDecl {
+                name: f.name.clone(),
+                line: f.line,
+                pos: f.pos,
+                end_pos: f.end_pos,
+                parent: ""
+            })
+        }
+    }
+    let callGraph = Map.new<str, Vec<CallRec>>()
+    let moduleCalls: Vec<CallRec> = []
+    for e in ar.exprs {
+        if e.kind == EXPR_CALL && e.a != AST_NONE {
+            let callee = ar.exprs[e.a.to_u64()]
+            if callee.kind == EXPR_IDENT && fnByName.contains(callee.str_val.clone()) {
+                let (line, column) = ps.line_col_of(e.pos, js)
+                let enclosing = ps.container_of(e.pos, fns)
+                let caller: str = if enclosing.len() > 0u64 {
+                    enclosing
+                } else if sd_in_anonymous(e.pos, ar, topDecls) {
+                    "<anonymous>"
+                } else {
+                    "<module>"
+                }
+                let rec = CallRec {
+                    name: callee.str_val.clone(),
+                    line: line,
+                    column: column,
+                    pos: e.pos,
+                    caller: caller.clone()
+                }
+                if caller == "<module>" {
+                    moduleCalls.push(rec)
+                } else if caller != "<anonymous>" {
+                    match callGraph.get_cloned(caller.clone()) {
+                        .Some(list) => {
+                            let updated = list.clone()
+                            updated.push(rec)
+                            callGraph.insert(caller.clone(), updated)
+                        }
+                        .None => {
+                            let list: Vec<CallRec> = []
+                            list.push(rec)
+                            callGraph.insert(caller.clone(), list)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let graph = Map.new<str, Vec<str>>()
+    for f in fns {
+        let deps: Vec<str> = []
+        let added = Set.new<str>()
+        match callGraph.lookup(f.name.clone()) {
+            .Some(list) => {
+                for c in list {
+                    if !added.contains(c.name.clone()) {
+                        added.insert(c.name.clone())
+                        deps.push(c.name.clone())
+                    }
+                }
+            }
+            .None => {}
+        }
+        graph.insert(f.name.clone(), deps)
+    }
+    let fnNames: Vec<str> = []
+    for f in fns {
+        fnNames.push(f.name.clone())
+    }
+    let cycles = ps.detect_cycles(callGraph, fnNames)
+    let cyclePairs = Set.new<str>()
+    for cycle in cycles {
+        let k: u64 = 0u64
+        while k + 1u64 < cycle.len() {
+            let a = cycle[k]
+            let b = cycle[k + 1u64]
+            cyclePairs.insert("${a}\0${b}")
+            cyclePairs.insert("${b}\0${a}")
+            k += 1u64
+        }
+    }
+    let violations: Vec<OutStepdownViolation> = []
+    for f in fns {
+        if f.parent.len() == 0u64 {
+            match callGraph.lookup(f.name.clone()) {
+                .Some(list) => {
+                    for c in list {
+                        if c.name == f.name {
+                            continue
+                        }
+                        match fnByName.lookup(c.name.clone()) {
+                            .Some(dep) => {
+                                if dep.parent.len() > 0u64 {
+                                    continue
+                                }
+                                if dep.line < f.line && !cyclePairs.contains("${f.name}\0${c.name}") {
+                                    violations.push(OutStepdownViolation {
+                                        kind: "stepdown",
+                                        file: path.clone(),
+                                        function: ps.make_info(f),
+                                        dependency: ps.make_info(dep),
+                                        message: "Stepdown violation: ${f.name} calls ${c.name} which appears above it",
+                                        callSite: OutCallSite { line: c.line, column: c.column }
+                                    })
+                                }
+                            }
+                            .None => {}
+                        }
+                    }
+                }
+                .None => {}
+            }
+        }
+    }
+    for c in moduleCalls {
+        match fnByName.lookup(c.name.clone()) {
+            .Some(dep) => {
+                if dep.parent.len() == 0u64 && dep.line < c.line
+                    && !cyclePairs.contains("<module>\0${c.name}") {
+                    let synthetic = OutFunctionInfo {
+                        name: "<module>",
+                        kind: "module",
+                        position: OutPosition { line: c.line, column: c.column, start: 0u64, end: 0u64 },
+                        isExported: false,
+                        parentFunction: .None
+                    }
+                    violations.push(OutStepdownViolation {
+                        kind: "stepdown",
+                        file: path.clone(),
+                        function: synthetic,
+                        dependency: ps.make_info(dep),
+                        message: "<module> calls ${c.name} which appears above it",
+                        callSite: OutCallSite { line: c.line, column: c.column }
+                    })
+                }
+            }
+            .None => {}
+        }
+    }
+    let scopes: Vec<BodyScope> = []
+    let moduleInfo = OutFunctionInfo {
+        name: "<module>",
+        kind: "module",
+        position: OutPosition { line: 1u64, column: 1u64, start: 0u64, end: 0u64 },
+        isExported: false,
+        parentFunction: .None
+    }
+    ps.collect_scopes(ar, js, parsed.body_start, parsed.body_len, moduleInfo, fnByName, mut scopes)
+    let nestedViolations: Vec<OutNestedViolation> = []
+    for scope in scopes {
+        ps.check_body(ar, js, scope, fnByName, path.clone(), mut nestedViolations)
+    }
+    OutFileAnalysis {
+        file: path.clone(),
+        violations: violations,
+        nestedFunctionViolations: nestedViolations,
+        circularDependencies: cycles,
+        totalFunctions: fns.len(),
+        dependencyGraph: graph
+    }
+}
+
+pub fn ps.cli_write(text: str) -> () needs { std.sys.Stdio } {
+    let _ = try { std.sys.Stdio.write_out(std.bytes.of_str(text))? } catch { std.sys.IoError { .. } => () }
+}
+
+pub fn ps.cli_emit_error(code: str, message: str, hint: str, format: str) -> u8 needs { std.sys.Stdio } {
+    let text = message.clone()
+    if hint.len() > 0u64 {
+        text.push("\nHint: ${hint}")
+    }
+    let _ = std.sys.Stdio.eprintln(text)
+    let exitCode = ps.cli_error_exit(code)
+    if format == "json" {
+        ps.cli_write("[]\n")
+    } else if format == "agents" {
+        let errors: Vec<OutErrorPayload> = [OutErrorPayload {
+            code: code.clone(),
+            message: message.clone(),
+            hint: if hint.len() > 0u64 { .Some(hint.clone()) } else { .None }
+        }]
+        let (json, _) = ps.out_agents_json([], "agents/analyze", errors)
+        ps.cli_write("${json}\n")
+    }
+    exitCode.to_u8()
+}
+
+pub fn ps.read_stdin_text() -> str needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let b = std.bytes.Bytes.new()
+    while std.sys.Stdio.read_in(mut b)? > 0u64 {}
+    b.to_str()?
+}
+
+pub fn ps.cli_analyze(args: Vec<str>) -> u8 needs { std.sys.Stdio, std.sys.Fs } {
+    let cli = ps.parse_cli_args(args)
+    let resolved = ps.resolve_format(cli)
+    let format = if resolved == "json" {
+        "json"
+    } else if resolved == "agents" {
+        "agents"
+    } else {
+        "human"
+    }
+    if !cli.analysis {
+        return ps.cli_emit_error("USAGE", "unknown option", "", format)
+    }
+    let loaded = ps.load_config_file(cli.configPath.clone())
+    if !loaded.ok {
+        return ps.cli_emit_error(
+            loaded.errorCode.clone(),
+            loaded.errorMessage.clone(),
+            "Fix .stepdownrc.json or pass --config with a valid JSON file.",
+            format
+        )
+    }
+    let ignores = if cli.hasIgnore { cli.ignores.clone() } else { loaded.ignore.clone() }
+    let ruleIds = ps.parse_rule_ids(cli.rules)
+    let stdinNeeded = match cli.filesFrom {
+        .Some(s) => s == "-",
+        .None => false
+    } || match cli.renamesFrom {
+        .Some(s) => s == "-",
+        .None => false
+    }
+    let stdinText: Option<str> = if stdinNeeded {
+        try { Option.Some(ps.read_stdin_text()?) } catch {
+            std.sys.IoError { .. } => .None,
+            std.Malformed { .. } => return ps.cli_emit_error("USAGE", "--files-from: invalid UTF-8", "", format)
+        }
+    } else {
+        .None
+    }
+    match cli.renamesFrom {
+        .Some(src) => {
+            let text: str = if src == "-" {
+                match stdinText { .Some(t) => t.clone(), .None => "" }
+            } else {
+                try { std.sys.Fs.read_text(src)? } catch {
+                    std.sys.IoError { .. } => return ps.cli_emit_error("USAGE", "--renames-from: cannot read ${src}", "", format),
+                    std.Malformed { .. } => return ps.cli_emit_error("USAGE", "--renames-from: invalid UTF-8", "", format)
+                }
+            }
+            let (_, err) = ps.read_rename_pairs(text, "--renames-from")
+            if err.len() > 0u64 {
+                return ps.cli_emit_error("USAGE", err, "", format)
+            }
+        }
+        .None => {}
+    }
+    let selection = ps.build_selection(cli.files.clone(), cli.filesFrom, cli.patterns.clone(), ignores, stdinText)
+    if selection.error.len() > 0u64 {
+        return ps.cli_emit_error("USAGE", selection.error, "", format)
+    }
+    if selection.noFilesPattern.len() > 0u64 {
+        return ps.cli_emit_error(
+            "NO_FILES",
+            "No files matched: ${selection.noFilesPattern}",
+            "Quote globs for the shell, e.g. 'src/**/*.ts'. Check --ignore patterns.",
+            format
+        )
+    }
+    let results: Vec<OutFileAnalysis> = []
+    for path in selection.keys {
+        let src = try { std.sys.Fs.read_text(path.clone())? } catch {
+            std.sys.IoError { .. } => return ps.cli_emit_error("INTERNAL_ERROR", "Cannot read ${path}", "", format),
+            std.Malformed { .. } => return ps.cli_emit_error("INTERNAL_ERROR", "Invalid UTF-8 in ${path}", "", format)
+        }
+        let r = ps.analyze_file(src, path.clone())
+        if !ps.rule_enabled(ruleIds.clone(), "stepdown") {
+            r.violations.clear()
+        }
+        if !ps.rule_enabled(ruleIds.clone(), "nested") {
+            r.nestedFunctionViolations.clear()
+        }
+        results.push(r)
+    }
+    if format == "json" {
+        let out = ps.out_pretty_json(results)
+        ps.cli_write("${out}\n")
+        let summary = ps.out_count_summary(results)
+        return if summary.violations > 0u64 { 1u8 } else { 0u8 }
+    }
+    if format == "agents" {
+        let (json, code) = ps.out_agents_json(results, "agents/analyze", [])
+        ps.cli_write("${json}\n")
+        return code.to_u8()
+    }
+    let (out, code) = ps.out_human(results, cli.verbose)
+    ps.cli_write(out)
+    code.to_u8()
+}

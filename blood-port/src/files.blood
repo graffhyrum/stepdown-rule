@@ -1,0 +1,324 @@
+namespace ps
+
+pub struct Selection {
+    pub keys: Vec<str>
+    pub noFilesPattern: str
+    pub error: str
+    pub renamePairs: Vec<(str, str)>
+}
+
+pub fn ps.normalize_key(raw: str) -> Option<str> {
+    let s = raw.clone()
+    if s.len() > 0u64 && s.byte(s.len() - 1u64) == 13u8 {
+        s = s[0u64..s.len() - 1u64].clone()
+    }
+    if s.contains("\n") || s.contains("\0") {
+        return .None
+    }
+    s = s.replace("\\", "/")
+    if s.starts_with("./") {
+        s = s[2u64..s.len()].clone()
+    }
+    let parts: Vec<str> = []
+    for seg in s.split("/") {
+        if seg == "" || seg == "." {
+            continue
+        }
+        if seg == ".." {
+            return .None
+        }
+        parts.push(seg.clone())
+    }
+    if parts.len() == 0u64 {
+        return .None
+    }
+    .Some(std.text.join(parts, "/"))
+}
+
+pub fn ps.read_path_lines(text: str, label: str) -> (Vec<str>, str) {
+    let out: Vec<str> = []
+    if text.starts_with("\u{FEFF}") {
+        return (out, "${label}: UTF-8 BOM is not allowed")
+    }
+    if text.contains("\0") {
+        return (out, "${label}: contains NUL")
+    }
+    for line in text.split("\n") {
+        let stripped: str = if line.len() > 0u64 && line.byte(line.len() - 1u64) == 13u8 {
+            line[0u64..line.len() - 1u64].clone()
+        } else {
+            line.clone()
+        }
+        if stripped == "" {
+            continue
+        }
+        if stripped.contains("\n") {
+            return (out, "${label}: line contains newline")
+        }
+        match ps.normalize_key(stripped) {
+            .Some(k) => out.push(k),
+            .None => return (out, "${label}: invalid path: ${stripped}")
+        }
+    }
+    (out, "")
+}
+
+pub fn ps.read_rename_pairs(text: str, label: str) -> (Vec<(str, str)>, str) {
+    let out: Vec<(str, str)> = []
+    if text.starts_with("\u{FEFF}") {
+        return (out, "${label}: UTF-8 BOM is not allowed")
+    }
+    for line in text.split("\n") {
+        let stripped: str = if line.len() > 0u64 && line.byte(line.len() - 1u64) == 13u8 {
+            line[0u64..line.len() - 1u64].clone()
+        } else {
+            line.clone()
+        }
+        if stripped == "" {
+            continue
+        }
+        let tab = stripped.find("\t") catch { NotFound => return (out, "${label}: expected from<TAB>to on each line") }
+        let second: Option<u64> = try { Option.Some(stripped.find_from("\t", tab + 1u64)?) } catch {
+            std.NotFound { .. } => .None
+        }
+        if second is .Some(_) {
+            return (out, "${label}: expected from<TAB>to on each line")
+        }
+        let from = match ps.normalize_key(stripped[0u64..tab].clone()) {
+            .Some(k) => k,
+            .None => return (out, "${label}: invalid path")
+        }
+        let to = match ps.normalize_key(stripped[tab + 1u64..stripped.len()].clone()) {
+            .Some(k) => k,
+            .None => return (out, "${label}: invalid path")
+        }
+        out.push((from, to))
+    }
+    (out, "")
+}
+
+pub fn ps.has_explicit_extension(file: str) -> bool {
+    file.ends_with(".ts") || file.ends_with(".tsx") || file.ends_with(".mts") || file.ends_with(".cts")
+}
+
+pub fn ps.is_self_path(file: str) -> bool {
+    for seg in file.split("/") {
+        if seg == "stepdown-rule" || seg.starts_with("stepdown-rule.") {
+            return true
+        }
+    }
+    false
+}
+
+pub fn ps.glob_seg_at(p: str, s: str, pi: u64, si: u64) -> bool {
+    if pi >= p.len() {
+        return si >= s.len()
+    }
+    let c = p.byte(pi)
+    if c == 42u8 {
+        let next = if pi + 1u64 < p.len() && p.byte(pi + 1u64) == 42u8 { pi + 1u64 } else { pi }
+        if ps.glob_seg_at(p, s, next + 1u64, si) {
+            return true
+        }
+        if si < s.len() {
+            return ps.glob_seg_at(p, s, next, si + 1u64)
+        }
+        return false
+    }
+    if si >= s.len() {
+        return false
+    }
+    if c == 63u8 || c == s.byte(si) {
+        return ps.glob_seg_at(p, s, pi + 1u64, si + 1u64)
+    }
+    false
+}
+
+pub fn ps.glob_segs_at(p: Vec<str>, s: Vec<str>, pi: u64, si: u64) -> bool {
+    if pi >= p.len() {
+        return si >= s.len()
+    }
+    if p[pi] == "**" {
+        if ps.glob_segs_at(p, s, pi + 1u64, si) {
+            return true
+        }
+        if si < s.len() {
+            return ps.glob_segs_at(p, s, pi, si + 1u64)
+        }
+        return false
+    }
+    if si >= s.len() {
+        return false
+    }
+    if ps.glob_seg_at(p[pi], s[si], 0u64, 0u64) {
+        return ps.glob_segs_at(p, s, pi + 1u64, si + 1u64)
+    }
+    false
+}
+
+pub fn ps.match_glob(pattern: str, path: str) -> bool {
+    let norm = if pattern.starts_with("./") { pattern[2u64..pattern.len()].clone() } else { pattern.clone() }
+    let p: Vec<str> = norm.split("/")
+    let s: Vec<str> = path.split("/")
+    ps.glob_segs_at(p, s, 0u64, 0u64)
+}
+
+pub fn ps.match_ignore(pattern: str, path: str) -> bool {
+    if !pattern.contains("/") {
+        let name = path.split("/")
+        let base = if name.len() > 0u64 { name[name.len() - 1u64] } else { path }
+        return ps.glob_seg_at(pattern, base, 0u64, 0u64)
+    }
+    ps.match_glob(pattern, path)
+}
+
+pub fn ps.is_ignored(path: str, ignores: Vec<str>) -> bool {
+    if path.split("/").contains("node_modules")
+        || path.split("/").contains("dist")
+        || path.split("/").contains("coverage")
+        || path.ends_with(".d.ts") {
+        return true
+    }
+    for pat in ignores {
+        if ps.match_ignore(pat, path) {
+            return true
+        }
+    }
+    false
+}
+
+pub fn ps.walk_files(dir: str) -> Vec<str> needs { std.sys.Fs } {
+    let out: Vec<str> = []
+    let entries = try { std.sys.Fs.list(dir)? } catch { std.sys.IoError { .. } => return out }
+    for e in entries {
+        if e.name.starts_with(".") {
+            continue
+        }
+        let full = if dir == "." { e.name.clone() } else { "${dir}/${e.name}" }
+        if e.kind is .Dir {
+            let sub = ps.walk_files(full)
+            for f in sub {
+                out.push(f.clone())
+            }
+        } else if e.kind is .File {
+            out.push(full)
+        }
+    }
+    out
+}
+
+pub fn ps.resolve_glob(pattern: str, ignores: Vec<str>) -> Vec<str> needs { std.sys.Fs } {
+    let norm = if pattern.starts_with("./") { pattern[2u64..pattern.len()].clone() } else { pattern.clone() }
+    let segs: Vec<str> = norm.split("/")
+    let base_parts: Vec<str> = []
+    for seg in segs {
+        if seg.contains("*") || seg.contains("?") || seg.contains("[") {
+            break
+        }
+        base_parts.push(seg.clone())
+    }
+    let base = if base_parts.len() == 0u64 { "." } else { std.text.join(base_parts, "/") }
+    let files = ps.walk_files(base)
+    let out: Vec<str> = []
+    for f in files {
+        if ps.match_glob(norm, f) && !ps.is_ignored(f, ignores) {
+            out.push(f.clone())
+        }
+    }
+    out
+}
+
+pub fn ps.sort_strings(items: Vec<str>) -> Vec<str> {
+    let out = items.clone()
+    out.sort()
+    out
+}
+
+pub fn ps.build_selection(
+    filesFlags: Vec<str>,
+    filesFrom: Option<str>,
+    legacyPatterns: Vec<str>,
+    ignores: Vec<str>,
+    stdinText: Option<str>
+) -> Selection needs { std.sys.Fs } {
+    let literals: Vec<str> = []
+    for f in filesFlags {
+        match ps.normalize_key(f) {
+            .Some(k) => literals.push(k),
+            .None => return Selection { keys: [], noFilesPattern: "", error: "invalid path", renamePairs: [] }
+        }
+    }
+    let filesFromEmpty = false
+    match filesFrom {
+        .Some(src) => {
+            let text: str = if src == "-" {
+                match stdinText {
+                    .Some(t) => t.clone(),
+                    .None => ""
+                }
+            } else {
+                try { std.sys.Fs.read_text(src)? } catch {
+                    std.sys.IoError { .. } => return Selection { keys: [], noFilesPattern: "", error: "--files-from: cannot read ${src}", renamePairs: [] },
+                    std.Malformed { .. } => return Selection { keys: [], noFilesPattern: "", error: "--files-from: invalid UTF-8", renamePairs: [] }
+                }
+            }
+            let (paths, err) = ps.read_path_lines(text, "--files-from")
+            if err.len() > 0u64 {
+                return Selection { keys: [], noFilesPattern: "", error: err, renamePairs: [] }
+            }
+            for p in paths {
+                literals.push(p.clone())
+            }
+            filesFromEmpty = paths.len() == 0u64
+        }
+        .None => {}
+    }
+
+    let hasFiles = literals.len() > 0u64 || filesFlags.len() > 0u64
+    let hasFilesFrom = filesFrom is .Some(_)
+    let hasLegacy = legacyPatterns.len() > 0u64
+    let full = if !hasFiles && !hasFilesFrom && !hasLegacy {
+        true
+    } else if hasFilesFrom && !hasFiles && !hasLegacy && filesFromEmpty {
+        true
+    } else {
+        false
+    }
+    if full {
+        let expanded = ps.resolve_glob("src/**/*.ts", ignores)
+        return Selection { keys: ps.sort_strings(expanded), noFilesPattern: "", error: "", renamePairs: [] }
+    }
+
+    let raw: Set<str> = Set.new<str>()
+    for p in literals {
+        raw.insert(p.clone())
+    }
+    let expandedCount: u64 = 0u64
+    if hasLegacy {
+        for pat in legacyPatterns {
+            let expanded = ps.resolve_glob(pat, ignores)
+            expandedCount += expanded.len()
+            for f in expanded {
+                match ps.normalize_key(f) {
+                    .Some(k) => raw.insert(k),
+                    .None => {}
+                }
+            }
+        }
+    }
+    let legacyEmpty = hasLegacy && expandedCount == 0u64 && literals.len() == 0u64
+    let rawList: Vec<str> = []
+    for k in raw.items_view() {
+        rawList.push(k.clone())
+    }
+    let sorted = ps.sort_strings(rawList)
+    let keys: Vec<str> = []
+    for k in sorted {
+        if !ps.has_explicit_extension(k) || ps.is_self_path(k) || !(std.sys.Fs.exists(k) ?? false) {
+            continue
+        }
+        keys.push(k.clone())
+    }
+    let noFiles = if legacyEmpty { std.text.join(legacyPatterns, ", ") } else { "" }
+    Selection { keys: keys, noFilesPattern: noFiles, error: "", renamePairs: [] }
+}

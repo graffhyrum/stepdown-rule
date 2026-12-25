@@ -2,6 +2,9 @@ namespace ps
 
 pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys.Env } fails { std.sys.IoError, Malformed } {
     let args = std.os.args()
+    if args.len() > 0u64 && (args[0] == "analyze" || args[0].starts_with("-")) {
+        return ps.cli_analyze(args)
+    }
     let out = ""
     let failed = false
     for path in args {
