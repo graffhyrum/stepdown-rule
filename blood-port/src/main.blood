@@ -1,0 +1,21 @@
+namespace ps
+
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys.Env } fails { std.sys.IoError, Malformed } {
+    let args = std.os.args()
+    let out = ""
+    let failed = false
+    for path in args {
+        let src = std.sys.Fs.read_text(path)?
+        let findings = ps.stepdown_findings(src, path)
+        for f in findings {
+            if f.contains(":0:parse_error:") {
+                failed = true
+            }
+            out.push("${f}\n")
+        }
+    }
+    if out.len() > 0u64 {
+        std.sys.Stdio.write_out(std.bytes.of_str(out))?
+    }
+    if failed { 1u8 } else { 0u8 }
+}

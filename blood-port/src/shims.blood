@@ -1,0 +1,131 @@
+namespace ps
+
+// Parser-only BigInt and JS number-to-string shims for the vendored psychoScript frontend.
+// BigIntVal carries the validated digits, radix and sign so `pe_bigint_key` can produce
+// the exact decimal property key without linking the full VM bignum implementation.
+pub struct BigIntVal {
+    neg: bool
+    limbs: Vec<u32>
+    digits: str
+    radix: u32
+}
+
+priv fn sd_is_digit(c: u8, radix: u32) -> bool {
+    if c >= 48u8 && c <= 57u8 {
+        return (c - 48u8).to_u32() < radix
+    }
+    if c >= 97u8 && c <= 102u8 {
+        return (c - 87u8).to_u32() < radix
+    }
+    if c >= 65u8 && c <= 70u8 {
+        return (c - 55u8).to_u32() < radix
+    }
+    false
+}
+
+priv fn sd_digit_val(c: u8) -> u32 {
+    if c >= 48u8 && c <= 57u8 {
+        return (c - 48u8).to_u32()
+    }
+    if c >= 97u8 && c <= 102u8 {
+        return (c - 87u8).to_u32()
+    }
+    (c - 55u8).to_u32()
+}
+
+priv fn sd_big_decimal(digits: str, radix: u32) -> str {
+    if radix == 10u32 {
+        let out = ""
+        let started = false
+        loop (i: u64 = 0u64) {
+            if i >= digits.len() {
+                break
+            }
+            if !started && digits.byte(i) == 48u8 {
+                continue(i + 1u64)
+            }
+            started = true
+            out.push(digits[i..i + 1u64])
+            continue(i + 1u64)
+        }
+        if started { out } else { "0" }
+    } else {
+        // Repeated divide-by-10 on the little-endian digit array.
+        let rem = Vec.new<u32>()
+        let i: u64 = 0u64
+        while i < digits.len() {
+            rem.push(sd_digit_val(digits.byte(i)))
+            i += 1u64
+        }
+        let out = ""
+        while rem.len() > 0u64 {
+            let carry: u32 = 0u32
+            let j: u64 = 0u64
+            let next = Vec.new<u32>()
+            while j < rem.len() {
+                let cur = carry * radix + rem[j]
+                let q = cur / 10u32
+                carry = cur % 10u32
+                if next.len() > 0u64 || q > 0u32 {
+                    next.push(q)
+                }
+                j += 1u64
+            }
+            out.push("${carry}")
+            rem = next
+        }
+        if out.len() == 0u64 { "0" } else { out }
+    }
+}
+
+priv fn sd_own(s: str) -> str {
+    let b = std.bytes.Bytes.new()
+    b.push_str(s)
+    b.to_str() catch { Malformed => "" }
+}
+
+priv fn big_from_str(s: str) -> Option<BigIntVal> {
+    let text = s.trim().clone()
+    if text.len() == 0u64 {
+        return .None
+    }
+    let neg = false
+    let start: u64 = 0u64
+    if text.byte(0u64) == 45u8 {
+        neg = true
+        start = 1u64
+    } else if text.byte(0u64) == 43u8 {
+        start = 1u64
+    }
+    let radix: u32 = 10u32
+    if text.len() > start + 2u64 && text.byte(start) == 48u8 {
+        let c = text.byte(start + 1u64) | 32u8
+        if c == 120u8 { radix = 16u32 } else if c == 111u8 { radix = 8u32 } else if c == 98u8 { radix = 2u32 }
+        if radix != 10u32 {
+            start += 2u64
+        }
+    }
+    if start >= text.len() {
+        return .None
+    }
+    loop (i: u64 = start) {
+        if i >= text.len() {
+            break
+        }
+        if !sd_is_digit(text.byte(i), radix) {
+            return .None
+        }
+        continue(i + 1u64)
+    }
+    .Some(BigIntVal { neg: neg, limbs: [], digits: text[start..text.len()].clone(), radix: radix })
+}
+
+priv fn big_to_str(b: BigIntVal, radix: u32) -> str {
+    let _ = radix
+    let dec = sd_big_decimal(b.digits, b.radix)
+    if b.neg && dec != "0" { "-${dec}" } else { dec }
+}
+
+priv fn val_f64_to_str(x: f64) -> str {
+    std.text.show(x)
+}
