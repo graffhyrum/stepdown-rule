@@ -126,6 +126,94 @@ priv fn big_to_str(b: BigIntVal, radix: u32) -> str {
     if b.neg && dec != "0" { "-${dec}" } else { dec }
 }
 
+@overflow(wrap)
+priv fn sd_shortest_parts(raw: str) -> (Vec<u8>, i64) {
+    let epos: u64 = raw.len()
+    let i: u64 = 0u64
+    while i < raw.len() {
+        if raw.byte(i) == 101u8 { epos = i }
+        i = i + 1u64
+    }
+    let mlen: u64 = if epos < raw.len() { epos } else { raw.len() }
+    let exp: i64 = if epos < raw.len() { sd_parse_i64(raw[epos + 1u64..raw.len()]) } else { 0i64 }
+    let dpos: u64 = mlen
+    let i2: u64 = 0u64
+    while i2 < mlen {
+        if raw.byte(i2) == 46u8 { dpos = i2 }
+        i2 = i2 + 1u64
+    }
+    let digits: Vec<u8> = []
+    let i3: u64 = 0u64
+    while i3 < mlen {
+        let b: u8 = raw.byte(i3)
+        if b != 46u8 { digits.push(b - 48u8) }
+        i3 = i3 + 1u64
+    }
+    let lead: u64 = 0u64
+    while lead < digits.len() && digits[lead] == 0u8 { lead += 1u64 }
+    if lead > 0u64 { digits.drop_front(lead) }
+    let keep: u64 = digits.len()
+    while keep > 1u64 && digits[keep - 1u64] == 0u8 { keep = keep - 1u64 }
+    if keep < digits.len() { digits.truncate(keep) }
+    (digits, dpos.to_i64() + exp - lead.to_i64())
+}
+
+priv fn sd_parse_i64(s: str) -> i64 {
+    let neg: bool = s.len() > 0u64 && s.byte(0u64) == 45u8
+    let i: u64 = if neg { 1u64 } else { 0u64 }
+    let v: i64 = 0i64
+    while i < s.len() {
+        let b: u8 = s.byte(i)
+        if b >= 48u8 && b <= 57u8 { v = v * 10i64 + (b - 48u8).to_i64() }
+        i = i + 1u64
+    }
+    if neg { -v } else { v }
+}
+
+@overflow(wrap)
+priv fn sd_radix_layout(digits: Vec<u8>, n: i64, neg: bool) -> str {
+    let k: u64 = digits.len()
+    let out: str = std.text.with_capacity(k + 32u64)
+    if neg { out.push_byte(45u8) }
+    if n > 0i64 && n <= 21i64 {
+        let p: u64 = n.to_u64()
+        if k <= p {
+            for i in 0..k { out.push_byte(48u8 + digits[i] & 127u8) }
+            let z: u64 = p - k
+            for _i in 0..z { out.push_byte(48u8) }
+        } else {
+            for i in 0..p { out.push_byte(48u8 + digits[i] & 127u8) }
+            out.push_byte(46u8)
+            for i in p..k { out.push_byte(48u8 + digits[i] & 127u8) }
+        }
+    } else if n <= 0i64 && n > -6i64 {
+        out.push_byte(48u8)
+        out.push_byte(46u8)
+        let z: u64 = (0i64 - n).to_u64()
+        for _i in 0..z { out.push_byte(48u8) }
+        for i in 0..k { out.push_byte(48u8 + digits[i] & 127u8) }
+    } else {
+        out.push_byte(48u8 + digits[0] & 127u8)
+        if k > 1u64 {
+            out.push_byte(46u8)
+            for i in 1..k { out.push_byte(48u8 + digits[i] & 127u8) }
+        }
+        out.push_byte(101u8)
+        let e: i64 = n - 1i64
+        if e >= 0i64 { out.push_byte(43u8) }
+        out.push_i64(e)
+    }
+    out
+}
+
 priv fn val_f64_to_str(x: f64) -> str {
-    std.text.show(x)
+    if std.f64.is_nan(x) { return "NaN" }
+    if x == std.f64.INFINITY { return "Infinity" }
+    if x == std.f64.NEG_INFINITY { return "-Infinity" }
+    if x == 0.0 { return "0" }
+    let a: f64 = if x < 0.0 { -x } else { x }
+    let raw: str = std.text.with_capacity(32u64)
+    raw.push_f64_shortest(a)
+    let (digits, n) = sd_shortest_parts(raw)
+    sd_radix_layout(digits, n, x < 0.0)
 }

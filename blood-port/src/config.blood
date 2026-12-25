@@ -41,10 +41,25 @@ pub fn ps.load_config_file(configPath: str) -> LoadedConfig needs { std.sys.Fs }
             ok: false,
             ignore: [],
             errorCode: "CONFIG_ERROR",
-            errorMessage: "Invalid JSON in config file: bad JSON syntax"
+            errorMessage: "Invalid JSON in config file: ${ps.json_parse_error(text)}"
         }
     }
     LoadedConfig { ok: true, ignore: parsed.ignore, errorCode: "", errorMessage: "" }
+}
+
+pub fn ps.json_parse_error(text: str) -> str {
+    let trimmed = text.trim()
+    if trimmed.len() == 0u64 {
+        return "JSON Parse error: Unexpected end of JSON input"
+    }
+    let first = trimmed[0u64..1u64]
+    if first == "{" && !trimmed.contains("}") {
+        return "JSON Parse error: Expected '}'"
+    }
+    if first == "[" && !trimmed.contains("]") {
+        return "JSON Parse error: Expected ']'"
+    }
+    "JSON Parse error: Unexpected token"
 }
 
 pub fn ps.parse_rule_ids(rules: Option<str>) -> Vec<str> {

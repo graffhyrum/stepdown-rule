@@ -1,0 +1,2 @@
+#!/bin/sh
+exec "/tmp/opencode/bakeoff/blood-worktree/blood-port/ps" "$@"

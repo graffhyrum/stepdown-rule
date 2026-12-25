@@ -24,7 +24,9 @@ priv fn ps.fix_select_files(
 priv fn ps.fix_add_path(p: str, mut out: Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError, Malformed } {
     if p.len() == 0u64 || !(std.sys.Fs.exists(p)?) { return }
     if p.ends_with(".ts") {
-        if !out.contains(p) { out.push(p.clone()) }
+        let readable = true
+        let _ = std.sys.Fs.read_text(p) catch { std.sys.IoError { .. } => { readable = false; "" }, Malformed => { readable = false; "" } }
+        if readable && !out.contains(p) { out.push(p.clone()) }
         return
     }
     let entries = std.sys.Fs.list(p)?

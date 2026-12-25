@@ -110,6 +110,38 @@ pub fn ps.an_is_self_path(file: str) -> bool {
     false
 }
 
+pub fn ps.glob_find_close(p: str, start: u64, open: u8, close: u8) -> u64 {
+    let depth: u64 = 1u64
+    loop (i: u64 = start) {
+        if i >= p.len() { return 0xffff_ffffu64 }
+        let c = p.byte(i)
+        if c == open { depth += 1u64 }
+        else if c == close {
+            if depth == 1u64 { return i }
+            depth -= 1u64
+        }
+        continue(i + 1u64)
+    }
+}
+
+pub fn ps.glob_class_match(p: str, start: u64, close: u64, ch: u8) -> bool {
+    let body = p[start..close]
+    let negate = body.len() > 0u64 && (body.byte(0u64) == 33u8 || body.byte(0u64) == 94u8)
+    let from: u64 = if negate { 1u64 } else { 0u64 }
+    let hit = false
+    let i: u64 = from
+    while i < body.len() {
+        if i + 2u64 < body.len() && body.byte(i + 1u64) == 45u8 {
+            if ch >= body.byte(i) && ch <= body.byte(i + 2u64) { hit = true }
+            i += 3u64
+        } else {
+            if ch == body.byte(i) { hit = true }
+            i += 1u64
+        }
+    }
+    if negate { !hit } else { hit }
+}
+
 pub fn ps.glob_seg_at(p: str, s: str, pi: u64, si: u64) -> bool {
     if pi >= p.len() {
         return si >= s.len()
@@ -122,6 +154,66 @@ pub fn ps.glob_seg_at(p: str, s: str, pi: u64, si: u64) -> bool {
         }
         if si < s.len() {
             return ps.glob_seg_at(p, s, next, si + 1u64)
+        }
+        return false
+    }
+    if c == 91u8 {
+        let close = ps.glob_find_close(p, pi + 1u64, 91u8, 93u8)
+        if close != 0xffff_ffffu64 && si < s.len() && ps.glob_class_match(p, pi + 1u64, close, s.byte(si)) {
+            return ps.glob_seg_at(p, s, close + 1u64, si + 1u64)
+        }
+        return false
+    }
+    if c == 123u8 {
+        let close = ps.glob_find_close(p, pi + 1u64, 123u8, 125u8)
+        if close == 0xffff_ffffu64 { return false }
+        let head = p[0u64..pi].clone()
+        let tail = p[close + 1u64..p.len()].clone()
+        let body = p[pi + 1u64..close]
+        let start: u64 = pi + 1u64
+        let depth: u64 = 0u64
+        loop (i: u64 = pi + 1u64) {
+            if i > close { break }
+            let ch = p.byte(i)
+            if ch == 123u8 { depth += 1u64 }
+            else if ch == 125u8 && depth > 0u64 { depth -= 1u64 }
+            else if ch == 44u8 && depth == 0u64 {
+                let alt = "${head}${p[start..i]}${tail}"
+                if ps.glob_seg_at(alt, s, pi, si) { return true }
+                start = i + 1u64
+            }
+            continue(i + 1u64)
+        }
+        let alt = "${head}${p[start..close]}${tail}"
+        return ps.glob_seg_at(alt, s, pi, si)
+    }
+    if pi + 1u64 < p.len() && p.byte(pi + 1u64) == 40u8
+        && (c == 33u8 || c == 63u8 || c == 42u8 || c == 43u8) {
+        let close = ps.glob_find_close(p, pi + 2u64, 40u8, 41u8)
+        if close == 0xffff_ffffu64 { return false }
+        let head = p[0u64..pi].clone()
+        let tail = p[close + 1u64..p.len()].clone()
+        let bare = "${head}${tail}"
+        let once = "${head}${p[pi + 2u64..close]}${tail}"
+        if c == 63u8 {
+            return ps.glob_seg_at(bare, s, pi, si) || ps.glob_seg_at(once, s, pi, si)
+        }
+        if c == 42u8 || c == 43u8 {
+            if c == 42u8 && ps.glob_seg_at(bare, s, pi, si) { return true }
+            let inner = p[pi + 2u64..close].clone()
+            let star = "*"
+            let rep = "${head}${star}${inner}${star}${tail}"
+            return ps.glob_seg_at(rep, s, pi, si)
+        }
+        // !(inner): any slice not matched by inner followed by tail.
+        let inner = p[pi + 2u64..close].clone()
+        loop (k: u64 = 0u64) {
+            if si + k > s.len() { break }
+            let slice = s[si..si + k]
+            if !ps.glob_seg_at(inner, slice, 0u64, 0u64) && ps.glob_seg_at(bare, s, pi, si + k) {
+                return true
+            }
+            continue(k + 1u64)
         }
         return false
     }
@@ -164,6 +256,9 @@ pub fn ps.match_glob(pattern: str, path: str) -> bool {
 }
 
 pub fn ps.match_ignore(pattern: str, path: str) -> bool {
+    if pattern.starts_with("!") && !pattern.contains("!(") {
+        return !ps.match_ignore(pattern[1u64..pattern.len()], path)
+    }
     if !pattern.contains("/") {
         let name = path.split("/")
         let base = if name.len() > 0u64 { name[name.len() - 1u64] } else { path }
@@ -209,6 +304,11 @@ pub fn ps.walk_files(dir: str) -> Vec<str> needs { std.sys.Fs } {
 
 pub fn ps.an_resolve_glob(pattern: str, ignores: Vec<str>) -> Vec<str> needs { std.sys.Fs } {
     let norm = if pattern.starts_with("./") { pattern[2u64..pattern.len()].clone() } else { pattern.clone() }
+    let readOk = true
+    let _ = std.sys.Fs.read_text(norm) catch { std.sys.IoError { .. } => { readOk = false; "" }, Malformed => { readOk = false; "" } }
+    if readOk && !ps.is_ignored(norm, ignores) {
+        return [norm]
+    }
     let segs: Vec<str> = norm.split("/")
     let base_parts: Vec<str> = []
     for seg in segs {
@@ -317,6 +417,9 @@ pub fn ps.build_selection(
         if !ps.has_explicit_extension(k) || ps.an_is_self_path(k) || !(std.sys.Fs.exists(k) ?? false) {
             continue
         }
+        let readable = true
+        let _ = std.sys.Fs.read_text(k) catch { std.sys.IoError { .. } => { readable = false; "" }, Malformed => { readable = false; "" } }
+        if !readable { continue }
         keys.push(k.clone())
     }
     let noFiles = if legacyEmpty { std.text.join(legacyPatterns, ", ") } else { "" }

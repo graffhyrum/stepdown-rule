@@ -34,11 +34,15 @@ try {
 }
 
 function checkFailClosed(scratch) {
-	const bad = join(scratch, "bad-parse.ts");
+	const bad = "bad-parse.ts";
 
-	writeFileSync(bad, "export function f( {\n");
+	writeFileSync(join(scratch, bad), "export function f( {\n");
 
-	const res = run(binary, [bad], root);
+	const res = spawnSync(binary, [join(scratch, bad)], {
+		cwd: scratch,
+		encoding: "utf8",
+		env: { ...process.env, PWD: scratch }
+	});
 
 	const ok = res.status === 1 && res.stdout.includes(":0:parse_error:");
 

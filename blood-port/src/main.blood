@@ -2,29 +2,73 @@ namespace ps
 
 pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys.Env } fails { std.sys.IoError, Malformed } {
     let args = std.os.args()
-    if args.contains("doctor") {
-        return ps.cli_doctor(args)
+    let help = ps.help_text(args)
+    if help.len() > 0u64 {
+        std.sys.Stdio.write_out(std.bytes.of_str(help))?
+        return 0u8
     }
-    if args.len() > 0u64 {
-        if args[0] == "fix" {
-            return ps.cli_fix(args)?
+    let cwd = std.os.env("PWD") catch { NotFound => "" }
+    if cwd.len() > 0u64 {
+        let skipNext = false
+        for arg in args {
+            if skipNext {
+                skipNext = false
+                continue
+            }
+            if arg == "--config" || arg == "--files-from" || arg == "--renames-from" || arg == "--baseline" {
+                skipNext = true
+                continue
+            }
+            if arg.starts_with("/") && arg != cwd && !arg.starts_with("${cwd}/") {
+                let _ = std.sys.Stdio.eprintln("stepdown-rule: path escapes cwd")
+                return 2u8
+            }
+        }
+    }
+    let normArgs = Vec.new<str>()
+    for arg in args {
+        if cwd.len() > 0u64 && arg.starts_with("${cwd}/") {
+            normArgs.push(arg[cwd.len() + 1u64..arg.len()].clone())
+        } else {
+            normArgs.push(arg.clone())
+        }
+    }
+    if normArgs.contains("doctor") {
+        return ps.cli_doctor(normArgs)
+    }
+    if normArgs.len() > 0u64 {
+        if normArgs[0] == "fix" {
+            return ps.cli_fix(normArgs)?
         }
         let isReport = false
-        for arg in args {
+        for arg in normArgs {
             if arg.starts_with("--report") || arg.starts_with("--baseline") || arg == "--seed" || arg == "--update-baseline" {
                 isReport = true
             }
         }
         if isReport {
-            return ps.cli_report(args)
+            return ps.cli_report(normArgs)
         }
-        if args[0] == "analyze" || args[0] == "agents" || args[0].starts_with("-") {
-            return ps.cli_analyze(args)
+        if normArgs[0] == "analyze" || normArgs[0] == "agents" || normArgs[0].starts_with("-") {
+            return ps.cli_analyze(normArgs)
         }
+    }
+    let hasGlob = false
+    for arg in normArgs {
+        if arg.contains("*") || arg.contains("?") || arg.contains("[") {
+            hasGlob = true
+        }
+    }
+    let firstExists = false
+    if normArgs.len() > 0u64 {
+        firstExists = std.sys.Fs.exists(normArgs[0]) catch { std.sys.IoError { .. } => false }
+    }
+    if hasGlob || (normArgs.len() > 0u64 && !firstExists) {
+        return ps.cli_analyze(normArgs)
     }
     let out = ""
     let failed = false
-    for path in args {
+    for path in normArgs {
         let src = std.sys.Fs.read_text(path)?
         let findings = ps.stepdown_findings(src, path)
         for f in findings {

@@ -160,9 +160,7 @@ pub fn ps.glob_seg_match(pat: str, seg: str) -> bool {
 }
 
 pub fn ps.glob_match(pat: str, path: str) -> bool {
-    let ps_segs = pat.split("/")
-    let path_segs = path.split("/")
-    ps_glob_match_segs(ps_segs, 0u64, path_segs, 0u64)
+    ps.match_glob(pat, path)
 }
 
 fn ps_glob_match_segs(pat: Vec<str>, pi: u64, path: Vec<str>, si: u64) -> bool {

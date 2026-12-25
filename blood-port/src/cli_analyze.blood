@@ -13,6 +13,8 @@ pub struct CliArgs {
     pub renamesFrom: Option<str>
     pub patterns: Vec<str>
     pub analysis: bool
+    pub badOption: str
+    pub badFormat: str
 }
 
 pub struct FnRec {
@@ -61,7 +63,9 @@ pub fn ps.parse_cli_args(args: Vec<str>) -> CliArgs {
         filesFrom: .None,
         renamesFrom: .None,
         patterns: [],
-        analysis: true
+        analysis: true,
+        badOption: "",
+        badFormat: ""
     }
     let i: u64 = 0u64
     if args.len() > 0u64 && args[0] == "analyze" {
@@ -81,6 +85,9 @@ pub fn ps.parse_cli_args(args: Vec<str>) -> CliArgs {
         }
         if a == "--format" && i + 1u64 < args.len() {
             parsed.format = args[i + 1u64].clone()
+            if parsed.format != "human" && parsed.format != "json" && parsed.format != "agents" {
+                parsed.badFormat = parsed.format.clone()
+            }
             i += 2u64
             continue
         }
@@ -128,6 +135,7 @@ pub fn ps.parse_cli_args(args: Vec<str>) -> CliArgs {
         }
         if a.starts_with("-") {
             parsed.analysis = false
+            parsed.badOption = a.clone()
             i += 1u64
             continue
         }
@@ -419,6 +427,15 @@ pub fn ps.collect_one_stmt(
         }
         return
     }
+    if s.kind == STMT_EXPR && s.a != AST_NONE {
+        let scopeParent = if parent.len() == 0u64 { "<anonymous>" } else { "${parent}.<anonymous>" }
+        for e in ar.exprs {
+            if e.kind == EXPR_ARROW && !e.flag_b && e.pos >= s.pos && e.pos <= s.end_pos && e.a > 0u32 {
+                ps.collect_stmts(ar, js, e.c, e.a, scopeParent.clone(), mut out)
+            }
+        }
+        return
+    }
 }
 
 pub fn ps.detect_cycles(
@@ -621,9 +638,12 @@ pub fn ps.nested_name_of_stmt(ar: AstArena, s: StmtNode) -> (str, bool) {
 pub fn ps.collect_idents_in_range(ar: AstArena, lo: u32, hi: u32, names: Set<str>, skip: str) -> Vec<str> {
     let out: Vec<str> = []
     for e in ar.exprs {
-        if e.kind == EXPR_IDENT && e.pos >= lo && e.pos <= hi
-            && names.contains(e.str_val.clone()) && e.str_val != skip {
-            out.push(e.str_val.clone())
+        if e.pos >= lo && e.pos <= hi && e.str_val != skip {
+            let isIdent = e.kind == EXPR_IDENT
+            let isMemberProp = e.kind == EXPR_MEMBER && !e.flag_a
+            if (isIdent || isMemberProp) && names.contains(e.str_val.clone()) {
+                out.push(e.str_val.clone())
+            }
         }
     }
     out
@@ -957,8 +977,13 @@ pub fn ps.cli_analyze(args: Vec<str>) -> u8 needs { std.sys.Stdio, std.sys.Fs } 
     } else {
         "human"
     }
+    if cli.badFormat.len() > 0u64 {
+        let _ = std.sys.Stdio.eprintln("error: option '--format <format>' argument '${cli.badFormat}' is invalid. Allowed choices are human, json, agents.")
+        return 1u8
+    }
     if !cli.analysis {
-        return ps.cli_emit_error("USAGE", "unknown option", "", format)
+        let _ = std.sys.Stdio.eprintln("error: unknown option '${cli.badOption}'")
+        return 1u8
     }
     let loaded = ps.load_config_file(cli.configPath.clone())
     if !loaded.ok {

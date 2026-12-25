@@ -10,6 +10,7 @@ const scratch = mkdtempSync(join(tmpdir(), "stepdown-parity-cli-"));
 
 try {
 	const listPath = join(scratch, "files.txt");
+
 	writeFileSync(listPath, ["fixtures/clean.ts", "fixtures/stepdown-violation.ts", ""].join("\n"));
 
 	const stdinList = ["fixtures/test-nested-violation.ts", "fixtures/test-circular.ts", ""].join(
@@ -17,15 +18,23 @@ try {
 	);
 
 	const renamesPath = join(scratch, "renames.txt");
+
 	writeFileSync(renamesPath, "fixtures/old.ts\tfixtures/clean.ts\n");
 
 	const cfgDir = join(scratch, "cfg");
+
 	mkdirSync(join(cfgDir, "src"), { recursive: true });
+
 	copyFileSync(join(root, "fixtures/clean.ts"), join(cfgDir, "src/clean.ts"));
+
 	copyFileSync(join(root, "fixtures/stepdown-violation.ts"), join(cfgDir, "src/dirty.ts"));
+
 	const configPath = join(scratch, ".stepdownrc.json");
+
 	writeFileSync(configPath, JSON.stringify({ ignore: ["src/dirty.ts"] }));
+
 	const configOverridePath = join(scratch, "override.stepdownrc.json");
+
 	writeFileSync(configOverridePath, JSON.stringify({ ignore: ["src/clean.ts"] }));
 
 	const cases = [
@@ -131,6 +140,7 @@ try {
 	let failed = 0;
 
 	console.log("CASE                             EXIT(TS/BLOOD)  STDOUT  STDERR  RESULT");
+
 	console.log("-".repeat(78));
 
 	for (const c of cases) {
@@ -151,15 +161,19 @@ try {
 
 		if (!ok) {
 			console.log(`  ts stdout: ${JSON.stringify(norm(ts.stdout).slice(0, 400))}`);
+
 			console.log(`  bl stdout: ${JSON.stringify(norm(blood.stdout).slice(0, 400))}`);
+
 			if (!stderrOk) {
 				console.log(`  ts stderr: ${JSON.stringify(norm(ts.stderr))}`);
+
 				console.log(`  bl stderr: ${JSON.stringify(norm(blood.stderr))}`);
 			}
 		}
 	}
 
 	console.log("-".repeat(78));
+
 	console.log(`${cases.length - failed}/${cases.length} passed`);
 
 	if (failed > 0) throw new Error(`${failed} CLI parity case(s) failed`);

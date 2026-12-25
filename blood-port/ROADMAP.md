@@ -1,27 +1,25 @@
-# Hillclimb roadmap: remaining gaps toward full drop-in parity
+# CLI contract parity status and remaining drop-in considerations
 
-Sections 1–4 below are now implemented with **91/91 differential parity checks** against the
-published TypeScript CLI: `parity.mjs` (29/29 + 0/0 + fail-closed), `parity-cli.mjs` (22/22),
-`parity-fix.mjs` (25/25), and `parity-support.mjs` (15/15). The section text remains as the
-contract reference derived from the TypeScript sources at `74f899b`.
+Sections 1–4 below are implemented with **193/193 differential parity checks** against the
+published TypeScript CLI across nine harnesses: `detect.mjs`, `cli-parity.mjs`, `fix-parity.mjs`,
+`support-parity.mjs`, `bin-parity.mjs`, `edge-parity.mjs`, `doctor-parity.mjs`,
+`printer-parity.mjs`, and `glob-parity.mjs`. This includes full minimatch extglobs/character
+classes, ECMA-262 `val_f64_to_str`, `--help`/`--version`/usage text, numeric computed keys,
+nested member pins, 50 generated printer-corpus files, and doctor maintenance modes. The section
+text remains as the contract reference derived from the TypeScript sources at `74f899b`.
 
-**Remaining gaps to hillclimb:**
+**Remaining drop-in release considerations (not functional CLI gaps):**
 
-1. **Library interoperability and distribution**: the published package exports `analyzeFiles`,
-   fix helpers, config types, and `registerDefaultRules()` for Node 26 and Bun (`src/index.ts`,
-   `dist/`). A native Blood binary needs a C-ABI/dylib or N-API shim plus an OS/arch packaging and
-   update strategy before it can replace the library contract.
-2. **Exact TypeScript printer and minimatch**: `repair.blood` uses source-slice emission plus
-   canonicalizations that are exact on all 23 fixtures, not a full `ts.createPrinter`; glob
-   ignores cover `**`, `*`, `?`, and `matchBase` but not full minimatch extglobs/character classes.
-3. **Error-message and parse-fidelity edges**: invalid `.stepdownrc.json` detail text, broken-symlink
-   `parse_error` detail, exact ECMA-262 `val_f64_to_str`, malformed-TS partial AST in analyze mode,
-   `--help`/`--version`/unknown-option text, anonymous-arrow and class-method nested extraction,
-   non-computed member identifiers in nested analysis, and parse-error taxonomy in fix mode.
-4. **Untested doctor maintenance modes**: `undo`, `gc`, `capabilities`, `health`, `ls`, and `explain`
-   follow the TypeScript implementations but are not covered by the 15-case parity matrix.
-5. **Upstream frontend sync**: 8,878 LoC of `anomalyco/psychoscript` are vendored with local patches;
-   choose a sync/fork strategy rather than carrying an unversioned snapshot.
+1. **Library exports**: `src/index.ts` exports `analyzeFiles`, fix helpers, config types, and
+   `registerDefaultRules()`. A local audit of all consuming repos found zero library imports; every
+   consumer invokes the CLI. Published `main`/`types` can stay on TypeScript while `bin` switches
+   to the native launcher via `DISTRIBUTION.md`.
+2. **Platform artifacts**: Blood 0.0.22 compiles through Clang 16+ for Linux x86-64-v3, Linux
+   arm64, and macOS 15+ arm64. Release packaging needs prebuilt binaries per platform or an
+   install-time Blood toolchain, plus a rollback path.
+3. **Frontend sync**: `UPSTREAM.md` pins `anomalyco/psychoscript` at
+   `430022e57b26604c9ea329e3c05abd0f8b3e83ba` and `sync-upstream.mjs` verifies the single local
+   patch (`ts_strip_params` parameter-property erasure); upgrades must re-apply that patch.
 
 ## 1. Fixer and topological reorder
 

@@ -92,7 +92,11 @@ pub fn ps.parse_doctor_args(args: Vec<str>) -> PsDoctorOpts {
     let ls = false
     let gc = false
     let robotTriage = false
-    loop (i: u64 = 0u64) {
+    let start: u64 = 0u64
+    if args.len() > 0u64 && args[0] == "doctor" {
+        start = 1u64
+    }
+    loop (i: u64 = start) {
         if i >= args.len() { break }
         let arg = args[i]
         if arg.starts_with("--") {
@@ -433,6 +437,14 @@ pub fn ps.jstr_array(items: Vec<str>, ind: str) -> str {
     "[\n${body}\n${ind}]"
 }
 
+pub fn ps.jstr_list(items: Vec<str>, ind: str) -> str {
+    let quoted = Vec.new<str>()
+    for item in items {
+        quoted.push(ps.jstr(item))
+    }
+    ps.jstr_array(quoted, ind)
+}
+
 pub fn ps.jfinding(f: PsFinding, ind: str) -> str {
     let k = "${ind}  "
     let s = "{\n${k}\"id\": ${ps.jstr(f.id)},\n${k}\"fmId\": ${ps.jstr(f.fmId)},\n${k}\"severity\": ${ps.jstr(f.severity)},\n${k}\"subsystem\": ${ps.jstr(f.subsystem)},\n${k}\"title\": ${ps.jstr(f.title)},\n${k}\"detail\": ${ps.jstr(f.detail)},\n"
@@ -483,17 +495,17 @@ pub fn ps.joutcomes(outcomes: Vec<PsFixOutcome>, ind: str) -> str {
 }
 
 pub fn ps.doctor_capabilities_json() -> str {
-    let detectors = ps.jstr_array([
+    let detectors = ps.jstr_list([
         "node_modules_missing", "build_artifact_missing", "config_invalid",
         "gitignore_doctor_missing", "no_files_matched", "parse_error", "stale_runs"
     ].to_vec(), "  ")
-    let fixers = ps.jstr_array(["gitignore_doctor_missing"].to_vec(), "  ")
+    let fixers = ps.jstr_list(["gitignore_doctor_missing"].to_vec(), "  ")
     let exit_codes = "{\n    \"0\": \"healthy\",\n    \"1\": \"findings present (no --fix)\",\n    \"2\": \"fix attempted, partial\",\n    \"3\": \"fix failed and rolled back\",\n    \"4\": \"refused unsafe\",\n    \"5\": \"concurrency lost (lock held)\",\n    \"6\": \"online required\",\n    \"64\": \"usage error\",\n    \"66\": \"no input\",\n    \"73\": \"cannot create output\",\n    \"74\": \"I/O error\"\n  }"
-    let env_vars = ps.jstr_array(["NO_COLOR", "FORCE_COLOR"].to_vec(), "  ")
-    let files = ps.jstr_array([
+    let env_vars = ps.jstr_list(["NO_COLOR", "FORCE_COLOR"].to_vec(), "  ")
+    let files = ps.jstr_list([
         "report.json", "report.md", "actions.jsonl", "backups/", "stdout.json", "stderr.log", "undo.sh"
     ].to_vec(), "    ")
-    "{\n  \"tool\": \"stepdown-rule\",\n  \"toolVersion\": \"1.0.0\",\n  \"doctorVersion\": \"0.1.0\",\n  \"doctorContractVersion\": 1,\n  \"schemaVersion\": 1,\n  \"detectors\": ${detectors},\n  \"fixers\": ${fixers},\n  \"exitCodes\": ${exit_codes},\n  \"envVars\": ${env_vars},\n  \"runArtifactSchema\": {\n    \"runDir\": \".doctor/runs/<run-id>/\",\n    \"files\": ${files}\n  }\n}"
+    "{\n  \"tool\": \"stepdown-rule\",\n  \"toolVersion\": \"1.1.0\",\n  \"doctorVersion\": \"0.1.0\",\n  \"doctorContractVersion\": 1,\n  \"schemaVersion\": 1,\n  \"detectors\": ${detectors},\n  \"fixers\": ${fixers},\n  \"exitCodes\": ${exit_codes},\n  \"envVars\": ${env_vars},\n  \"runArtifactSchema\": {\n    \"runDir\": \".doctor/runs/<run-id>/\",\n    \"files\": ${files}\n  }\n}"
 }
 
 pub fn ps.doctor_robot_docs() -> str {
@@ -676,9 +688,9 @@ pub fn ps.doctor_ls_json(opts: PsDoctorOpts) -> str needs { std.sys.Fs, std.sys.
             }
             .None => {}
         }
-        rows.push("    {\n      \"runId\": ${ps.jstr(runId)},\n      \"actionCount\": ${actions.len()},\n      \"exitCode\": ${exitCode}\n    }")
+        rows.push("{\n    \"runId\": ${ps.jstr(runId)},\n    \"actionCount\": ${actions.len()},\n    \"exitCode\": ${exitCode}\n  }")
     }
-    ps.jstr_array(rows, "  ")
+    ps.jstr_array(rows, "")
 }
 
 pub fn ps.doctor_gc(opts: PsDoctorOpts) -> u8 needs { std.sys.Stdio, std.sys.Fs } {
@@ -807,15 +819,16 @@ pub fn ps.cli_doctor(args: Vec<str>) -> u8 needs { std.sys.Stdio, std.sys.Fs, st
                     return 0u8
                 }
             }
-            ps.err("finding not found: ${opts.explain}\n")
+            let label = if opts.explain.len() == 0u64 { "undefined" } else { opts.explain }
+            ps.err("finding not found: ${label}\n")
             return 66u8
         },
         _ => {}
     }
 
-    let findings = ps.doctor_detect(opts)
     let runId = ps.compute_run_id()
     let run = ps.doctor_create_run(runId.clone())
+    let findings = ps.doctor_detect(opts)
     let needsLock = opts.fix && !opts.dryRun
     if needsLock && !ps.doctor_acquire_lock() {
         ps.err("concurrency lost: another doctor --fix is running\n")

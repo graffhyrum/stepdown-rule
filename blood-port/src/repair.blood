@@ -203,6 +203,14 @@ priv fn sd_expand_line(line: str, indent: u64) -> Vec<str> {
         return out
     }
 
+    let splitClause = trimmed.starts_with("} catch ") || trimmed.starts_with("} finally ") || trimmed.starts_with("} else ")
+    if splitClause {
+        out.push("${pad}}")
+        let clause = sd_trim_left(sd_slice(trimmed, 2u64, trimmed.len()))
+        out.push("${pad}${clause}")
+        return out
+    }
+
     out.push("${pad}${trimmed}")
     out
 }
@@ -283,6 +291,17 @@ priv fn sd_normalize_source(src: str) -> str {
             i += 1u64
             continue
         }
+        // Collapse multi-line typed parameter lists as ts.createPrinter does.
+        if out.len() > 0u64 && sd_open_parens(out[out.len() - 1u64]) > 0i64
+            && (out[out.len() - 1u64].contains("function ") || out[out.len() - 1u64].contains("= ("))
+            && !out[out.len() - 1u64].ends_with("({")
+            && !trimmed.starts_with("/") && !trimmed.starts_with("{") && trimmed.contains(":") {
+            let prev = out.pop() catch { _ => "" }
+            let joined = "${sd_trim_right(prev)} ${trimmed}"
+            for l in sd_expand_line(joined, 0u64) { out.push(l.clone()) }
+            i += 1u64
+            continue
+        }
         // Join an arrow/consequent continuation line onto a line ending with `=>`.
         if out.len() > 0u64 && out[out.len() - 1u64].ends_with("=>") {
             let prev = out.pop() catch { _ => "" }
@@ -296,6 +315,26 @@ priv fn sd_normalize_source(src: str) -> str {
         i += 1u64
     }
     if out.len() == 0u64 { "" } else { "${std.text.join(out, "\n")}\n" }
+}
+
+priv fn sd_open_parens(s: str) -> i64 {
+    let depth: i64 = 0i64
+    let quote: u8 = 0u8
+    loop (i: u64 = 0u64) {
+        if i >= s.len() { break }
+        let c = s.byte(i)
+        if quote != 0u8 {
+            if c == quote && (i == 0u64 || s.byte(i - 1u64) != 92u8) { quote = 0u8 }
+        } else if c == 34u8 || c == 39u8 || c == 96u8 {
+            quote = c
+        } else if c == 40u8 {
+            depth += 1i64
+        } else if c == 41u8 {
+            depth -= 1i64
+        }
+        continue(i + 1u64)
+    }
+    depth
 }
 
 priv fn sd_leading_spaces(s: str) -> u64 {
@@ -1069,6 +1108,9 @@ priv fn sd_maybe_push_edit(
 
 // Function name per src/engine/graph/change-summary.ts.
 priv fn sd_summary_name(ar: AstArena, s: StmtNode) -> str {
+    if s.kind == STMT_EXPORT && s.sub_kind == 0u8 && s.a != AST_NONE {
+        return sd_summary_name(ar, ar.stmts[s.a.to_u64()])
+    }
     if s.kind == STMT_FUNC && s.str_val.len() > 0u64 { return s.str_val.clone() }
     if s.kind == STMT_VAR {
         loop (i: u32 = s.a) {
@@ -1100,19 +1142,21 @@ pub fn ps.fix_describe(src: str) -> ContentShape {
     let ar = parsed.arena
     let occurrence = Map.new<str, u64>()
     let functions: Vec<str> = []
-    let stmts_sorted: Vec<u32> = []
+    let all_sids: Vec<u32> = []
     loop (i: u32 = 0u32) {
         if i >= ar.stmts.len().to_u32() { break }
-        stmts_sorted.push(i)
+        all_sids.push(i)
         continue(i + 1u32)
     }
-    stmts_sorted.sort_by({ (a: u32, b: u32) -> std.Ordering =>
+    all_sids.sort_by({ (a: u32, b: u32) -> std.Ordering =>
         let pa = ar.stmts[a.to_u64()].pos
         let pb = ar.stmts[b.to_u64()].pos
         if pa < pb { std.Ordering.Less } else if pa > pb { std.Ordering.Greater } else { std.Ordering.Equal }
     })
-    for sid in stmts_sorted {
-        let name = sd_summary_name(ar, ar.stmts[sid.to_u64()])
+    for sid in all_sids {
+        let st = ar.stmts[sid.to_u64()]
+        if st.kind == STMT_EXPORT && st.sub_kind == 0u8 { continue }
+        let name = sd_summary_name(ar, st)
         if name.len() > 0u64 {
             let idx = match occurrence.lookup(name.clone()) { .Some(v) => v, .None => 0u64 }
             occurrence.insert(name.clone(), idx + 1u64)

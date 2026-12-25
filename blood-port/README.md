@@ -44,15 +44,20 @@ cd blood-port
 blood check                 # ok: check
 blood build                 # ok: built ps.main -> ps
 cd ..
-bun blood-port/parity.mjs         # detection parity + fail-closed parse check (29/29, 0/0)
-bun blood-port/parity-cli.mjs     # analyze CLI differential parity (22/22)
-bun blood-port/parity-fix.mjs     # fixer differential parity (25/25)
-bun blood-port/parity-support.mjs # baselines, --report json, doctor parity (15/15)
+bun blood-port/detect.mjs         # detection parity + fail-closed parse check (29/29, 0/0)
+bun blood-port/cli-parity.mjs     # analyze CLI differential parity (22/22)
+bun blood-port/fix-parity.mjs     # fixer differential parity (25/25)
+bun blood-port/support-parity.mjs # baselines, --report json, doctor parity (15/15)
+bun blood-port/bin-parity.mjs     # native launcher parity (9/9)
+bun blood-port/edge-parity.mjs    # help, version, errors, numeric keys, nested edges (20/20)
+bun blood-port/doctor-parity.mjs  # doctor maintenance modes (12/12)
+bun blood-port/printer-parity.mjs # generated 50-file printer corpus (50/50)
+bun blood-port/glob-parity.mjs    # minimatch ignore globs (11/11)
 ```
 
-The four harnesses run both `bun src/cli.ts` and `blood-port/ps` against identical inputs and
+The nine harnesses run both `bun src/cli.ts` and `blood-port/ps` against identical inputs and
 assert normalized stdout, stderr, exit codes, fixed bytes, and baseline/doctor artifacts.
-`parity.mjs` derives its corpora from the checkout: 23 `fixtures/*.ts` files and all 177 `.ts`
+`detect.mjs` derives its corpora from the checkout: 23 `fixtures/*.ts` files and all 178 `.ts`
 files under the seven self-gate directories; it also asserts exit 1 with a `parse_error` line on
 malformed TS.
 
@@ -70,8 +75,9 @@ bakeoff tables live in [docs/bakeoffs/stepdown-oxlint-blood-tracer.md](../docs/b
 | Parse error handling | fail-closed, exit 1 |
 | 177-file median / peak RSS | 18.6 ms / 7.5 MiB |
 | vs TypeScript baseline on 177 files | 17.6x faster, 26.8x less RSS |
-| Differential parity checks | 91 / 91 (29+0 detection, 22 analyze, 25 fix, 15 support) |
-| Implementation size | ~4,200 LoC ours + 8,878 LoC vendored frontend |
+| Differential parity checks | 193 / 193 across 9 harnesses |
+| Implementation size | ~4,300 LoC ours + 8,878 LoC vendored frontend |
+| Upstream pin & native launcher | `UPSTREAM.md`, `sync-upstream.mjs`, `install-native.mjs`, `DISTRIBUTION.md` |
 
 Long tables, measurement context, and comparison against the oxlint JS plugin are in
 [docs/bakeoffs/stepdown-oxlint-blood-tracer.md](../docs/bakeoffs/stepdown-oxlint-blood-tracer.md).
