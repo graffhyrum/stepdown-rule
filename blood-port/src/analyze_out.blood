@@ -1,0 +1,184 @@
+namespace ps
+
+@derive(std.Json)
+pub struct OutPosition {
+    pub line: u64
+    pub column: u64
+    pub start: u64
+    pub end: u64
+}
+
+@derive(std.Json)
+pub struct OutFunctionInfo {
+    pub name: str
+    pub kind: str
+    pub position: OutPosition
+    pub isExported: bool
+    pub parentFunction: Option<str>
+}
+
+@derive(std.Json)
+pub struct OutCallSite {
+    pub line: u64
+    pub column: u64
+}
+
+@derive(std.Json)
+pub struct OutStepdownViolation {
+    pub kind: str
+    pub file: str
+    pub function: OutFunctionInfo
+    pub dependency: OutFunctionInfo
+    pub message: str
+    pub callSite: OutCallSite
+}
+
+@derive(std.Json)
+pub struct OutNestedViolation {
+    pub kind: str
+    pub file: str
+    pub parent: OutFunctionInfo
+    pub nested: OutFunctionInfo
+    pub message: str
+}
+
+@derive(std.Json)
+pub struct OutFileAnalysis {
+    pub file: str
+    pub violations: Vec<OutStepdownViolation>
+    pub nestedFunctionViolations: Vec<OutNestedViolation>
+    pub circularDependencies: Vec<Vec<str>>
+    pub totalFunctions: u64
+    pub dependencyGraph: Map<str, Vec<str>>
+}
+
+@derive(std.Json)
+pub struct OutSummary {
+    pub files: u64
+    pub violations: u64
+    pub circularDependencies: u64
+}
+
+@derive(std.Json)
+pub struct OutAgentResult {
+    pub file: str
+    pub violations: Vec<OutStepdownViolation>
+    pub nestedFunctionViolations: Vec<OutNestedViolation>
+    pub circularDependencies: Vec<Vec<str>>
+    pub totalFunctions: u64
+}
+
+@derive(std.Json)
+pub struct OutErrorPayload {
+    pub code: str
+    pub message: str
+    pub hint: Option<str>
+}
+
+@derive(std.Json)
+pub struct OutEnvelope {
+    pub schemaVersion: u64
+    pub command: str
+    pub ok: bool
+    pub exitCode: u64
+    pub summary: OutSummary
+    pub results: Vec<OutAgentResult>
+    pub errors: Vec<OutErrorPayload>
+}
+
+pub fn ps.out_count_summary(results: Vec<OutFileAnalysis>) -> OutSummary {
+    let violations: u64 = 0u64
+    let circular: u64 = 0u64
+    for r in results {
+        violations += r.violations.len() + r.nestedFunctionViolations.len()
+        circular += r.circularDependencies.len()
+    }
+    OutSummary { files: results.len(), violations: violations, circularDependencies: circular }
+}
+
+pub fn ps.out_pretty_json(results: Vec<OutFileAnalysis>) -> str {
+    let encoded = std.json.encode(results)
+    try { std.json.format_pretty(encoded)? } catch { std.json.Bad { .. } => "${encoded}\n" }
+}
+
+pub fn ps.out_agents_json(
+    results: Vec<OutFileAnalysis>,
+    command: str,
+    errors: Vec<OutErrorPayload>,
+) -> (str, u64) {
+    let summary = ps.out_count_summary(results)
+    let exitCode: u64 = if errors.len() > 0u64 {
+        ps.cli_error_exit(errors[0].code)
+    } else if summary.violations > 0u64 {
+        1u64
+    } else {
+        0u64
+    }
+    let agentResults: Vec<OutAgentResult> = []
+    for r in results {
+        agentResults.push(OutAgentResult {
+            file: r.file.clone(),
+            violations: r.violations.clone(),
+            nestedFunctionViolations: r.nestedFunctionViolations.clone(),
+            circularDependencies: r.circularDependencies.clone(),
+            totalFunctions: r.totalFunctions
+        })
+    }
+    let envelope = OutEnvelope {
+        schemaVersion: 1u64,
+        command: command.clone(),
+        ok: exitCode == 0u64,
+        exitCode: exitCode,
+        summary: summary,
+        results: agentResults,
+        errors: errors.clone()
+    }
+    (std.json.encode(envelope), exitCode)
+}
+
+pub fn ps.out_human(results: Vec<OutFileAnalysis>, verbose: bool) -> (str, u64) {
+    let summary = ps.out_count_summary(results)
+    let out = ""
+    for r in results {
+        for v in r.violations {
+            let func = v.function
+            let dep = v.dependency
+            let call = v.callSite
+            out.push("${v.file}:${func.position.line}:${func.position.column} - ${v.message}\n")
+            out.push("  call site: ${v.file}:${call.line}:${call.column}\n")
+            out.push("  dependency declared at: ${v.file}:${dep.position.line}:${dep.position.column}\n")
+        }
+        for n in r.nestedFunctionViolations {
+            let nested = n.nested
+            let parent = n.parent
+            out.push("${n.file}:${nested.position.line}:${nested.position.column} - ${n.message}\n")
+            out.push("  parent function: ${n.file}:${parent.position.line}:${parent.position.column}\n")
+        }
+        if verbose {
+            for cycle in r.circularDependencies {
+                out.push("${r.file} - Circular dependency: ${std.text.join(cycle, " → ")}\n")
+            }
+        }
+    }
+    if summary.violations == 0u64 && summary.circularDependencies == 0u64 {
+        let noun = if summary.files == 1u64 { "file" } else { "files" }
+        out.push("✓ ${summary.files} ${noun} analyzed, no violations\n")
+    } else {
+        let parts: Vec<str> = []
+        if summary.violations > 0u64 {
+            let noun = if summary.violations == 1u64 { "violation" } else { "violations" }
+            parts.push("${summary.violations} ${noun}")
+        }
+        if summary.circularDependencies > 0u64 {
+            let noun = if summary.circularDependencies == 1u64 {
+                "circular dependency"
+            } else {
+                "circular dependencies"
+            }
+            parts.push("${summary.circularDependencies} ${noun}")
+        }
+        out.push("\nFound ${std.text.join(parts, " and ")} in ${summary.files} files\n")
+    }
+    let code = if summary.violations > 0u64 { 1u64 } else { 0u64 }
+    (out, code)
+}
