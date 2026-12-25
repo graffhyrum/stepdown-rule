@@ -19,45 +19,36 @@ const gateDirs = [
 	"test-support"
 ];
 
-function walk(dir) {
-	const out = [];
+const scratch = mkdtempSync(join(tmpdir(), "stepdown-blood-parity-"));
 
-	for (const entry of readdirSync(dir, { withFileTypes: true })) {
-		const full = join(dir, entry.name);
-
-		if (entry.isDirectory()) {
-			out.push(...walk(full));
-		} else if (entry.name.endsWith(".ts")) {
-			out.push(full);
-		}
+try {
+	for (const corpus of corpora()) {
+		check(corpus, scratch);
 	}
 
-	return out;
+	checkFailClosed(scratch);
+
+	console.log("ALL PARITY CHECKS PASSED");
+} finally {
+	rmSync(scratch, { recursive: true, force: true });
 }
 
-function sorted(list) {
-	return [...list].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-}
+function checkFailClosed(scratch) {
+	const bad = join(scratch, "bad-parse.ts");
 
-function corpora() {
-	const fixtures = sorted(walk(join(root, "fixtures")));
+	writeFileSync(bad, "export function f( {\n");
 
-	const selfGate = sorted(gateDirs.flatMap((d) => walk(join(root, d))));
+	const res = run(binary, [bad], root);
 
-	return [
-		{ name: "dirty-corpus", expectedCount: 29, files: fixtures },
-		{ name: "self-gate-177", expectedCount: 0, files: selfGate }
-	];
-}
+	const ok = res.status === 1 && res.stdout.includes(":0:parse_error:");
 
-function run(cmd, args, cwd) {
-	const res = spawnSync(cmd, args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+	console.log(
+		`fail-closed: exit=${res.status} parse_error=${res.stdout.includes(":0:parse_error:")}`
+	);
 
-	if (res.error) {
-		throw res.error;
+	if (!ok) {
+		throw new Error(`fail-closed check failed: ${res.stdout}${res.stderr}`);
 	}
-
-	return res;
 }
 
 function check(corpus, scratch) {
@@ -135,34 +126,43 @@ function check(corpus, scratch) {
 	}
 }
 
-function checkFailClosed(scratch) {
-	const bad = join(scratch, "bad-parse.ts");
+function corpora() {
+	const fixtures = sorted(walk(join(root, "fixtures")));
 
-	writeFileSync(bad, "export function f( {\n");
+	const selfGate = sorted(gateDirs.flatMap((d) => walk(join(root, d))));
 
-	const res = run(binary, [bad], root);
-
-	const ok = res.status === 1 && res.stdout.includes(":0:parse_error:");
-
-	console.log(
-		`fail-closed: exit=${res.status} parse_error=${res.stdout.includes(":0:parse_error:")}`
-	);
-
-	if (!ok) {
-		throw new Error(`fail-closed check failed: ${res.stdout}${res.stderr}`);
-	}
+	return [
+		{ name: "dirty-corpus", expectedCount: 29, files: fixtures },
+		{ name: "self-gate-177", expectedCount: 0, files: selfGate }
+	];
 }
 
-const scratch = mkdtempSync(join(tmpdir(), "stepdown-blood-parity-"));
+function run(cmd, args, cwd) {
+	const res = spawnSync(cmd, args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 
-try {
-	for (const corpus of corpora()) {
-		check(corpus, scratch);
+	if (res.error) {
+		throw res.error;
 	}
 
-	checkFailClosed(scratch);
+	return res;
+}
 
-	console.log("ALL PARITY CHECKS PASSED");
-} finally {
-	rmSync(scratch, { recursive: true, force: true });
+function sorted(list) {
+	return [...list].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
+function walk(dir) {
+	const out = [];
+
+	for (const entry of readdirSync(dir, { withFileTypes: true })) {
+		const full = join(dir, entry.name);
+
+		if (entry.isDirectory()) {
+			out.push(...walk(full));
+		} else if (entry.name.endsWith(".ts")) {
+			out.push(full);
+		}
+	}
+
+	return out;
 }
