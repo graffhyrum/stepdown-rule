@@ -1,10 +1,27 @@
-# Hillclimb roadmap: from Blood detection core to CLI contract parity
+# Hillclimb roadmap: remaining gaps toward full drop-in parity
 
-The Blood port in this directory currently implements only detection for the `stepdown` and
-`nested` rules (`main.blood` reads paths from argv, prints `file:line:rule`, and returns 1 on
-parse errors). Everything below is missing. Contracts are grounded in the TypeScript sources at
-the commit this branch was cut from (`74f899b`); work is ordered so each step is independently
-verifiable against parity on the 23-fixture corpus and 177-file self-gate.
+Sections 1–4 below are now implemented with **91/91 differential parity checks** against the
+published TypeScript CLI: `parity.mjs` (29/29 + 0/0 + fail-closed), `parity-cli.mjs` (22/22),
+`parity-fix.mjs` (25/25), and `parity-support.mjs` (15/15). The section text remains as the
+contract reference derived from the TypeScript sources at `74f899b`.
+
+**Remaining gaps to hillclimb:**
+
+1. **Library interoperability and distribution**: the published package exports `analyzeFiles`,
+   fix helpers, config types, and `registerDefaultRules()` for Node 26 and Bun (`src/index.ts`,
+   `dist/`). A native Blood binary needs a C-ABI/dylib or N-API shim plus an OS/arch packaging and
+   update strategy before it can replace the library contract.
+2. **Exact TypeScript printer and minimatch**: `repair.blood` uses source-slice emission plus
+   canonicalizations that are exact on all 23 fixtures, not a full `ts.createPrinter`; glob
+   ignores cover `**`, `*`, `?`, and `matchBase` but not full minimatch extglobs/character classes.
+3. **Error-message and parse-fidelity edges**: invalid `.stepdownrc.json` detail text, broken-symlink
+   `parse_error` detail, exact ECMA-262 `val_f64_to_str`, malformed-TS partial AST in analyze mode,
+   `--help`/`--version`/unknown-option text, anonymous-arrow and class-method nested extraction,
+   non-computed member identifiers in nested analysis, and parse-error taxonomy in fix mode.
+4. **Untested doctor maintenance modes**: `undo`, `gc`, `capabilities`, `health`, `ls`, and `explain`
+   follow the TypeScript implementations but are not covered by the 15-case parity matrix.
+5. **Upstream frontend sync**: 8,878 LoC of `anomalyco/psychoscript` are vendored with local patches;
+   choose a sync/fork strategy rather than carrying an unversioned snapshot.
 
 ## 1. Fixer and topological reorder
 

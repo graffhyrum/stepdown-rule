@@ -1,14 +1,16 @@
 # Experimental Blood stepdown AST port
 
-A pure-Blood detection core for the `stepdown` and `nested` rules. This is **not** a swap for the
-published CLI, fixer, or library contract. It is a fast detection core to hillclimb behind the
-existing TypeScript implementation; see [ROADMAP.md](ROADMAP.md) for the missing pieces.
+A pure-Blood implementation of the `stepdown-rule` CLI surface: `analyze`, `fix`, `--report json`,
+baselines (`--seed`, `--update-baseline`, `--renames-from`), and `doctor`, with 91 differential
+parity checks against the published TypeScript CLI. It is **not** yet a drop-in swap for the
+published npm package's library exports, native distribution, or exotic printer/minimatch edges;
+see [ROADMAP.md](ROADMAP.md) for the remaining hillclimb items.
 
 ## Layout
 
 | Path | LoC | Origin |
 |---|---:|---|
-| `src/main.blood`, `src/stepdown_analyze.blood`, `src/shims.blood` | 389 | Ours: CLI entry, AST-based rule logic, parser shims |
+| `src/*.blood` (excluding vendored frontend) | ~4,200 | Ours: CLI dispatch, analyze/fix/report/doctor, AST rule logic and repair, parser shims |
 | `src/typescript.blood`, `src/lexer.blood`, `src/expr.blood`, `src/stmt.blood`, `src/diagnostic.blood` | 8,878 | Vendored patched subset of `anomalyco/psychoscript` (MIT) |
 
 The frontend is `ts_strip` + `ps_parse_module`, producing an `AstArena` with byte spans
@@ -42,14 +44,17 @@ cd blood-port
 blood check                 # ok: check
 blood build                 # ok: built ps.main -> ps
 cd ..
-bun blood-port/parity.mjs   # both corpora + fail-closed parse check
+bun blood-port/parity.mjs         # detection parity + fail-closed parse check (29/29, 0/0)
+bun blood-port/parity-cli.mjs     # analyze CLI differential parity (22/22)
+bun blood-port/parity-fix.mjs     # fixer differential parity (25/25)
+bun blood-port/parity-support.mjs # baselines, --report json, doctor parity (15/15)
 ```
 
-`parity.mjs` derives its corpora directly from the checkout: 23 `fixtures/*.ts` files and all 177
-`.ts` files under `src`, `quality-gate`, `git-hooks`, `mutation-testing`, `distribution`, `tests`,
-and `test-support`. It compares normalized `(file, line, ruleId)` findings from
-`bun src/cli.ts analyze --format json` against `blood-port/ps`, asserting 0 missing, 0 extra, and
-0 parse errors on both corpora, then asserts exit 1 with a `parse_error` line on malformed TS.
+The four harnesses run both `bun src/cli.ts` and `blood-port/ps` against identical inputs and
+assert normalized stdout, stderr, exit codes, fixed bytes, and baseline/doctor artifacts.
+`parity.mjs` derives its corpora from the checkout: 23 `fixtures/*.ts` files and all 177 `.ts`
+files under the seven self-gate directories; it also asserts exit 1 with a `parse_error` line on
+malformed TS.
 
 For throughput measurement (hyperfine, 3 warmups + 20 runs, RSS median of 3 on an identical copied
 file tree), follow the harness in `/tmp/opencode/bakeoff/run-*.sh` and `timing-177.json`; the full
@@ -65,7 +70,8 @@ bakeoff tables live in [docs/bakeoffs/stepdown-oxlint-blood-tracer.md](../docs/b
 | Parse error handling | fail-closed, exit 1 |
 | 177-file median / peak RSS | 18.6 ms / 7.5 MiB |
 | vs TypeScript baseline on 177 files | 17.6x faster, 26.8x less RSS |
-| Implementation size | 389 LoC analyzer/CLI/shims + 8,878 LoC vendored frontend |
+| Differential parity checks | 91 / 91 (29+0 detection, 22 analyze, 25 fix, 15 support) |
+| Implementation size | ~4,200 LoC ours + 8,878 LoC vendored frontend |
 
 Long tables, measurement context, and comparison against the oxlint JS plugin are in
 [docs/bakeoffs/stepdown-oxlint-blood-tracer.md](../docs/bakeoffs/stepdown-oxlint-blood-tracer.md).
