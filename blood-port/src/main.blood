@@ -2,6 +2,18 @@ namespace ps
 
 pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys.Env } fails { std.sys.IoError, Malformed } {
     let args = std.os.args()
+    if args.contains("doctor") {
+        return ps.cli_doctor(args)
+    }
+    let contract = false
+    for arg in args {
+        if arg.starts_with("-") || arg == "analyze" || arg == "fix" || arg == "agents" {
+            contract = true
+        }
+    }
+    if contract {
+        return ps.cli_report(args)
+    }
     let out = ""
     let failed = false
     for path in args {
