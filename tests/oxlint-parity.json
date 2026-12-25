@@ -1,0 +1,16 @@
+{
+	"categories": {
+		"correctness": "off",
+		"suspicious": "off",
+		"pedantic": "off",
+		"perf": "off",
+		"style": "off",
+		"restriction": "off",
+		"nursery": "off"
+	},
+	"jsPlugins": ["../lint/plugin.ts"],
+	"rules": {
+		"stepdown-rule/stepdown": "error",
+		"stepdown-rule/nested": "error"
+	}
+}

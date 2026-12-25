@@ -4,10 +4,12 @@
 		"noEmit": true,
 		"rootDir": ".",
 		"declaration": false,
-		"declarationMap": false
+		"declarationMap": false,
+		"allowImportingTsExtensions": true
 	},
 	"include": [
 		"src/**/*",
+		"lint/**/*",
 		"quality-gate/**/*",
 		"git-hooks/**/*",
 		"mutation-testing/**/*",

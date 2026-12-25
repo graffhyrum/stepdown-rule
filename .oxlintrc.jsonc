@@ -10,10 +10,13 @@
 		"**/*.test.ts"
 	],
 	"plugins": ["typescript", "unicorn", "oxc"],
+	"jsPlugins": ["./lint/plugin.ts"],
 	"categories": {
 		"correctness": "error"
 	},
 	"rules": {
+		"stepdown-rule/stepdown": "error",
+		"stepdown-rule/nested": "error",
 		"landmines/package-scripts": [
 			"warn",
 			{
