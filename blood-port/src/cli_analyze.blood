@@ -996,7 +996,7 @@ pub fn ps.cli_analyze(args: Vec<str>) -> u8 needs { std.sys.Stdio, std.sys.Fs } 
                     std.Malformed { .. } => return ps.cli_emit_error("USAGE", "--renames-from: invalid UTF-8", "", format)
                 }
             }
-            let (_, err) = ps.read_rename_pairs(text, "--renames-from")
+            let (_, err) = ps.an_read_rename_pairs(text, "--renames-from")
             if err.len() > 0u64 {
                 return ps.cli_emit_error("USAGE", err, "", format)
             }

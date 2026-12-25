@@ -7,7 +7,7 @@ pub struct Selection {
     pub renamePairs: Vec<(str, str)>
 }
 
-pub fn ps.normalize_key(raw: str) -> Option<str> {
+pub fn ps.an_normalize_key(raw: str) -> Option<str> {
     let s = raw.clone()
     if s.len() > 0u64 && s.byte(s.len() - 1u64) == 13u8 {
         s = s[0u64..s.len() - 1u64].clone()
@@ -35,7 +35,7 @@ pub fn ps.normalize_key(raw: str) -> Option<str> {
     .Some(std.text.join(parts, "/"))
 }
 
-pub fn ps.read_path_lines(text: str, label: str) -> (Vec<str>, str) {
+pub fn ps.an_read_path_lines(text: str, label: str) -> (Vec<str>, str) {
     let out: Vec<str> = []
     if text.starts_with("\u{FEFF}") {
         return (out, "${label}: UTF-8 BOM is not allowed")
@@ -55,7 +55,7 @@ pub fn ps.read_path_lines(text: str, label: str) -> (Vec<str>, str) {
         if stripped.contains("\n") {
             return (out, "${label}: line contains newline")
         }
-        match ps.normalize_key(stripped) {
+        match ps.an_normalize_key(stripped) {
             .Some(k) => out.push(k),
             .None => return (out, "${label}: invalid path: ${stripped}")
         }
@@ -63,7 +63,7 @@ pub fn ps.read_path_lines(text: str, label: str) -> (Vec<str>, str) {
     (out, "")
 }
 
-pub fn ps.read_rename_pairs(text: str, label: str) -> (Vec<(str, str)>, str) {
+pub fn ps.an_read_rename_pairs(text: str, label: str) -> (Vec<(str, str)>, str) {
     let out: Vec<(str, str)> = []
     if text.starts_with("\u{FEFF}") {
         return (out, "${label}: UTF-8 BOM is not allowed")
@@ -84,11 +84,11 @@ pub fn ps.read_rename_pairs(text: str, label: str) -> (Vec<(str, str)>, str) {
         if second is .Some(_) {
             return (out, "${label}: expected from<TAB>to on each line")
         }
-        let from = match ps.normalize_key(stripped[0u64..tab].clone()) {
+        let from = match ps.an_normalize_key(stripped[0u64..tab].clone()) {
             .Some(k) => k,
             .None => return (out, "${label}: invalid path")
         }
-        let to = match ps.normalize_key(stripped[tab + 1u64..stripped.len()].clone()) {
+        let to = match ps.an_normalize_key(stripped[tab + 1u64..stripped.len()].clone()) {
             .Some(k) => k,
             .None => return (out, "${label}: invalid path")
         }
@@ -101,7 +101,7 @@ pub fn ps.has_explicit_extension(file: str) -> bool {
     file.ends_with(".ts") || file.ends_with(".tsx") || file.ends_with(".mts") || file.ends_with(".cts")
 }
 
-pub fn ps.is_self_path(file: str) -> bool {
+pub fn ps.an_is_self_path(file: str) -> bool {
     for seg in file.split("/") {
         if seg == "stepdown-rule" || seg.starts_with("stepdown-rule.") {
             return true
@@ -207,7 +207,7 @@ pub fn ps.walk_files(dir: str) -> Vec<str> needs { std.sys.Fs } {
     out
 }
 
-pub fn ps.resolve_glob(pattern: str, ignores: Vec<str>) -> Vec<str> needs { std.sys.Fs } {
+pub fn ps.an_resolve_glob(pattern: str, ignores: Vec<str>) -> Vec<str> needs { std.sys.Fs } {
     let norm = if pattern.starts_with("./") { pattern[2u64..pattern.len()].clone() } else { pattern.clone() }
     let segs: Vec<str> = norm.split("/")
     let base_parts: Vec<str> = []
@@ -243,7 +243,7 @@ pub fn ps.build_selection(
 ) -> Selection needs { std.sys.Fs } {
     let literals: Vec<str> = []
     for f in filesFlags {
-        match ps.normalize_key(f) {
+        match ps.an_normalize_key(f) {
             .Some(k) => literals.push(k),
             .None => return Selection { keys: [], noFilesPattern: "", error: "invalid path", renamePairs: [] }
         }
@@ -262,7 +262,7 @@ pub fn ps.build_selection(
                     std.Malformed { .. } => return Selection { keys: [], noFilesPattern: "", error: "--files-from: invalid UTF-8", renamePairs: [] }
                 }
             }
-            let (paths, err) = ps.read_path_lines(text, "--files-from")
+            let (paths, err) = ps.an_read_path_lines(text, "--files-from")
             if err.len() > 0u64 {
                 return Selection { keys: [], noFilesPattern: "", error: err, renamePairs: [] }
             }
@@ -285,7 +285,7 @@ pub fn ps.build_selection(
         false
     }
     if full {
-        let expanded = ps.resolve_glob("src/**/*.ts", ignores)
+        let expanded = ps.an_resolve_glob("src/**/*.ts", ignores)
         return Selection { keys: ps.sort_strings(expanded), noFilesPattern: "", error: "", renamePairs: [] }
     }
 
@@ -296,10 +296,10 @@ pub fn ps.build_selection(
     let expandedCount: u64 = 0u64
     if hasLegacy {
         for pat in legacyPatterns {
-            let expanded = ps.resolve_glob(pat, ignores)
+            let expanded = ps.an_resolve_glob(pat, ignores)
             expandedCount += expanded.len()
             for f in expanded {
-                match ps.normalize_key(f) {
+                match ps.an_normalize_key(f) {
                     .Some(k) => raw.insert(k),
                     .None => {}
                 }
@@ -314,7 +314,7 @@ pub fn ps.build_selection(
     let sorted = ps.sort_strings(rawList)
     let keys: Vec<str> = []
     for k in sorted {
-        if !ps.has_explicit_extension(k) || ps.is_self_path(k) || !(std.sys.Fs.exists(k) ?? false) {
+        if !ps.has_explicit_extension(k) || ps.an_is_self_path(k) || !(std.sys.Fs.exists(k) ?? false) {
             continue
         }
         keys.push(k.clone())
