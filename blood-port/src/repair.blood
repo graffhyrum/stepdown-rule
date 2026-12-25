@@ -1,0 +1,1215 @@
+namespace ps
+
+// Top-level statement categories mirror src/engine/graph/ast/categorize.ts.
+priv const FC_IMPORT: u8 = 0u8
+priv const FC_OTHER: u8 = 1u8
+priv const FC_FUNC: u8 = 2u8
+priv const FC_EXPORT: u8 = 3u8
+
+pub struct FixChunk {
+    pub text: str
+    pub pos: u32
+    pub end_pos: u32
+    pub stmt_id: u32
+    pub category: u8
+    pub name: str
+    pub start_line: u64
+    pub hoisted: bool
+}
+
+pub struct BlockEdit {
+    pub lo: u32
+    pub hi: u32
+    pub ids: Vec<u32>
+}
+
+pub struct FixOutcome {
+    pub file: str
+    pub fixed: bool
+    pub original_content: str
+    pub fixed_content: str
+    pub functions_reordered: u64
+    pub statements_moved: u64
+    pub errors: Vec<str>
+}
+
+// The vendored parser sets StmtNode.end_pos either at the optional semicolon
+// or at the next token's start (which can include trailing whitespace/comments).
+// Recover the exact end of the statement's last token.
+pub fn ps.fix_stmt_end(s: StmtNode, src: str) -> u32 {
+    let e = s.end_pos.to_u64()
+    if e <= s.pos.to_u64() { return s.end_pos }
+    if e < src.len() && src.byte(e) == 59u8 { return (e + 1u64).to_u32() }
+    let k = sd_skip_trailing_trivia(src, s.pos.to_u64(), e)
+    if k > s.pos.to_u64() && (src.byte(k - 1u64) == 59u8 || src.byte(k - 1u64) == 125u8) {
+        return k.to_u32()
+    }
+    k.to_u32()
+}
+
+// Walk backwards over whitespace and trailing comments to the last token boundary.
+priv fn sd_skip_trailing_trivia(src: str, floor: u64, end: u64) -> u64 {
+    let k = end
+    while k > floor {
+        let j = k
+        while j > floor {
+            let b = src.byte(j - 1u64)
+            if b != 32u8 && b != 9u8 && b != 13u8 && b != 10u8 { break }
+            j -= 1u64
+        }
+        if j == k { break }
+        k = j
+        if k <= floor { break }
+        // Line comment on the line ending at k?
+        let line_start = sd_line_start(src, k - 1u64)
+        let line = sd_trim_left(sd_slice(src, line_start, k))
+        if line.starts_with("//") {
+            k = line_start
+            continue
+        }
+        // Block comment ending at k?
+        if k >= 2u64 && src.byte(k - 2u64) == 42u8 && src.byte(k - 1u64) == 47u8 {
+            let bs = sd_find_from(src, "/*", floor)
+            if bs > 0u64 && bs < k {
+                k = bs
+                continue
+            }
+        }
+        break
+    }
+    k
+}
+
+priv fn sd_line_start(src: str, pos: u64) -> u64 {
+    let i = pos
+    while i > 0u64 && src.byte(i - 1u64) != 10u8 { i -= 1u64 }
+    i
+}
+
+// Leading whitespace of the source line containing pos.
+pub fn ps.fix_line_indent(src: str, pos: u32) -> str {
+    let i = pos.to_u64()
+    while i > 0u64 && src.byte(i - 1u64) != 10u8 { i -= 1u64 }
+    let j = i
+    while j < pos.to_u64() && (src.byte(j) == 32u8 || src.byte(j) == 9u8) { j += 1u64 }
+    sd_slice(src, i, j)
+}
+
+priv fn sd_slice(s: str, lo: u64, hi: u64) -> str {
+    let a = if lo > s.len() { s.len() } else { lo }
+    let b = if hi > s.len() { s.len() } else { if hi < a { a } else { hi } }
+    if a >= b { "" } else { s[a..b].clone() }
+}
+
+priv fn sd_trim_left(s: str) -> str {
+    let i: u64 = 0u64
+    while i < s.len() {
+        let c = s.byte(i)
+        if c != 32u8 && c != 9u8 && c != 13u8 && c != 10u8 {
+            break
+        }
+        i += 1u64
+    }
+    s[i..s.len()].clone()
+}
+
+priv fn sd_trim_right(s: str) -> str {
+    let i = s.len()
+    while i > 0u64 {
+        let c = s.byte(i - 1u64)
+        if c != 32u8 && c != 9u8 && c != 13u8 && c != 10u8 {
+            break
+        }
+        i -= 1u64
+    }
+    s[0u64..i].clone()
+}
+
+// Replace tabs with four spaces and drop trailing whitespace on each line.
+priv fn sd_indent_line(line: str) -> str {
+    let out = ""
+    let i: u64 = 0u64
+    while i < line.len() {
+        let c = line.byte(i)
+        if c == 9u8 {
+            out.push("    ")
+            i += 1u64
+        } else if c == 13u8 {
+            i += 1u64
+        } else {
+            let width: u64 = if c >= 240u8 { 4u64 } else if c >= 224u8 { 3u64 } else if c >= 192u8 { 2u64 } else { 1u64 }
+            out.push(line[i..i + width])
+            i += width
+        }
+    }
+    sd_trim_right(out)
+}
+
+// TS printer canonicalizations applied line by line.
+// Returns the normalized lines for one logical line of source.
+priv fn sd_expand_line(line: str, indent: u64) -> Vec<str> {
+    let out: Vec<str> = []
+    let trimmed = sd_trim_left(line)
+    let pad = sd_spaces(indent)
+
+    // Empty block on one line: `function f() {}` -> `function f() { }`
+    if (trimmed.contains("=> {}") || trimmed.contains(") {}")) && !trimmed.starts_with("//") {
+        let flat = if trimmed.contains("=> {}") {
+            sd_replace_once(trimmed, "=> {}", "=> { }")
+        } else {
+            sd_replace_once(trimmed, ") {}", ") { }")
+        }
+        out.push("${pad}${flat}")
+        return out
+    }
+
+    // Single-line type alias / interface object shape: expand members.
+    if (trimmed.starts_with("type ") || trimmed.starts_with("interface ")) && trimmed.contains("{") && trimmed.contains("}") && !trimmed.contains("\n") {
+        let brace = sd_find_from(trimmed, "{", 0u64)
+        let close = sd_find_from(trimmed, "}", brace)
+        let head = sd_trim_right(sd_slice(trimmed, 0u64, brace))
+        let tail = sd_trim_left(sd_slice(trimmed, close + 1u64, trimmed.len()))
+        let body = sd_trim(sd_slice(trimmed, brace + 1u64, close))
+        out.push("${pad}${head} {")
+        if body.len() > 0u64 {
+            let parts = body.split(";")
+            for part in parts {
+                let p = sd_trim(part)
+                if p.len() > 0u64 {
+                    out.push("${pad}    ${p};")
+                }
+            }
+        }
+        out.push("${pad}}${tail}")
+        return out
+    }
+
+    // Single-line control statement with non-block body.
+    let kw = sd_control_keyword(trimmed)
+    if kw.len() > 0u64 && !trimmed.ends_with("{") && !trimmed.ends_with("}") && !trimmed.starts_with("//") {
+        let close_paren = sd_matching_paren(trimmed)
+        if close_paren != 0u64 {
+            let head = sd_trim_right(sd_slice(trimmed, 0u64, close_paren + 1u64))
+            let body = sd_trim(sd_slice(trimmed, close_paren + 1u64, trimmed.len()))
+            if body.len() > 0u64 {
+                out.push("${pad}${head}")
+                out.push("${pad}    ${body}")
+                return out
+            }
+        }
+    }
+
+    if trimmed.len() == 0u64 {
+        return out
+    }
+
+    out.push("${pad}${trimmed}")
+    out
+}
+
+priv fn sd_spaces(n: u64) -> str {
+    let out = ""
+    loop (i: u64 = 0u64) {
+        if i >= n { break }
+        out.push(" ")
+        continue(i + 1u64)
+    }
+    out
+}
+
+priv fn sd_trim(s: str) -> str {
+    sd_trim_right(sd_trim_left(s))
+}
+
+priv fn sd_find_from(s: str, needle: str, from: u64) -> u64 {
+    if from > s.len() { return 0u64 }
+    try { s.find_from(needle, from)? } catch { std.NotFound { .. } => 0u64 }
+}
+
+priv fn sd_replace_once(s: str, needle: str, repl: str) -> str {
+    let i = try { s.find(needle)? } catch { std.NotFound { .. } => { return s.clone() } }
+    "${sd_slice(s, 0u64, i)}${repl}${sd_slice(s, i + needle.len(), s.len())}"
+}
+
+priv fn sd_control_keyword(s: str) -> str {
+    if s.starts_with("if (") { "if" }
+    else if s.starts_with("while (") { "while" }
+    else if s.starts_with("for (") { "for" }
+    else { "" }
+}
+
+priv fn sd_matching_paren(s: str) -> u64 {
+    let start = sd_find_from(s, "(", 0u64)
+    if start == 0u64 { return 0u64 }
+    let depth: u64 = 0u64
+    let i = start
+    while i < s.len() {
+        let c = s.byte(i)
+        if c == 40u8 { depth += 1u64 }
+        if c == 41u8 {
+            depth -= 1u64
+            if depth == 0u64 { return i }
+        }
+        i += 1u64
+    }
+    0u64
+}
+
+// Normalize source the way ts.createPrinter({newLine: LineFeed}).printFile does
+// for the fixture corpus: tabs become 4-space indents, blank lines disappear,
+// and canonical control/type/block shapes are expanded.
+priv fn sd_normalize_source(src: str) -> str {
+    let raw = src.replace("\r\n", "\n")
+    let lines = raw.split("\n")
+    let out: Vec<str> = []
+    let in_block_comment = false
+    let i: u64 = 0u64
+    while i < lines.len() {
+        let line = sd_indent_line(lines[i])
+        let trimmed = sd_trim_left(line)
+        if in_block_comment {
+            if trimmed.len() > 0u64 { out.push(line) }
+            if trimmed.contains("*/") { in_block_comment = false }
+            i += 1u64
+            continue
+        }
+        if trimmed.starts_with("/*") {
+            if trimmed.len() > 0u64 { out.push(line) }
+            if !trimmed.contains("*/") { in_block_comment = true }
+            i += 1u64
+            continue
+        }
+        if trimmed.len() == 0u64 {
+            i += 1u64
+            continue
+        }
+        // Join an arrow/consequent continuation line onto a line ending with `=>`.
+        if out.len() > 0u64 && out[out.len() - 1u64].ends_with("=>") {
+            let prev = out.pop() catch { _ => "" }
+            let joined = "${prev} ${trimmed}"
+            for l in sd_expand_line(joined, 0u64) { out.push(l.clone()) }
+            i += 1u64
+            continue
+        }
+        let indent = sd_leading_spaces(line)
+        for l in sd_expand_line(line, indent) { out.push(l.clone()) }
+        i += 1u64
+    }
+    if out.len() == 0u64 { "" } else { "${std.text.join(out, "\n")}\n" }
+}
+
+priv fn sd_leading_spaces(s: str) -> u64 {
+    let n: u64 = 0u64
+    while n < s.len() && s.byte(n) == 32u8 { n += 1u64 }
+    n
+}
+
+// Comment lines from trivia between prev_end and pos.
+// A comment on the same line as the previous statement is a trailing comment
+// and is returned with `trailing` set.
+priv fn sd_trivia_lines(src: str, lo: u64, hi: u64, same_line: bool) -> (Vec<str>, str) {
+    let leading: Vec<str> = []
+    let trailing = ""
+    if hi <= lo { return (leading, trailing) }
+    let text = sd_slice(src, lo, hi)
+    let lines = text.split("\n")
+    let in_comment = false
+    let i: u64 = 0u64
+    while i < lines.len() {
+        let t = sd_trim(lines[i])
+        if in_comment {
+            if t.contains("*/") { in_comment = false }
+            if t.starts_with("*") { leading.push(" ${t}") } else { leading.push(t) }
+        } else if t.starts_with("//") {
+            if i == 0u64 && same_line {
+                trailing = t.clone()
+            } else {
+                leading.push(t)
+            }
+        } else if t.starts_with("/*") {
+            let closes = t.contains("*/")
+            if i == 0u64 && same_line && closes {
+                trailing = t.clone()
+            } else {
+                if !closes { in_comment = true }
+                leading.push(sd_slice(lines[i], sd_leading_spaces(lines[i]), lines[i].len()))
+            }
+        }
+        i += 1u64
+    }
+    (leading, trailing)
+}
+
+// Whether a variable statement's initializer is function-like.
+priv fn sd_var_is_func(ar: AstArena, s: StmtNode) -> bool {
+    if s.kind != STMT_VAR { return false }
+    loop (i: u32 = s.a) {
+        if i >= s.a + s.b { break }
+        let v = ar.var_decls[i.to_u64()]
+        if v.init != AST_NONE {
+            let k = ar.exprs[v.init.to_u64()].kind
+            if k == EXPR_ARROW || k == EXPR_FUNC { return true }
+        }
+        continue(i + 1u32)
+    }
+    false
+}
+
+priv fn sd_first_var_func_name(ar: AstArena, s: StmtNode) -> str {
+    if s.kind != STMT_VAR { return "" }
+    loop (i: u32 = s.a) {
+        if i >= s.a + s.b { break }
+        let v = ar.var_decls[i.to_u64()]
+        if v.pat != AST_NONE && ar.pats[v.pat.to_u64()].kind == PAT_IDENT {
+            return ar.pats[v.pat.to_u64()].str_val.clone()
+        }
+        continue(i + 1u32)
+    }
+    ""
+}
+
+pub fn ps.fix_decl_name(ar: AstArena, s: StmtNode) -> str {
+    if s.kind == STMT_FUNC && s.str_val.len() > 0u64 {
+        return s.str_val.clone()
+    }
+    if s.kind == STMT_VAR && sd_var_is_func(ar, s) {
+        return sd_first_var_func_name(ar, s)
+    }
+    ""
+}
+
+priv fn sd_chunk_category(ar: AstArena, s: StmtNode) -> u8 {
+    if s.kind == STMT_IMPORT { return FC_IMPORT }
+    if s.kind == STMT_EXPORT {
+        if s.sub_kind == 0u8 || (s.sub_kind == 1u8 && !s.flag_a && s.a != AST_NONE && s.a < ar.stmts.len().to_u32()) {
+            let inner = ar.stmts[s.a.to_u64()]
+            if inner.kind == STMT_FUNC || (inner.kind == STMT_VAR && sd_var_is_func(ar, inner)) {
+                return FC_FUNC
+            }
+            return FC_OTHER
+        }
+        return FC_EXPORT
+    }
+    if s.kind == STMT_FUNC && s.str_val.len() > 0u64 { return FC_FUNC }
+    if s.kind == STMT_VAR && sd_var_is_func(ar, s) { return FC_FUNC }
+    FC_OTHER
+}
+
+priv fn sd_inner_stmt_id(ar: AstArena, s: StmtNode) -> u32 {
+    if s.kind == STMT_EXPORT && (s.sub_kind == 0u8 || (s.sub_kind == 1u8 && !s.flag_a)) {
+        return s.a
+    }
+    AST_NONE
+}
+
+// Top-level chunks in source order, with leading trivia attached.
+pub fn ps.fix_top_chunks(ar: AstArena, src: str, body_start: u32, body_len: u32) -> Vec<FixChunk> {
+    let out: Vec<FixChunk> = []
+    let prev_end: u64 = 0u64
+    loop (i: u32 = body_start) {
+        if i >= body_start + body_len { break }
+        let sid = ar.id_pool[i.to_u64()]
+        if sid == AST_NONE { continue(i + 1u32) }
+        let s = ar.stmts[sid.to_u64()]
+        let inner_id = sd_inner_stmt_id(ar, s)
+        let decl_stmt = if inner_id != AST_NONE && inner_id < ar.stmts.len().to_u32() {
+            ar.stmts[inner_id.to_u64()]
+        } else {
+            s
+        }
+        let (leading, trailing) = sd_trivia_lines(src, prev_end, s.pos.to_u64(), prev_end > 0u64)
+        let text = ""
+        for l in leading { text.push("${l}\n") }
+        if trailing.len() > 0u64 { text.push("${trailing}\n") }
+        let real_end = ps.fix_stmt_end(s, src)
+        text.push(sd_slice(src, s.pos.to_u64(), real_end.to_u64()))
+        out.push(FixChunk {
+            text: text,
+            pos: s.pos,
+            end_pos: real_end,
+            stmt_id: sid,
+            category: sd_chunk_category(ar, s),
+            name: ps.fix_decl_name(ar, decl_stmt),
+            start_line: sd_line_of(s.pos, src),
+            hoisted: decl_stmt.kind == STMT_FUNC
+        })
+        prev_end = ps.fix_stmt_end(s, src).to_u64()
+        continue(i + 1u32)
+    }
+    out
+}
+
+// Topological sort matching src/engine/graph/algorithms.ts.
+pub fn ps.fix_topo_sort(deps: Map<str, Vec<str>>, order: Map<str, u64>) -> Vec<str> {
+    let names: Vec<str> = []
+    for k in deps.keys_view() { names.push(k.clone()) }
+    names.sort_by({ (a: str, b: str) -> std.Ordering =>
+        let x = match order.lookup(a) { .Some(v) => v, .None => 999u64 }
+        let y = match order.lookup(b) { .Some(v) => v, .None => 999u64 }
+        if x < y { std.Ordering.Less } else if x > y { std.Ordering.Greater } else { std.Ordering.Equal }
+    })
+    let visited = Set.new<str>()
+    let temp = Set.new<str>()
+    let result: Vec<str> = []
+    for name in names {
+        sd_visit_dep(name, deps, order, mut visited, mut temp, mut result)
+    }
+    let unvisited: Vec<str> = []
+    for name in names {
+        if !visited.contains(name) { unvisited.push(name.clone()) }
+    }
+    for name in unvisited { result.push(name.clone()) }
+    result
+}
+
+priv fn sd_visit_dep(
+    name: str,
+    deps: Map<str, Vec<str>>,
+    order: Map<str, u64>,
+    mut visited: Set<str>,
+    mut temp: Set<str>,
+    mut result: Vec<str>
+) {
+    if temp.contains(name) || visited.contains(name) { return }
+    temp.insert(name.clone())
+    let raw = match deps.lookup(name) { .Some(v) => v.clone(), .None => [] }
+    let ordered = raw.clone()
+    ordered.sort_by({ (a: str, b: str) -> std.Ordering =>
+        let x = match order.lookup(a) { .Some(v) => v, .None => 999u64 }
+        let y = match order.lookup(b) { .Some(v) => v, .None => 999u64 }
+        if x < y { std.Ordering.Less } else if x > y { std.Ordering.Greater } else { std.Ordering.Equal }
+    })
+    for dep in ordered {
+        if deps.contains(dep) {
+            sd_visit_dep(dep, deps, order, mut visited, mut temp, mut result)
+        }
+    }
+    temp.remove(name)
+    visited.insert(name.clone())
+    result.push(name.clone())
+}
+
+// findAndRemoveLeafFunctions from src/engine/graph/algorithms.ts.
+priv fn sd_leaves(
+    deps: Map<str, Vec<str>>,
+    order: Map<str, u64>
+) -> (Vec<str>, Map<str, Vec<str>>) {
+    let remaining = Map.new<str, Vec<str>>()
+    for k in deps.keys_view() {
+        match deps.get_cloned(k.clone()) {
+            .Some(v) => { remaining.insert(k.clone(), v) }
+            .None => {}
+        }
+    }
+    let leaf_names: Vec<str> = []
+    for k in remaining.keys_view() {
+        match remaining.get_cloned(k.clone()) {
+            .Some(v) => { if v.len() == 0u64 { leaf_names.push(k.clone()) } }
+            .None => {}
+        }
+    }
+    for name in leaf_names {
+        remaining.remove(name)
+    }
+    leaf_names.sort_by({ (a: str, b: str) -> std.Ordering =>
+        let x = match order.lookup(a) { .Some(v) => v, .None => 999u64 }
+        let y = match order.lookup(b) { .Some(v) => v, .None => 999u64 }
+        if x < y { std.Ordering.Less } else if x > y { std.Ordering.Greater } else { std.Ordering.Equal }
+    })
+    (leaf_names, remaining)
+}
+
+// Build deduplicated dependency map from calls, seeded with all top-level names.
+pub fn ps.fix_dep_graph(calls: Vec<SdCall>, names: Vec<str>) -> Map<str, Vec<str>> {
+    let deps = Map.new<str, Vec<str>>()
+    for name in names {
+        deps.insert(name.clone(), [])
+    }
+    for c in calls {
+        if c.caller.len() == 0u64 || c.caller == "<module>" || c.caller == "<anonymous>" || c.caller == c.name {
+            continue
+        }
+        match deps.get_cloned(c.caller.clone()) {
+            .Some(list) => {
+                if !list.contains(c.name.clone()) {
+                    let next = list.clone()
+                    next.push(c.name.clone())
+                    deps.insert(c.caller.clone(), next)
+                }
+            }
+            .None => {}
+        }
+    }
+    deps
+}
+
+// Recover top-level TS-only declarations (type aliases, interfaces) erased by
+// ts_strip, so fix preserves and reorders them alongside parsed statements.
+pub fn ps.fix_top_chunks_full(
+    ar: AstArena,
+    src: str,
+    js: str,
+    body_start: u32,
+    body_len: u32
+) -> Vec<FixChunk> {
+    let base = ps.fix_top_chunks(ar, src, body_start, body_len)
+    let src_lines = src.split("\n")
+    let js_lines = js.split("\n")
+    let entries: Vec<(u64, u64, str, u8, bool, str)> = []
+    loop (i: u32 = body_start) {
+        if i >= body_start + body_len { break }
+        let s = ar.stmts[ar.id_pool[i.to_u64()].to_u64()]
+        let real_end = ps.fix_stmt_end(s, src).to_u64()
+        let text = sd_slice(src, s.pos.to_u64(), real_end)
+        let inner_id = sd_inner_stmt_id(ar, s)
+        let decl_stmt = if inner_id != AST_NONE && inner_id < ar.stmts.len().to_u32() {
+            ar.stmts[inner_id.to_u64()]
+        } else {
+            s
+        }
+        entries.push((s.pos.to_u64(), real_end, ps.fix_decl_name(ar, decl_stmt), sd_chunk_category(ar, s), decl_stmt.kind == STMT_FUNC, text))
+        continue(i + 1u32)
+    }
+    // Erased line regions outside parsed statements.
+    let line_start: u64 = 0u64
+    let region_start = 0u64
+    let in_region = false
+    let i: u64 = 0u64
+    while i < src_lines.len() && i < js_lines.len() {
+        let sline = src_lines[i]
+        let jline = js_lines[i]
+        let trimmed = sd_trim(sline)
+        let code = trimmed.len() > 0u64
+            && !trimmed.starts_with("//")
+            && !trimmed.starts_with("/*")
+            && !trimmed.starts_with("*")
+        let erased = code && sd_trim(jline).len() == 0u64
+        if erased && !in_region {
+            in_region = true
+            region_start = line_start
+        } else if !erased && in_region {
+            in_region = false
+            sd_push_erased_entry(src, region_start, line_start, base, mut entries)
+        }
+        line_start += sline.len() + 1u64
+        i += 1u64
+    }
+    if in_region {
+        sd_push_erased_entry(src, region_start, src.len(), base, mut entries)
+    }
+    entries.sort_by({ (a: (u64, u64, str, u8, bool, str), b: (u64, u64, str, u8, bool, str)) -> std.Ordering =>
+        if a.0 < b.0 { std.Ordering.Less } else if a.0 > b.0 { std.Ordering.Greater } else { std.Ordering.Equal }
+    })
+    let out: Vec<FixChunk> = []
+    let trailing_prev = ""
+    let last_end: u64 = 0u64
+    for ent in entries {
+        let (pos, end, name, cat, hoisted, body) = ent
+        let (leading, trailing) = sd_trivia_lines(src, last_end, pos, last_end > 0u64 && trailing_prev.len() == 0u64)
+        let text = ""
+        for l in leading { text.push("${l}\n") }
+        if trailing_prev.len() > 0u64 { text.push("${trailing_prev}\n") }
+        text.push(body)
+        out.push(FixChunk {
+            text: text,
+            pos: pos.to_u32(),
+            end_pos: end.to_u32(),
+            stmt_id: AST_NONE,
+            category: cat,
+            name: name.clone(),
+            start_line: sd_line_of(pos.to_u32(), src),
+            hoisted: hoisted
+        })
+        last_end = end
+        trailing_prev = trailing
+    }
+    let (trailing, _) = sd_trivia_lines(src, last_end, src.len(), trailing_prev.len() > 0u64)
+    if out.len() > 0u64 {
+        let last_idx = out.len() - 1u64
+        out[last_idx].text.push("\n")
+        for l in trailing { out[last_idx].text.push("${l}\n") }
+    }
+    out
+}
+
+priv fn sd_push_erased_entry(
+    src: str,
+    lo: u64,
+    hi: u64,
+    base: Vec<FixChunk>,
+    mut entries: Vec<(u64, u64, str, u8, bool, str)>
+) {
+    for c in base {
+        if c.pos.to_u64() <= hi && c.end_pos.to_u64() >= lo { return }
+    }
+    let text = sd_trim_right(sd_slice(src, lo, hi))
+    if text.len() == 0u64 { return }
+    entries.push((lo, lo + text.len(), "", FC_OTHER, false, text))
+}
+
+// Stepdown violations, mirroring findStepdownViolations (circular pairs filtered out).
+pub fn ps.fix_stepdown_count(src: str, path: str) -> u64 {
+    let stripped = ts_strip(src)
+    if !stripped.ok { return 0u64 }
+    let parsed = ps_parse_module(stripped.js, 1048576u64)
+    if !parsed.ok { return 0u64 }
+    let ar = parsed.arena
+    let top = sd_top_decls(ar, stripped.js, parsed.body_start, parsed.body_len)
+    let decl_lines = Map.new<str, u64>()
+    for d in top { decl_lines.insert(d.name.clone(), d.line) }
+    let calls = sd_calls(ar, stripped.js, top)
+    let names: Vec<str> = []
+    for k in decl_lines.keys_view() { names.push(k.clone()) }
+    let edges = ps.fix_dep_graph(calls, names)
+    let count: u64 = 0u64
+    for c in calls {
+        match decl_lines.lookup(c.name.clone()) {
+            .Some(callee_line) => {
+                if c.caller == "<module>" {
+                    if callee_line < c.line { count += 1u64 }
+                } else if c.caller != "<anonymous>" && c.caller != c.name {
+                    match decl_lines.lookup(c.caller.clone()) {
+                        .Some(caller_line) => {
+                            if callee_line < caller_line {
+                                if !(sd_reaches(edges, c.caller.clone(), c.name.clone()) && sd_reaches(edges, c.name.clone(), c.caller.clone())) {
+                                    count += 1u64
+                                }
+                            }
+                        }
+                        .None => {}
+                    }
+                }
+            }
+            .None => {}
+        }
+    }
+    count
+}
+
+// assertNoModuleScopeConstCallee from src/engine/rules/stepdown/rule.ts.
+pub fn ps.fix_tdz_error(src: str) -> str {
+    let stripped = ts_strip(src)
+    if !stripped.ok { return "" }
+    let parsed = ps_parse_module(stripped.js, 1048576u64)
+    if !parsed.ok { return "" }
+    let ar = parsed.arena
+    let top = sd_top_decls(ar, stripped.js, parsed.body_start, parsed.body_len)
+    let chunks = ps.fix_top_chunks(ar, src, parsed.body_start, parsed.body_len)
+    let hoisted = Map.new<str, bool>()
+    let decl_lines = Map.new<str, u64>()
+    for c in chunks {
+        if c.category == FC_FUNC && c.name.len() > 0u64 {
+            hoisted.insert(c.name.clone(), c.hoisted)
+            decl_lines.insert(c.name.clone(), c.start_line)
+        }
+    }
+    let calls = sd_calls(ar, stripped.js, top)
+    for c in calls {
+        if c.caller != "<module>" { continue }
+        match hoisted.lookup(c.name.clone()) {
+            .Some(false) => {
+                let at = match decl_lines.lookup(c.name.clone()) {
+                    .Some(v) => v,
+                    .None => 0u64
+                }
+                return "Cannot fix module-scope call to ${c.name} at line ${c.line}: ${c.name} is a const/let arrow or function expression declared at line ${at} and would be initialized after the call"
+            }
+            .Some(true) => {}
+            .None => {}
+        }
+    }
+    ""
+}
+
+// Emit top-level reorder with leading trivia preserved.
+pub fn ps.fix_reorder_top(src: str, path: str) -> str {
+    let stripped = ts_strip(src)
+    if !stripped.ok { return src.clone() }
+    let parsed = ps_parse_module(stripped.js, 1048576u64)
+    if !parsed.ok { return src.clone() }
+    let ar = parsed.arena
+    let chunks = ps.fix_top_chunks_full(ar, src, stripped.js, parsed.body_start, parsed.body_len)
+    let by_name = Map.new<str, FixChunk>()
+    let order = Map.new<str, u64>()
+    let all_names: Vec<str> = []
+    let idx: u64 = 0u64
+    for c in chunks {
+        if c.category == FC_FUNC && c.name.len() > 0u64 {
+            by_name.insert(c.name.clone(), c.clone())
+            order.insert(c.name.clone(), idx)
+            all_names.push(c.name.clone())
+        }
+        idx += 1u64
+    }
+    let top = sd_top_decls(ar, stripped.js, parsed.body_start, parsed.body_len)
+    let calls = sd_calls(ar, stripped.js, top)
+    let deps = ps.fix_dep_graph(calls, all_names)
+    let (leaves, remaining) = sd_leaves(deps, order)
+    let sorted = ps.fix_topo_sort(remaining, order)
+    let final_chunks: Vec<FixChunk> = []
+    for c in chunks {
+        if c.category == FC_IMPORT || c.category == FC_OTHER { final_chunks.push(c.clone()) }
+    }
+    let i = sorted.len()
+    while i > 0u64 {
+        i -= 1u64
+        match by_name.get_cloned(sorted[i].clone()) {
+            .Some(c) => final_chunks.push(c),
+            .None => {}
+        }
+    }
+    for name in leaves {
+        match by_name.get_cloned(name.clone()) {
+            .Some(c) => final_chunks.push(c),
+            .None => {}
+        }
+    }
+    for c in chunks {
+        if c.category == FC_EXPORT { final_chunks.push(c.clone()) }
+    }
+    let raw = ""
+    for c in final_chunks { raw.push(c.text); raw.push("\n") }
+    let _ = path
+    sd_normalize_source(raw)
+}
+
+// Nested statement name, mirroring nestedFuncName in block-order.ts.
+priv fn sd_nested_name(ar: AstArena, s: StmtNode) -> str {
+    if s.kind == STMT_FUNC && s.str_val.len() > 0u64 {
+        return s.str_val.clone()
+    }
+    if s.kind == STMT_VAR && s.b == 1u32 && sd_var_is_func(ar, s) {
+        return sd_first_var_func_name(ar, s)
+    }
+    ""
+}
+
+priv fn sd_collect_idents(ar: AstArena, s: StmtNode, known: Set<str>) -> Set<str> {
+    let out = Set.new<str>()
+    for e in ar.exprs {
+        if e.kind != EXPR_IDENT { continue }
+        if e.pos < s.pos || e.end_pos > s.end_pos { continue }
+        if known.contains(e.str_val) { out.insert(e.str_val.clone()) }
+    }
+    out
+}
+
+// Returns (ordered statement ids, has_violation) for one block.
+priv fn sd_nested_order(ar: AstArena, src: str, start: u32, len: u32) -> (Vec<u32>, bool) {
+    let original: Vec<u32> = []
+    let nested = Set.new<str>()
+    let hoisted = Set.new<str>()
+    loop (i: u32 = start) {
+        if i >= start + len { break }
+        let sid = ar.id_pool[i.to_u64()]
+        let s = ar.stmts[sid.to_u64()]
+        original.push(sid)
+        let name = sd_nested_name(ar, s)
+        if name.len() > 0u64 {
+            nested.insert(name.clone())
+            if s.kind == STMT_FUNC { hoisted.insert(name) }
+        }
+        continue(i + 1u32)
+    }
+    if nested.len() == 0u64 { return (original, false) }
+
+    let edges: Vec<(str, str)> = []
+    let stmt_names: Vec<str> = []
+    for sid in original {
+        let s = ar.stmts[sid.to_u64()]
+        let name = sd_nested_name(ar, s)
+        stmt_names.push(name.clone())
+        if name.len() > 0u64 {
+            let reads = sd_collect_idents(ar, s, nested)
+            for to in reads.items_view() {
+                if to != name { edges.push((name.clone(), to.clone())) }
+            }
+        }
+    }
+
+    let direct = Set.new<str>()
+    let last_logic: u64 = 0u64
+    loop (i: u64 = 0u64) {
+        if i >= stmt_names.len() { break }
+        if stmt_names[i].len() == 0u64 {
+            let s = ar.stmts[original[i].to_u64()]
+            let line = sd_line_of(s.pos, src)
+            if line > last_logic { last_logic = line }
+            let reads = sd_collect_idents(ar, s, nested)
+            for n in reads.items_view() { direct.insert(n.clone()) }
+        }
+        continue(i + 1u64)
+    }
+
+    // pinUninitializedReached: reachable non-hoisted helpers from logic must stay pinned.
+    let pinned = Set.new<str>()
+    for n in direct.items_view() { pinned.insert(n.clone()) }
+    let reached = Set.new<str>()
+    let queue: Vec<str> = []
+    for n in direct.items_view() {
+        reached.insert(n.clone())
+        queue.push(n.clone())
+    }
+    while !queue.is_empty() {
+        let cur = queue.pop() catch { _ => break }
+        for (from, to) in edges {
+            if from != cur || reached.contains(to) { continue }
+            reached.insert(to.clone())
+            queue.push(to.clone())
+            if !hoisted.contains(to) { pinned.insert(to.clone()) }
+        }
+    }
+
+    let violation = false
+    let pinned_ids: Vec<u32> = []
+    let movable: Vec<(str, u32)> = []
+    loop (i: u64 = 0u64) {
+        if i >= stmt_names.len() { break }
+        let name = stmt_names[i]
+        if name.len() > 0u64 {
+            let s = ar.stmts[original[i].to_u64()]
+            if sd_line_of(s.pos, src) < last_logic && !pinned.contains(name) {
+                violation = true
+            }
+            if !pinned.contains(name) {
+                movable.push((name.clone(), original[i]))
+            } else {
+                pinned_ids.push(original[i])
+            }
+        } else {
+            pinned_ids.push(original[i])
+        }
+        continue(i + 1u64)
+    }
+    if movable.len() == 0u64 || !violation { return (original, false) }
+
+    let deps = Map.new<str, Vec<str>>()
+    let order = Map.new<str, u64>()
+    loop (i: u64 = 0u64) {
+        if i >= movable.len() { break }
+        let name = movable[i].0.clone()
+        order.insert(name.clone(), i)
+        let list: Vec<str> = []
+        for (from, to) in edges {
+            if from == name && !list.contains(to) { list.push(to.clone()) }
+        }
+        deps.insert(name, list)
+        continue(i + 1u64)
+    }
+    let sorted = ps.fix_topo_sort(deps, order)
+    let by_name = Map.new<str, u32>()
+    for (name, sid) in movable { by_name.insert(name.clone(), sid) }
+    let out = pinned_ids
+    let j = sorted.len()
+    while j > 0u64 {
+        j -= 1u64
+        match by_name.get_cloned(sorted[j].clone()) {
+            .Some(sid) => out.push(sid),
+            .None => {}
+        }
+    }
+    (out, violation)
+}
+
+// Find `{` before first statement and `}` after last statement of a block.
+priv fn sd_block_span(src: str, first: u32, last: u32) -> (u32, u32) {
+    let lo = first
+    while lo > 0u32 && src.byte(lo.to_u64() - 1u64) != 123u8 { lo -= 1u32 }
+    let hi = last
+    while hi.to_u64() < src.len() && src.byte(hi.to_u64()) != 125u8 { hi += 1u32 }
+    if lo > 0u32 { lo -= 1u32 }
+    (lo, hi)
+}
+
+// Render source range [lo, hi) replacing block interiors with reordered children.
+// `edits` must be sorted ascending by `lo`; `from` is the first edit index to consider.
+priv fn sd_emit_range(
+    ar: AstArena,
+    src: str,
+    edits: Vec<BlockEdit>,
+    from: u64,
+    lo: u32,
+    hi: u32
+) -> str {
+    let out = ""
+    let cursor = lo.to_u64()
+    loop (i: u64 = from) {
+        if i >= edits.len() { break }
+        let e = edits[i]
+        if e.lo.to_u64() < cursor { continue(i + 1u64) }
+        if e.lo.to_u64() > hi.to_u64() || e.hi.to_u64() > hi.to_u64() { break }
+        out.push(sd_slice(src, cursor, e.lo.to_u64()))
+        out.push(sd_emit_stmt_list(ar, src, edits, i + 1u64, e.ids, e.lo.to_u64(), e.hi.to_u64()))
+        cursor = e.hi.to_u64()
+        continue(i + 1u64)
+    }
+    out.push(sd_slice(src, cursor, hi.to_u64()))
+    out
+}
+
+priv fn sd_emit_stmt_list(
+    ar: AstArena,
+    src: str,
+    edits: Vec<BlockEdit>,
+    from: u64,
+    ids: Vec<u32>,
+    span_lo: u64,
+    span_hi: u64
+) -> str {
+    let out = "\n"
+    let prev_end = span_lo
+    let i: u64 = 0u64
+    while i < ids.len() {
+        let sid = ids[i]
+        let s = ar.stmts[sid.to_u64()]
+        let indent = ps.fix_line_indent(src, s.pos)
+        let (leading, trailing) = sd_trivia_lines(src, prev_end, s.pos.to_u64(), prev_end > span_lo)
+        for l in leading { out.push("${indent}${l}\n") }
+        if trailing.len() > 0u64 { out.push("${trailing}\n") }
+        out.push(indent)
+        out.push(sd_emit_range(ar, src, edits, from, s.pos, ps.fix_stmt_end(s, src)))
+        out.push("\n")
+        prev_end = ps.fix_stmt_end(s, src).to_u64()
+        i += 1u64
+    }
+    let (trailing, _) = sd_trivia_lines(src, prev_end, span_hi, prev_end > span_lo)
+    for l in trailing { out.push("${l}\n") }
+    out.push(sd_close_indent(src, span_hi))
+    out
+}
+
+priv fn sd_close_indent(src: str, close_pos: u64) -> str {
+    let i = close_pos
+    while i > 0u64 && src.byte(i - 1u64) != 10u8 { i -= 1u64 }
+    let out = ""
+    let j = i
+    while j < close_pos && (src.byte(j) == 32u8 || src.byte(j) == 9u8) {
+        if src.byte(j) == 9u8 { out.push("    ") } else { out.push(" ") }
+        j += 1u64
+    }
+    out
+}
+
+// Apply the nested rule, mirroring block-transform.ts + block-order.ts.
+pub fn ps.fix_nested_pass(src: str) -> str {
+    let stripped = ts_strip(src)
+    if !stripped.ok { return src.clone() }
+    let parsed = ps_parse_module(stripped.js, 1048576u64)
+    if !parsed.ok { return src.clone() }
+    let ar = parsed.arena
+    let js = stripped.js
+    let edits: Vec<BlockEdit> = []
+    let has_violation = false
+
+    for s in ar.stmts {
+        if s.kind == STMT_FUNC && s.d > 0u32 {
+            let (ordered, viol) = sd_nested_order(ar, js, s.c, s.d)
+            if viol { has_violation = true }
+            sd_maybe_push_edit(ar, js, s.c, s.d, ordered, mut edits)
+        }
+    }
+    for e in ar.exprs {
+        let body_start: u32 = e.c
+        let body_len: u32 = e.a
+        if (e.kind == EXPR_ARROW && !e.flag_b && body_len > 0u32)
+            || (e.kind == EXPR_FUNC && body_len > 0u32)
+        {
+            let (ordered, viol) = sd_nested_order(ar, js, body_start, body_len)
+            if viol { has_violation = true }
+            sd_maybe_push_edit(ar, js, body_start, body_len, ordered, mut edits)
+        }
+    }
+
+    if !has_violation { return src.clone() }
+    edits.sort_by({ (a: BlockEdit, b: BlockEdit) -> std.Ordering =>
+        if a.lo < b.lo { std.Ordering.Less } else if a.lo > b.lo { std.Ordering.Greater } else { std.Ordering.Equal }
+    })
+    let raw = sd_emit_range(ar, src, edits, 0u64, 0u32, src.len().to_u32())
+    sd_normalize_source(raw)
+}
+
+priv fn sd_maybe_push_edit(
+    ar: AstArena,
+    src: str,
+    start: u32,
+    len: u32,
+    ordered: Vec<u32>,
+    mut edits: Vec<BlockEdit>
+) {
+    let original: Vec<u32> = []
+    loop (i: u32 = start) {
+        if i >= start + len { break }
+        original.push(ar.id_pool[i.to_u64()])
+        continue(i + 1u32)
+    }
+    if ordered.len() == original.len() {
+        let same = true
+        loop (i: u64 = 0u64) {
+            if i >= ordered.len() { break }
+            if ordered[i] != original[i] { same = false; break }
+            continue(i + 1u64)
+        }
+        if same { return }
+    }
+    let first_pos = ar.stmts[original[0].to_u64()].pos
+    let last_pos = ps.fix_stmt_end(ar.stmts[original[0].to_u64()], src)
+    for sid in original {
+        let s = ar.stmts[sid.to_u64()]
+        if s.pos < first_pos { first_pos = s.pos }
+        let e = ps.fix_stmt_end(s, src)
+        if e > last_pos { last_pos = e }
+    }
+    let (brace, close) = sd_block_span(src, first_pos, last_pos)
+    edits.push(BlockEdit {
+        lo: brace + 1u32,
+        hi: close,
+        ids: ordered.clone()
+    })
+}
+
+// Function name per src/engine/graph/change-summary.ts.
+priv fn sd_summary_name(ar: AstArena, s: StmtNode) -> str {
+    if s.kind == STMT_FUNC && s.str_val.len() > 0u64 { return s.str_val.clone() }
+    if s.kind == STMT_VAR {
+        loop (i: u32 = s.a) {
+            if i >= s.a + s.b { break }
+            let v = ar.var_decls[i.to_u64()]
+            if v.init != AST_NONE && v.pat != AST_NONE {
+                let k = ar.exprs[v.init.to_u64()].kind
+                if (k == EXPR_ARROW || k == EXPR_FUNC) && ar.pats[v.pat.to_u64()].kind == PAT_IDENT {
+                    return ar.pats[v.pat.to_u64()].str_val.clone()
+                }
+            }
+            continue(i + 1u32)
+        }
+    }
+    ""
+}
+
+pub struct ContentShape {
+    pub functions: Vec<str>
+    pub statements: Vec<str>
+    pub functions_before: Vec<u64>
+}
+
+pub fn ps.fix_describe(src: str) -> ContentShape {
+    let stripped = ts_strip(src)
+    if !stripped.ok { return ContentShape { functions: [], statements: [], functions_before: [] } }
+    let parsed = ps_parse_module(stripped.js, 1048576u64)
+    if !parsed.ok { return ContentShape { functions: [], statements: [], functions_before: [] } }
+    let ar = parsed.arena
+    let occurrence = Map.new<str, u64>()
+    let functions: Vec<str> = []
+    let stmts_sorted: Vec<u32> = []
+    loop (i: u32 = 0u32) {
+        if i >= ar.stmts.len().to_u32() { break }
+        stmts_sorted.push(i)
+        continue(i + 1u32)
+    }
+    stmts_sorted.sort_by({ (a: u32, b: u32) -> std.Ordering =>
+        let pa = ar.stmts[a.to_u64()].pos
+        let pb = ar.stmts[b.to_u64()].pos
+        if pa < pb { std.Ordering.Less } else if pa > pb { std.Ordering.Greater } else { std.Ordering.Equal }
+    })
+    for sid in stmts_sorted {
+        let name = sd_summary_name(ar, ar.stmts[sid.to_u64()])
+        if name.len() > 0u64 {
+            let idx = match occurrence.lookup(name.clone()) { .Some(v) => v, .None => 0u64 }
+            occurrence.insert(name.clone(), idx + 1u64)
+            functions.push("${idx}:${name}")
+        }
+    }
+    let statements: Vec<str> = []
+    let functions_before: Vec<u64> = []
+    let before: u64 = 0u64
+    loop (i: u32 = parsed.body_start) {
+        if i >= parsed.body_start + parsed.body_len { break }
+        let sid = ar.id_pool[i.to_u64()]
+        if sid == AST_NONE { continue(i + 1u32) }
+        let s = ar.stmts[sid.to_u64()]
+        if sd_summary_name(ar, s).len() > 0u64 {
+            before += 1u64
+        } else {
+            statements.push(sd_normalize_source(sd_slice(src, s.pos.to_u64(), ps.fix_stmt_end(s, src).to_u64())))
+            functions_before.push(before)
+        }
+        continue(i + 1u32)
+    }
+    ContentShape { functions: functions, statements: statements, functions_before: functions_before }
+}
+
+priv fn sd_count_moved_functions(before: Vec<str>, after: Vec<str>) -> u64 {
+    let positions = Map.new<str, u64>()
+    loop (i: u64 = 0u64) {
+        if i >= before.len() { break }
+        positions.insert(before[i].clone(), i)
+        continue(i + 1u64)
+    }
+    let moved: u64 = 0u64
+    loop (i: u64 = 0u64) {
+        if i >= after.len() { break }
+        match positions.lookup(after[i].clone()) {
+            .Some(orig) => { if orig != i { moved += 1u64 } }
+            .None => {}
+        }
+        continue(i + 1u64)
+    }
+    moved
+}
+
+priv fn sd_count_moved_statements(before: ContentShape, after: ContentShape) -> u64 {
+    let positions = Map.new<str, u64>()
+    loop (i: u64 = 0u64) {
+        if i >= before.statements.len() { break }
+        positions.insert(before.statements[i].clone(), before.functions_before[i])
+        continue(i + 1u64)
+    }
+    let moved: u64 = 0u64
+    loop (i: u64 = 0u64) {
+        if i >= after.statements.len() { break }
+        match positions.lookup(after.statements[i].clone()) {
+            .Some(orig) => { if orig != after.functions_before[i] { moved += 1u64 } }
+            .None => {}
+        }
+        continue(i + 1u64)
+    }
+    moved
+}
+
+// Full fix pipeline: stepdown pass then nested pass, printer-normalized comparison.
+pub fn ps.fix_source(src: str, path: str) -> FixOutcome {
+    let norm_orig = sd_normalize_source(src)
+    let sd_violations = ps.fix_stepdown_count(src, path)
+    let candidate = src.clone()
+    let errors: Vec<str> = []
+    if sd_violations > 0u64 {
+        let tdz = ps.fix_tdz_error(src)
+        if tdz.len() > 0u64 {
+            errors.push(tdz)
+        } else {
+            candidate = ps.fix_reorder_top(src, path)
+        }
+    }
+    if errors.len() == 0u64 {
+        candidate = ps.fix_nested_pass(candidate)
+    }
+    let norm_candidate = sd_normalize_source(candidate)
+    let fixed = norm_orig != norm_candidate
+    let fr = 0u64
+    let sm = 0u64
+    if fixed {
+        let before = ps.fix_describe(norm_orig)
+        let after = ps.fix_describe(norm_candidate)
+        fr = sd_count_moved_functions(before.functions.clone(), after.functions)
+        sm = sd_count_moved_statements(before, after)
+    }
+    FixOutcome {
+        file: path.clone(),
+        fixed: fixed,
+        original_content: src.clone(),
+        fixed_content: if fixed { norm_candidate } else { src.clone() },
+        functions_reordered: fr,
+        statements_moved: sm,
+        errors: errors
+    }
+}
