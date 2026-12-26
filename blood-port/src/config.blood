@@ -1,0 +1,86 @@
+namespace ps
+
+pub struct LoadedConfig {
+    pub ok: bool
+    pub ignore: Vec<str>
+    pub errorCode: str
+    pub errorMessage: str
+}
+
+@derive(std.Json)
+pub struct FileConfigDoc {
+    pub ignore: Vec<str> = []
+}
+
+pub fn ps.load_config_file(configPath: str) -> LoadedConfig needs { std.sys.Fs } {
+    let default = LoadedConfig {
+        ok: true,
+        ignore: [],
+        errorCode: "",
+        errorMessage: ""
+    }
+    if !(std.sys.Fs.exists(configPath) ?? false) {
+        return default
+    }
+    let text = try { std.sys.Fs.read_text(configPath)? } catch {
+        std.sys.IoError { .. } => return LoadedConfig {
+            ok: false,
+            ignore: [],
+            errorCode: "CONFIG_ERROR",
+            errorMessage: "Cannot read config file: ${configPath}"
+        },
+        std.Malformed { .. } => return LoadedConfig {
+            ok: false,
+            ignore: [],
+            errorCode: "CONFIG_ERROR",
+            errorMessage: "Invalid UTF-8 in config file: ${configPath}"
+        }
+    }
+    let parsed = try { std.json.decode<FileConfigDoc>(text)? } catch {
+        std.json.Bad { .. } => return LoadedConfig {
+            ok: false,
+            ignore: [],
+            errorCode: "CONFIG_ERROR",
+            errorMessage: "Invalid JSON in config file: ${ps.json_parse_error(text)}"
+        }
+    }
+    LoadedConfig { ok: true, ignore: parsed.ignore, errorCode: "", errorMessage: "" }
+}
+
+pub fn ps.json_parse_error(text: str) -> str {
+    let trimmed = text.trim()
+    if trimmed.len() == 0u64 {
+        return "JSON Parse error: Unexpected end of JSON input"
+    }
+    let first = trimmed[0u64..1u64]
+    if first == "{" && !trimmed.contains("}") {
+        return "JSON Parse error: Expected '}'"
+    }
+    if first == "[" && !trimmed.contains("]") {
+        return "JSON Parse error: Expected ']'"
+    }
+    "JSON Parse error: Unexpected token"
+}
+
+pub fn ps.parse_rule_ids(rules: Option<str>) -> Vec<str> {
+    let out: Vec<str> = []
+    match rules {
+        .Some(raw) => {
+            for part in raw.split(",") {
+                let id = part.trim().clone()
+                if id.len() > 0u64 {
+                    out.push(id)
+                }
+            }
+        }
+        .None => {}
+    }
+    out
+}
+
+pub fn ps.rule_enabled(enabled: Vec<str>, rule: str) -> bool {
+    if enabled.len() == 0u64 {
+        return true
+    }
+    enabled.contains(rule.clone())
+}

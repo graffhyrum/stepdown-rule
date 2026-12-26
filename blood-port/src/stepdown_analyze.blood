@@ -1,0 +1,353 @@
+namespace ps
+
+pub struct SdDecl {
+    pub name: str
+    pub line: u64
+    pub pos: u32
+    pub end_pos: u32
+    pub parent: str
+}
+
+pub struct SdCall {
+    pub name: str
+    pub line: u64
+    pub pos: u32
+    pub caller: str
+}
+
+priv fn sd_line_of(pos: u32, src: str) -> u64 {
+    let limit = if pos.to_u64() > src.len() { src.len() } else { pos.to_u64() }
+    let n: u64 = 1u64
+    loop (i: u64 = 0u64) {
+        if i >= limit {
+            break
+        }
+        if src.byte(i) == 10u8 {
+            n += 1u64
+        }
+        continue(i + 1u64)
+    }
+    n
+}
+
+priv fn sd_decl_of_stmt(s: StmtNode, ar: AstArena, src: str, parent: str) -> Option<SdDecl> {
+    if s.kind == STMT_FUNC && s.str_val.len() > 0u64 {
+        .Some(SdDecl {
+            name: s.str_val.clone(),
+            line: sd_line_of(s.pos, src),
+            pos: s.pos,
+            end_pos: s.end_pos,
+            parent: parent.clone()
+        })
+    } else if s.kind == STMT_VAR {
+        let found: Option<SdDecl> = .None
+        loop (i: u32 = s.a) {
+            if i >= s.a + s.b {
+                break
+            }
+            let v = ar.var_decls[i.to_u64()]
+            if v.pat != AST_NONE && ar.pats[v.pat.to_u64()].kind == PAT_IDENT {
+                let name = ar.pats[v.pat.to_u64()].str_val.clone()
+                if name.len() > 0u64 && v.init != AST_NONE {
+                    let k = ar.exprs[v.init.to_u64()].kind
+                    if k == EXPR_ARROW || k == EXPR_FUNC {
+                        found = .Some(SdDecl {
+                            name: name,
+                            line: sd_line_of(s.pos, src),
+                            pos: s.pos,
+                            end_pos: s.end_pos,
+                            parent: parent.clone()
+                        })
+                        break
+                    }
+                }
+            }
+            continue(i + 1u32)
+        }
+        found
+    } else {
+        .None
+    }
+}
+
+priv fn sd_top_decls(ar: AstArena, src: str, body_start: u32, body_len: u32) -> Vec<SdDecl> {
+    let out: Vec<SdDecl> = []
+    loop (i: u32 = body_start) {
+        if i >= body_start + body_len {
+            break
+        }
+        let sid = ar.id_pool[i.to_u64()]
+        if sid == AST_NONE {
+            continue(i + 1u32)
+        }
+        let s = ar.stmts[sid.to_u64()]
+        let inner: u32 = if s.kind == STMT_EXPORT && s.sub_kind == 0u8 {
+            s.a
+        } else {
+            sid
+        }
+        if inner != AST_NONE && inner != sid {
+            match sd_decl_of_stmt(ar.stmts[inner.to_u64()], ar, src, "") {
+                .Some(d) => out.push(d),
+                .None => {}
+            }
+        } else {
+            match sd_decl_of_stmt(s, ar, src, "") {
+                .Some(d) => out.push(d),
+                .None => {}
+            }
+        }
+        continue(i + 1u32)
+    }
+    out
+}
+
+priv fn sd_container(pos: u32, decls: Vec<SdDecl>) -> str {
+    let best_start: u32 = 0u32
+    let best: str = ""
+    for d in decls {
+        if pos >= d.pos && pos < d.end_pos && d.pos > best_start {
+            best_start = d.pos
+            best = d.name.clone()
+        }
+    }
+    best
+}
+
+priv fn sd_in_anonymous(pos: u32, ar: AstArena, top: Vec<SdDecl>) -> bool {
+    for e in ar.exprs {
+        if (e.kind == EXPR_ARROW || e.kind == EXPR_FUNC) && pos >= e.pos && pos < e.end_pos {
+            let c = sd_container(e.pos, top)
+            if c.len() == 0u64 {
+                return true
+            }
+        }
+    }
+    for s in ar.stmts {
+        if s.kind == STMT_FUNC && s.str_val.len() == 0u64 && pos >= s.pos && pos < s.end_pos {
+            let c = sd_container(s.pos, top)
+            if c.len() == 0u64 {
+                return true
+            }
+        }
+    }
+    false
+}
+
+priv fn sd_calls(ar: AstArena, src: str, top: Vec<SdDecl>) -> Vec<SdCall> {
+    let names = Set.new<str>()
+    for d in top {
+        names.insert(d.name.clone())
+    }
+    let out: Vec<SdCall> = []
+    for e in ar.exprs {
+        if e.kind != EXPR_CALL || e.a == AST_NONE {
+            continue
+        }
+        let callee = ar.exprs[e.a.to_u64()]
+        if callee.kind != EXPR_IDENT || !names.contains(callee.str_val) {
+            continue
+        }
+        let enclosing = sd_container(e.pos, top)
+        let caller: str = if enclosing.len() > 0u64 {
+            enclosing
+        } else if sd_in_anonymous(e.pos, ar, top) {
+            "<anonymous>"
+        } else {
+            "<module>"
+        }
+        out.push(SdCall {
+            name: callee.str_val.clone(),
+            line: sd_line_of(e.pos, src),
+            pos: e.pos,
+            caller: caller
+        })
+    }
+    out
+}
+
+priv fn sd_reaches(adj: Map<str, Vec<str>>, from: str, to: str) -> bool {
+    let seen = Set.new<str>()
+    let stack = Vec.new<str>()
+    stack.push(from.clone())
+    while !stack.is_empty() {
+        let cur = stack.pop() catch { _ => break }
+        if seen.contains(cur) {
+            continue
+        }
+        seen.insert(cur.clone())
+        if cur == to {
+            return true
+        }
+        match adj.lookup(cur) {
+            .Some(nexts) => {
+                for n in nexts {
+                    stack.push(n.clone())
+                }
+            }
+            .None => {}
+        }
+    }
+    false
+}
+
+priv fn sd_nested_in_body(
+    stmts_start: u32,
+    stmts_len: u32,
+    ar: AstArena,
+    src: str,
+    path: str,
+    mut findings: Vec<str>
+) {
+    if stmts_len == 0u32 {
+        return
+    }
+    let nested = Map.new<str, u64>()
+    let is_nested = Vec.new<bool>()
+    let logic_ranges = Vec.new<u32>()
+    loop (i: u32 = stmts_start) {
+        if i >= stmts_start + stmts_len {
+            break
+        }
+        let sid = ar.id_pool[i.to_u64()]
+        let s = ar.stmts[sid.to_u64()]
+        match sd_decl_of_stmt(s, ar, src, "") {
+            .Some(d) => {
+                nested.insert(d.name.clone(), d.line)
+                is_nested.push(true)
+            }
+            .None => {
+                is_nested.push(false)
+                logic_ranges.push(s.pos)
+                logic_ranges.push(s.end_pos)
+            }
+        }
+        continue(i + 1u32)
+    }
+    if nested.len() == 0u64 {
+        return
+    }
+    let last_logic: u64 = 0u64
+    loop (i: u64 = 0u64) {
+        if i >= is_nested.len() {
+            break
+        }
+        if !is_nested[i] {
+            last_logic = i
+        }
+        continue(i + 1u64)
+    }
+    let referenced = Set.new<str>()
+    loop (i: u64 = 0u64) {
+        if i + 1u64 >= logic_ranges.len() {
+            break
+        }
+        let lo = logic_ranges[i]
+        let hi = logic_ranges[i + 1u64]
+        for e in ar.exprs {
+            if e.kind == EXPR_IDENT && e.pos >= lo && e.pos <= hi && nested.contains(e.str_val) {
+                referenced.insert(e.str_val.clone())
+            }
+        }
+        continue(i + 2u64)
+    }
+    loop (i: u64 = 0u64) {
+        if i >= is_nested.len() {
+            break
+        }
+        if i < last_logic {
+            let sid = ar.id_pool[(stmts_start + i.to_u32()).to_u64()]
+            match sd_decl_of_stmt(ar.stmts[sid.to_u64()], ar, src, "") {
+                .Some(d) => {
+                    if !referenced.contains(d.name) {
+                        findings.push("${path}:${d.line}:nested")
+                    }
+                }
+                .None => {}
+            }
+        }
+        continue(i + 1u64)
+    }
+}
+
+pub fn ps.stepdown_findings(src: str, path: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let stripped = ts_strip(src)
+    if !stripped.ok {
+        out.push("${path}:0:parse_error:${stripped.error.message}")
+        return out
+    }
+    let parsed = ps_parse_module(stripped.js, 1048576u64)
+    if !parsed.ok {
+        out.push("${path}:0:parse_error:${parsed.error.message}")
+        return out
+    }
+    let ar = parsed.arena
+    let top = sd_top_decls(ar, stripped.js, parsed.body_start, parsed.body_len)
+    let decl_lines = Map.new<str, u64>()
+    for d in top {
+        decl_lines.insert(d.name.clone(), d.line)
+    }
+    let calls = sd_calls(ar, stripped.js, top)
+    let edges = Map.new<str, Vec<str>>()
+    let sites = Vec.new<str>()
+    for c in calls {
+        if c.caller != "<module>" && c.caller != "<anonymous>" {
+            match edges.get_cloned(c.caller.clone()) {
+                .Some(list) => {
+                    let updated = list.clone()
+                    updated.push(c.name.clone())
+                    edges.insert(c.caller.clone(), updated)
+                }
+                .None => {
+                    let list = Vec.new<str>()
+                    list.push(c.name.clone())
+                    edges.insert(c.caller.clone(), list)
+                }
+            }
+        }
+        match decl_lines.lookup(c.name) {
+            .Some(callee_line) => {
+                if c.caller == "<module>" {
+                    if callee_line < c.line {
+                        sites.push("${path}:${c.line}:stepdown")
+                    }
+                } else if c.caller != "<anonymous>" && c.caller != c.name {
+                    match decl_lines.lookup(c.caller.clone()) {
+                        .Some(caller_line) => {
+                            if callee_line < caller_line {
+                                sites.push("${c.line}|${c.caller}|${c.name}")
+                            }
+                        }
+                        .None => {}
+                    }
+                }
+            }
+            .None => {}
+        }
+    }
+    for site in sites {
+        let parts = site.split("|")
+        if parts.len() == 3u64 {
+            let caller = parts[1]
+            let callee = parts[2]
+            if sd_reaches(edges, caller.clone(), callee.clone()) && sd_reaches(edges, callee.clone(), caller.clone()) {
+                continue
+            }
+            out.push("${path}:${parts[0]}:stepdown")
+        } else {
+            out.push(site.clone())
+        }
+    }
+    for s in ar.stmts {
+        if s.kind == STMT_FUNC && s.str_val.len() > 0u64 && s.d > 0u32 {
+            sd_nested_in_body(s.c, s.d, ar, stripped.js, path, mut out)
+        }
+    }
+    for e in ar.exprs {
+        if e.kind == EXPR_ARROW && !e.flag_b && e.a > 0u32 {
+            sd_nested_in_body(e.c, e.a, ar, stripped.js, path, mut out)
+        }
+    }
+    out
+}

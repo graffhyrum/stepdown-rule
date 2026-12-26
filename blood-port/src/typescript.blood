@@ -1,0 +1,2562 @@
+/// `ps.typescript`: Opt-in erasable TypeScript stripper aligned with `src/compiler/typescript.ts`
+/// and `rust/crates/psychoscript/src/compiler.rs` (including `#356` and `#407` edge cases).
+///
+/// Erased spans are replaced with ASCII spaces while preserving `\n` and `\r` byte-for-byte,
+/// so every line and UTF-16 column in parse errors, runtime diagnostics, and stack traces matches
+/// the original TypeScript source. Expressions unwrapped from `as`, `satisfies`, or `!` record
+/// their start offset in `no_directive_offsets` so `"use strict" as string` never enables strict
+/// mode, while `"use strict"` immediately after erased declarations naturally promotes to strict.
+namespace ps
+
+priv const TS_MAX_DEPTH: u32 = 128u32
+
+priv struct TsStripResult {
+    ok: bool
+    js: str
+    error: Diagnostic
+    no_directive_offsets: Vec<u32>
+}
+
+priv struct TsSave {
+    lex_pos: u64
+    lex_cur: Token
+    lex_has_peek: bool
+    lex_peek: Token
+    lex_err: str
+    lex_err_pos: u32
+    prev_end: u32
+    expr_allowed: bool
+    erasure_len: u64
+    no_dir_len: u64
+    failed: bool
+}
+
+priv struct TsStripper {
+    src: str
+    lex: Lexer
+    prev_end: u32
+    expr_allowed: bool
+    erasures: Vec<(u32, u32)>
+    no_dirs: Vec<u32>
+    failed: bool
+    fail_kind: u8
+    fail_msg: str
+    fail_pos: u32
+    depth: u32
+}
+
+priv fn ts_stripper_new(src: str) -> TsStripper {
+    TsStripper {
+        src: src.clone(),
+        lex: lex_new(src),
+        prev_end: 0u32,
+        expr_allowed: true,
+        erasures: [],
+        no_dirs: [],
+        failed: false,
+        fail_kind: DIAG_PARSE_ERROR,
+        fail_msg: "",
+        fail_pos: 0u32,
+        depth: 0u32,
+    }
+}
+
+priv fn ts_save(st: TsStripper) -> TsSave {
+    TsSave {
+        lex_pos: st.lex.pos,
+        lex_cur: st.lex.cur.clone(),
+        lex_has_peek: st.lex.has_peek,
+        lex_peek: st.lex.peek_tok.clone(),
+        lex_err: st.lex.error.clone(),
+        lex_err_pos: st.lex.error_pos,
+        prev_end: st.prev_end,
+        expr_allowed: st.expr_allowed,
+        erasure_len: st.erasures.len(),
+        no_dir_len: st.no_dirs.len(),
+        failed: st.failed,
+    }
+}
+
+priv fn ts_restore(mut st: TsStripper, sv: TsSave) {
+    st.lex.pos = sv.lex_pos
+    st.lex.cur = sv.lex_cur.clone()
+    st.lex.has_peek = sv.lex_has_peek
+    st.lex.peek_tok = sv.lex_peek.clone()
+    st.lex.error = sv.lex_err.clone()
+    st.lex.error_pos = sv.lex_err_pos
+    st.prev_end = sv.prev_end
+    st.expr_allowed = sv.expr_allowed
+    st.erasures.truncate(sv.erasure_len)
+    st.no_dirs.truncate(sv.no_dir_len)
+    st.failed = sv.failed
+}
+
+priv fn ts_fail(mut st: TsStripper, kind: u8, msg: str, pos: u32) {
+    if !st.failed {
+        st.failed = true
+        st.fail_kind = kind
+        st.fail_msg = msg.clone()
+        st.fail_pos = pos
+    }
+}
+
+priv fn ts_unsupported(mut st: TsStripper, msg: str, pos: u32) {
+    ts_fail(mut st, DIAG_UNSUPPORTED_SYNTAX, msg, pos)
+}
+
+priv fn ts_parse_err(mut st: TsStripper, msg: str, pos: u32) {
+    ts_fail(mut st, DIAG_PARSE_ERROR, msg, pos)
+}
+
+priv fn ts_erase(mut st: TsStripper, lo: u32, hi: u32) {
+    if hi > lo {
+        st.erasures.push((lo, hi))
+    }
+}
+
+priv fn ts_tok_has_esc(st: TsStripper) -> bool {
+    let lo: u64 = st.lex.cur.start.to_u64()
+    let hi: u64 = st.lex.cur.end.to_u64()
+    let i: u64 = lo
+    while i < hi && i < st.src.len() {
+        if st.src.byte(i) == 92u8 { return true }
+        i = i + 1u64
+    }
+    false
+}
+
+priv fn ts_is_ctx(st: TsStripper, word: str) -> bool {
+    st.lex.cur.kind == TOK_IDENT && st.lex.cur.str_val == word && !ts_tok_has_esc(st)
+}
+
+priv fn ts_is_at_decorator(st: TsStripper) -> bool {
+    st.lex.cur.kind == TOK_ERROR && st.lex.cur.start.to_u64() < st.src.len() && st.src.byte(st.lex.cur.start.to_u64()) == 64u8
+}
+
+priv fn ts_has_lb(st: TsStripper) -> bool {
+    st.lex.cur.had_newline
+}
+
+priv fn ts_is_lt(st: TsStripper) -> bool {
+    st.lex.cur.kind == TOK_LT
+}
+
+priv fn ts_is_gt_start(k: u8) -> bool {
+    k == TOK_GT || k == TOK_GE || k == TOK_SHR || k == TOK_USHR || k == TOK_SHREQ || k == TOK_USHREQ
+}
+
+/// Whether `k` is a token after which `/` starts a RegExp literal rather than division.
+priv fn ts_expr_allowed_after(k: u8) -> bool {
+    if k == TOK_IDENT || k == TOK_NUM || k == TOK_BIGINT || k == TOK_STR || k == TOK_REGEX
+        || k == TOK_NO_SUB_TMPL || k == TOK_TMPL_TAIL
+        || k == TOK_RPAREN || k == TOK_RBRACKET || k == TOK_RBRACE
+        || k == TOK_KW_TRUE || k == TOK_KW_FALSE || k == TOK_KW_NULL || k == TOK_KW_THIS
+        || k == TOK_KW_SUPER || k == TOK_PLUSPLUS || k == TOK_MINUSMINUS {
+        return false
+    }
+    true
+}
+
+priv fn ts_advance(mut st: TsStripper) -> Token {
+    let t: Token = lex_next(mut st.lex)
+    st.prev_end = t.end
+    st.expr_allowed = ts_expr_allowed_after(t.kind)
+    t
+}
+
+/// Consumes a single `>` inside type parameter/argument lists, splitting `>>`, `>>>`, `>=`, etc.
+priv fn ts_eat_gt(mut st: TsStripper, allow_ge: bool) -> bool {
+    let k: u8 = st.lex.cur.kind
+    if k == TOK_GT {
+        let _ = ts_advance(mut st)
+        return true
+    }
+    if k == TOK_SHR || k == TOK_USHR || k == TOK_SHREQ || k == TOK_USHREQ || (allow_ge && k == TOK_GE) {
+        let split_at: u32 = st.lex.cur.start + 1u32
+        st.prev_end = split_at
+        lex_rescan_at(mut st.lex, split_at.to_u64())
+        st.expr_allowed = false
+        return true
+    }
+    false
+}
+
+priv fn ts_enter_depth(mut st: TsStripper) -> bool {
+    if st.depth >= TS_MAX_DEPTH {
+        ts_parse_err(mut st, "Maximum TypeScript nesting depth exceeded.", st.lex.cur.start)
+        return false
+    }
+    st.depth = st.depth + 1u32
+    true
+}
+
+priv fn ts_leave_depth(mut st: TsStripper) {
+    if st.depth > 0u32 { st.depth = st.depth - 1u32 }
+}
+
+priv fn ts_can_insert_semi(st: TsStripper) -> bool {
+    st.lex.cur.kind == TOK_EOF || st.lex.cur.kind == TOK_RBRACE || st.lex.cur.had_newline
+}
+
+priv fn ts_eat_semi_opt(mut st: TsStripper) {
+    if st.lex.cur.kind == TOK_SEMI {
+        let _ = ts_advance(mut st)
+    }
+}
+
+/// Skips balanced `(...)`, `[...]`, or `{...}` tokens with `#407` division/RegExp disambiguation
+/// after postfix `!`, `>`, and `void`, plus template-literal continuation.
+priv fn ts_skip_balanced(mut st: TsStripper, open_kind: u8) -> bool {
+    if st.lex.cur.kind != open_kind {
+        ts_parse_err(mut st, "Unexpected token", st.lex.cur.start)
+        return false
+    }
+    let closers: Vec<u8> = []
+    let after_expr_start: bool = true
+    loop {
+        let k: u8 = st.lex.cur.kind
+        let had_nl: bool = st.lex.cur.had_newline
+        if k == TOK_EOF {
+            ts_parse_err(mut st, "Unexpected end of input", st.lex.cur.start)
+            return false
+        }
+        // `#407`: postfix `!` (not after expr start, no newline before) means following `/` divides.
+        if k == TOK_BANG && !after_expr_start && !had_nl {
+            st.expr_allowed = false
+        }
+        after_expr_start = st.expr_allowed
+        let is_tmpl_close: bool = false
+        if k == TOK_LBRACE {
+            closers.push(TOK_RBRACE)
+        } else if k == TOK_LBRACKET {
+            closers.push(TOK_RBRACKET)
+        } else if k == TOK_LPAREN {
+            closers.push(TOK_RPAREN)
+        } else if k == TOK_TMPL_HEAD || k == TOK_TMPL_MID {
+            closers.push(TOK_TMPL_TAIL)
+        } else if k == TOK_RBRACE || k == TOK_RBRACKET || k == TOK_RPAREN {
+            if closers.len() == 0u64 {
+                ts_parse_err(mut st, "Unexpected closing delimiter", st.lex.cur.start)
+                return false
+            }
+            let top: u8 = closers[closers.len() - 1u64]
+            if k == TOK_RBRACE && top == TOK_TMPL_TAIL {
+                closers.truncate(closers.len() - 1u64)
+                is_tmpl_close = true
+            } else if top != k {
+                ts_parse_err(mut st, "Mismatched closing delimiter", st.lex.cur.start)
+                return false
+            } else {
+                closers.truncate(closers.len() - 1u64)
+            }
+        }
+        let maybe_type_end: bool = k == TOK_KW_VOID || ts_is_gt_start(k)
+        if is_tmpl_close {
+            let tm: Token = lex_continue_template(mut st.lex)
+            st.prev_end = tm.end
+            if tm.kind == TOK_TMPL_MID {
+                closers.push(TOK_TMPL_TAIL)
+                st.expr_allowed = true
+            } else {
+                st.expr_allowed = false
+            }
+        } else {
+            let _ = ts_advance(mut st)
+            if (st.lex.cur.kind == TOK_SLASH || st.lex.cur.kind == TOK_SLASHEQ) && (st.expr_allowed || maybe_type_end) {
+                let sv: TsSave = ts_save(st)
+                let rx: Token = lex_scan_regex(mut st.lex)
+                if rx.kind == TOK_ERROR {
+                    if maybe_type_end {
+                        // `#407`: `a as Box<T> / 2` or `a as void / 2` falls back to division.
+                        ts_restore(mut st, sv)
+                        st.expr_allowed = false
+                    } else {
+                        ts_parse_err(mut st, "Invalid regular expression", rx.start)
+                        return false
+                    }
+                } else {
+                    st.prev_end = rx.end
+                    st.expr_allowed = false
+                }
+            }
+        }
+        if closers.len() == 0u64 { break }
+    }
+    true
+}
+
+// ---------------------------------------------------------------------------
+// Type grammar (`ts_skip_type`, `ts_skip_type_or_predicate`, type params/args)
+// ---------------------------------------------------------------------------
+
+priv fn ts_skip_qualified_name(mut st: TsStripper) -> bool {
+    if !lex_tok_is_ident_like(st.lex.cur.kind) { return false }
+    let _ = ts_advance(mut st)
+    while st.lex.cur.kind == TOK_DOT {
+        let _ = ts_advance(mut st)
+        if !lex_tok_is_ident_like(st.lex.cur.kind) { return false }
+        let _ = ts_advance(mut st)
+    }
+    true
+}
+
+priv fn ts_skip_type_params(mut st: TsStripper) -> bool {
+    if !ts_is_lt(st) { return false }
+    if !ts_enter_depth(mut st) { return false }
+    let _ = ts_advance(mut st)
+    let first: bool = true
+    while !ts_eat_gt(mut st, true) {
+        if st.lex.cur.kind == TOK_EOF {
+            ts_leave_depth(mut st)
+            return false
+        }
+        if !first {
+            if st.lex.cur.kind != TOK_COMMA {
+                ts_leave_depth(mut st)
+                return false
+            }
+            let _ = ts_advance(mut st)
+            if ts_eat_gt(mut st, true) { break }
+        }
+        first = false
+        // Optional `const`, `in`, `out` variance/const modifiers
+        while st.lex.cur.kind == TOK_KW_CONST || st.lex.cur.kind == TOK_KW_IN || ts_is_ctx(st, "out") {
+            let sv: TsSave = ts_save(st)
+            let _ = ts_advance(mut st)
+            if !lex_tok_is_ident_like(st.lex.cur.kind) {
+                ts_restore(mut st, sv)
+                break
+            }
+        }
+        if !lex_tok_is_ident_like(st.lex.cur.kind) {
+            ts_leave_depth(mut st)
+            return false
+        }
+        let _ = ts_advance(mut st)
+        if st.lex.cur.kind == TOK_KW_EXTENDS {
+            let _ = ts_advance(mut st)
+            if !ts_skip_type(mut st) {
+                ts_leave_depth(mut st)
+                return false
+            }
+        }
+        if st.lex.cur.kind == TOK_EQ {
+            let _ = ts_advance(mut st)
+            if !ts_skip_type(mut st) {
+                ts_leave_depth(mut st)
+                return false
+            }
+        }
+    }
+    ts_leave_depth(mut st)
+    true
+}
+
+priv fn ts_skip_type_args(mut st: TsStripper, allow_ge_close: bool) -> bool {
+    if !ts_is_lt(st) { return false }
+    if !ts_enter_depth(mut st) { return false }
+    let _ = ts_advance(mut st)
+    if ts_eat_gt(mut st, allow_ge_close) {
+        ts_leave_depth(mut st)
+        return false
+    }
+    loop {
+        if !ts_skip_type(mut st) {
+            ts_leave_depth(mut st)
+            return false
+        }
+        if st.lex.cur.kind == TOK_COMMA {
+            let _ = ts_advance(mut st)
+            if ts_eat_gt(mut st, allow_ge_close) { break }
+            continue
+        }
+        if ts_eat_gt(mut st, allow_ge_close) { break }
+        ts_leave_depth(mut st)
+        return false
+    }
+    ts_leave_depth(mut st)
+    true
+}
+
+/// `#407`: `x is T` / `this is T` checked BEFORE `asserts x [is T]`, with exact newline rules.
+priv fn ts_skip_type_or_predicate(mut st: TsStripper) -> bool {
+    // 1. `x is T` or `this is T` (no newline before `is`)
+    if st.lex.cur.kind == TOK_KW_THIS || st.lex.cur.kind == TOK_IDENT {
+        let sv: TsSave = ts_save(st)
+        let _ = ts_advance(mut st)
+        if !ts_has_lb(st) && ts_is_ctx(st, "is") {
+            let _ = ts_advance(mut st)
+            return ts_skip_type(mut st)
+        }
+        ts_restore(mut st, sv)
+    }
+    // 2. `asserts x [is T]` or `asserts this [is T]` (no newline after `asserts`; newline allowed before `is`!)
+    if ts_is_ctx(st, "asserts") {
+        let sv: TsSave = ts_save(st)
+        let _ = ts_advance(mut st)
+        if !ts_has_lb(st) && (st.lex.cur.kind == TOK_KW_THIS || st.lex.cur.kind == TOK_IDENT) {
+            let _ = ts_advance(mut st)
+            if ts_is_ctx(st, "is") {
+                let _ = ts_advance(mut st)
+                return ts_skip_type(mut st)
+            }
+            return true
+        }
+        ts_restore(mut st, sv)
+    }
+    ts_skip_type(mut st)
+}
+
+priv fn ts_is_fn_type_start(mut st: TsStripper) -> bool {
+    let sv: TsSave = ts_save(st)
+    if ts_is_ctx(st, "abstract") {
+        let _ = ts_advance(mut st)
+        let ok: bool = st.lex.cur.kind == TOK_KW_NEW
+        ts_restore(mut st, sv)
+        return ok
+    }
+    if st.lex.cur.kind == TOK_KW_NEW {
+        ts_restore(mut st, sv)
+        return true
+    }
+    if ts_is_lt(st) {
+        if ts_skip_type_params(mut st) && st.lex.cur.kind == TOK_LPAREN {
+            ts_restore(mut st, sv)
+            return true
+        }
+        ts_restore(mut st, sv)
+        return false
+    }
+    if st.lex.cur.kind == TOK_LPAREN {
+        if ts_skip_balanced(mut st, TOK_LPAREN) && st.lex.cur.kind == TOK_ARROW {
+            ts_restore(mut st, sv)
+            return true
+        }
+        ts_restore(mut st, sv)
+        return false
+    }
+    ts_restore(mut st, sv)
+    false
+}
+
+priv fn ts_skip_type(mut st: TsStripper) -> bool {
+    if !ts_enter_depth(mut st) { return false }
+    let ok: bool = ts_skip_type_conditional(mut st)
+    ts_leave_depth(mut st)
+    ok
+}
+
+priv fn ts_skip_type_conditional(mut st: TsStripper) -> bool {
+    if !ts_skip_type_union(mut st) { return false }
+    if st.lex.cur.kind == TOK_KW_EXTENDS && !ts_has_lb(st) {
+        let sv: TsSave = ts_save(st)
+        let _ = ts_advance(mut st)
+        if ts_skip_type_union(mut st) && st.lex.cur.kind == TOK_QUESTION {
+            let _ = ts_advance(mut st)
+            if !ts_skip_type(mut st) { return false }
+            if st.lex.cur.kind != TOK_COLON { return false }
+            let _ = ts_advance(mut st)
+            return ts_skip_type(mut st)
+        }
+        ts_restore(mut st, sv)
+    }
+    true
+}
+
+priv fn ts_skip_type_union(mut st: TsStripper) -> bool {
+    if st.lex.cur.kind == TOK_PIPE || st.lex.cur.kind == TOK_AMP {
+        let _ = ts_advance(mut st)
+    }
+    if !ts_skip_type_intersection(mut st) { return false }
+    while st.lex.cur.kind == TOK_PIPE {
+        let _ = ts_advance(mut st)
+        if !ts_skip_type_intersection(mut st) { return false }
+    }
+    true
+}
+
+priv fn ts_skip_type_intersection(mut st: TsStripper) -> bool {
+    if !ts_skip_type_prefix(mut st) { return false }
+    while st.lex.cur.kind == TOK_AMP {
+        let _ = ts_advance(mut st)
+        if !ts_skip_type_prefix(mut st) { return false }
+    }
+    true
+}
+
+priv fn ts_is_type_op_follower(k: u8) -> bool {
+    k != TOK_EOF && k != TOK_KW_EXTENDS && k != TOK_DOT && k != TOK_COMMA
+        && k != TOK_RPAREN && k != TOK_RBRACKET && k != TOK_RBRACE && k != TOK_SEMI
+        && k != TOK_EQ && k != TOK_QUESTION && k != TOK_COLON && k != TOK_PIPE && k != TOK_AMP
+        && !ts_is_gt_start(k)
+}
+
+priv fn ts_skip_type_prefix(mut st: TsStripper) -> bool {
+    // Function / constructor types: `[abstract] new [<T>](...) => R`, `<T>(...) => R`, `(...) => R`
+    if ts_is_fn_type_start(mut st) {
+        if ts_is_ctx(st, "abstract") { let _ = ts_advance(mut st) }
+        if st.lex.cur.kind == TOK_KW_NEW { let _ = ts_advance(mut st) }
+        if ts_is_lt(st) {
+            if !ts_skip_type_params(mut st) { return false }
+        }
+        if !ts_skip_balanced(mut st, TOK_LPAREN) { return false }
+        if st.lex.cur.kind != TOK_ARROW { return false }
+        let _ = ts_advance(mut st)
+        return ts_skip_type_or_predicate(mut st)
+    }
+    // `#407`: `unique\nsymbol` allows newline
+    if ts_is_ctx(st, "unique") {
+        let sv: TsSave = ts_save(st)
+        let _ = ts_advance(mut st)
+        if ts_is_ctx(st, "symbol") {
+            let _ = ts_advance(mut st)
+            return ts_skip_type_postfix(mut st)
+        }
+        ts_restore(mut st, sv)
+    }
+    // `#407`: `keyof` and `readonly` accept tuple types `[string, number]` as well as any type!
+    if ts_is_ctx(st, "keyof") || ts_is_ctx(st, "readonly") {
+        let sv: TsSave = ts_save(st)
+        let _ = ts_advance(mut st)
+        if ts_is_type_op_follower(st.lex.cur.kind) {
+            return ts_skip_type_prefix(mut st)
+        }
+        ts_restore(mut st, sv)
+    }
+    // `#407`: `infer\nU [extends C]` allows newline
+    if ts_is_ctx(st, "infer") {
+        let sv: TsSave = ts_save(st)
+        let _ = ts_advance(mut st)
+        if st.lex.cur.kind == TOK_IDENT {
+            let _ = ts_advance(mut st)
+            if st.lex.cur.kind == TOK_KW_EXTENDS {
+                let sv2: TsSave = ts_save(st)
+                let _ = ts_advance(mut st)
+                if !ts_skip_type_prefix(mut st) {
+                    ts_restore(mut st, sv2)
+                }
+            }
+            return ts_skip_type_postfix(mut st)
+        }
+        ts_restore(mut st, sv)
+    }
+    ts_skip_type_primary(mut st)
+}
+
+priv fn ts_skip_type_primary(mut st: TsStripper) -> bool {
+    let k: u8 = st.lex.cur.kind
+    if k == TOK_LPAREN {
+        if !ts_skip_balanced(mut st, TOK_LPAREN) { return false }
+        return ts_skip_type_postfix(mut st)
+    }
+    if k == TOK_LBRACE {
+        if !ts_skip_balanced(mut st, TOK_LBRACE) { return false }
+        return ts_skip_type_postfix(mut st)
+    }
+    if k == TOK_LBRACKET {
+        if !ts_skip_balanced(mut st, TOK_LBRACKET) { return false }
+        return ts_skip_type_postfix(mut st)
+    }
+    if k == TOK_KW_TYPEOF {
+        let _ = ts_advance(mut st)
+        if st.lex.cur.kind == TOK_KW_IMPORT {
+            let _ = ts_advance(mut st)
+            if !ts_skip_balanced(mut st, TOK_LPAREN) { return false }
+            while st.lex.cur.kind == TOK_DOT {
+                let _ = ts_advance(mut st)
+                if !lex_tok_is_ident_like(st.lex.cur.kind) { return false }
+                let _ = ts_advance(mut st)
+            }
+        } else {
+            if !ts_skip_qualified_name(mut st) { return false }
+        }
+        if ts_is_lt(st) && !ts_has_lb(st) {
+            let sv: TsSave = ts_save(st)
+            if !ts_skip_type_args(mut st, true) { ts_restore(mut st, sv) }
+        }
+        return ts_skip_type_postfix(mut st)
+    }
+    if k == TOK_KW_IMPORT {
+        let _ = ts_advance(mut st)
+        if !ts_skip_balanced(mut st, TOK_LPAREN) { return false }
+        while st.lex.cur.kind == TOK_DOT {
+            let _ = ts_advance(mut st)
+            if !lex_tok_is_ident_like(st.lex.cur.kind) { return false }
+            let _ = ts_advance(mut st)
+        }
+        if ts_is_lt(st) {
+            if !ts_skip_type_args(mut st, true) { return false }
+        }
+        return ts_skip_type_postfix(mut st)
+    }
+    if k == TOK_MINUS || k == TOK_PLUS {
+        let _ = ts_advance(mut st)
+        if st.lex.cur.kind != TOK_NUM && st.lex.cur.kind != TOK_BIGINT { return false }
+        let _ = ts_advance(mut st)
+        return ts_skip_type_postfix(mut st)
+    }
+    if k == TOK_STR || k == TOK_NUM || k == TOK_BIGINT || k == TOK_NO_SUB_TMPL
+        || k == TOK_KW_TRUE || k == TOK_KW_FALSE || k == TOK_KW_NULL || k == TOK_KW_VOID
+        || k == TOK_KW_THIS {
+        let _ = ts_advance(mut st)
+        return ts_skip_type_postfix(mut st)
+    }
+    if k == TOK_TMPL_HEAD {
+        // Template literal type: `` `a${T}b` ``
+        let _ = ts_advance(mut st)
+        loop {
+            if !ts_skip_type(mut st) { return false }
+            if st.lex.cur.kind != TOK_RBRACE { return false }
+            let tm: Token = lex_continue_template(mut st.lex)
+            st.prev_end = tm.end
+            if tm.kind == TOK_TMPL_TAIL { break }
+            if tm.kind != TOK_TMPL_MID { return false }
+        }
+        return ts_skip_type_postfix(mut st)
+    }
+    if lex_tok_is_ident_like(k) {
+        if !ts_skip_qualified_name(mut st) { return false }
+        if ts_is_lt(st) && !ts_has_lb(st) {
+            let sv: TsSave = ts_save(st)
+            if !ts_skip_type_args(mut st, true) { ts_restore(mut st, sv) }
+        }
+        return ts_skip_type_postfix(mut st)
+    }
+    false
+}
+
+priv fn ts_skip_type_postfix(mut st: TsStripper) -> bool {
+    while st.lex.cur.kind == TOK_LBRACKET && !ts_has_lb(st) {
+        if !ts_skip_balanced(mut st, TOK_LBRACKET) { return false }
+    }
+    true
+}
+
+// ---------------------------------------------------------------------------
+// Namespace / Ambient / Declaration helpers (`#407` strict namespace body rules)
+// ---------------------------------------------------------------------------
+
+priv fn ts_skip_type_alias(mut st: TsStripper) -> bool {
+    // Assumes `type` is current token
+    let _ = ts_advance(mut st) // `type`
+    if !lex_tok_is_ident_like(st.lex.cur.kind) { return false }
+    let _ = ts_advance(mut st) // name
+    if ts_is_lt(st) {
+        if !ts_skip_type_params(mut st) { return false }
+    }
+    if st.lex.cur.kind != TOK_EQ { return false }
+    let _ = ts_advance(mut st)
+    if !ts_skip_type(mut st) { return false }
+    ts_eat_semi_opt(mut st)
+    true
+}
+
+priv fn ts_skip_interface(mut st: TsStripper) -> bool {
+    // Assumes `interface` is current token
+    let _ = ts_advance(mut st) // `interface`
+    if !lex_tok_is_ident_like(st.lex.cur.kind) { return false }
+    let _ = ts_advance(mut st) // name
+    if ts_is_lt(st) {
+        if !ts_skip_type_params(mut st) { return false }
+    }
+    if st.lex.cur.kind == TOK_KW_EXTENDS {
+        let _ = ts_advance(mut st)
+        loop {
+            if !ts_skip_qualified_name(mut st) { return false }
+            if ts_is_lt(st) {
+                if !ts_skip_type_args(mut st, true) { return false }
+            }
+            if st.lex.cur.kind == TOK_COMMA {
+                let _ = ts_advance(mut st)
+                continue
+            }
+            break
+        }
+    }
+    ts_skip_balanced(mut st, TOK_LBRACE)
+}
+
+priv fn ts_skip_enum(mut st: TsStripper) -> bool {
+    let _ = ts_advance(mut st) // `enum`
+    if !lex_tok_is_ident_like(st.lex.cur.kind) { return false }
+    let _ = ts_advance(mut st)
+    ts_skip_balanced(mut st, TOK_LBRACE)
+}
+
+priv fn ts_skip_ambient_stmt(mut st: TsStripper) -> bool {
+    // Assumes `declare` has already been consumed.
+    if st.lex.cur.kind == TOK_KW_VAR || st.lex.cur.kind == TOK_KW_LET || st.lex.cur.kind == TOK_KW_CONST {
+        // Check `declare const enum`
+        if st.lex.cur.kind == TOK_KW_CONST {
+            let sv: TsSave = ts_save(st)
+            let _ = ts_advance(mut st)
+            if !ts_has_lb(st) && ts_is_ctx(st, "enum") {
+                return ts_skip_enum(mut st)
+            }
+            ts_restore(mut st, sv)
+        }
+        let _ = ts_advance(mut st)
+        loop {
+            if st.lex.cur.kind == TOK_LBRACE {
+                if !ts_skip_balanced(mut st, TOK_LBRACE) { return false }
+            } else if st.lex.cur.kind == TOK_LBRACKET {
+                if !ts_skip_balanced(mut st, TOK_LBRACKET) { return false }
+            } else if lex_tok_is_ident_like(st.lex.cur.kind) {
+                let _ = ts_advance(mut st)
+            } else {
+                return false
+            }
+            if st.lex.cur.kind == TOK_BANG { let _ = ts_advance(mut st) }
+            if st.lex.cur.kind == TOK_COLON {
+                let _ = ts_advance(mut st)
+                if !ts_skip_type(mut st) { return false }
+            }
+            if st.lex.cur.kind == TOK_EQ {
+                let _ = ts_advance(mut st)
+                // Skip initializer expression tokens until `,`, `;`, `}`, EOF, or ASI newline
+                if !ts_skip_ambient_init(mut st) { return false }
+            }
+            if st.lex.cur.kind == TOK_COMMA {
+                let _ = ts_advance(mut st)
+                continue
+            }
+            break
+        }
+        ts_eat_semi_opt(mut st)
+        return true
+    }
+    if ts_is_ctx(st, "async") {
+        let _ = ts_advance(mut st)
+    }
+    if st.lex.cur.kind == TOK_KW_FUNCTION {
+        let _ = ts_advance(mut st)
+        if st.lex.cur.kind == TOK_STAR { let _ = ts_advance(mut st) }
+        if lex_tok_is_ident_like(st.lex.cur.kind) { let _ = ts_advance(mut st) }
+        if ts_is_lt(st) { let _ = ts_skip_type_params(mut st) }
+        if !ts_skip_balanced(mut st, TOK_LPAREN) { return false }
+        if st.lex.cur.kind == TOK_COLON {
+            let _ = ts_advance(mut st)
+            if !ts_skip_type_or_predicate(mut st) { return false }
+        }
+        ts_eat_semi_opt(mut st)
+        return true
+    }
+    if ts_is_ctx(st, "abstract") {
+        let _ = ts_advance(mut st)
+    }
+    if st.lex.cur.kind == TOK_KW_CLASS {
+        let _ = ts_advance(mut st)
+        if lex_tok_is_ident_like(st.lex.cur.kind) { let _ = ts_advance(mut st) }
+        if ts_is_lt(st) { let _ = ts_skip_type_params(mut st) }
+        while st.lex.cur.kind != TOK_LBRACE && st.lex.cur.kind != TOK_EOF {
+            let _ = ts_advance(mut st)
+        }
+        return ts_skip_balanced(mut st, TOK_LBRACE)
+    }
+    if ts_is_ctx(st, "type") { return ts_skip_type_alias(mut st) }
+    if ts_is_ctx(st, "interface") { return ts_skip_interface(mut st) }
+    if ts_is_ctx(st, "enum") { return ts_skip_enum(mut st) }
+    if ts_is_ctx(st, "global") {
+        let _ = ts_advance(mut st)
+        return ts_skip_balanced(mut st, TOK_LBRACE)
+    }
+    if ts_is_ctx(st, "namespace") || ts_is_ctx(st, "module") {
+        let _ = ts_advance(mut st)
+        if st.lex.cur.kind == TOK_STR {
+            let _ = ts_advance(mut st)
+            if st.lex.cur.kind == TOK_LBRACE {
+                return ts_skip_balanced(mut st, TOK_LBRACE)
+            }
+            ts_eat_semi_opt(mut st)
+            return true
+        }
+        if !ts_skip_qualified_name(mut st) { return false }
+        if st.lex.cur.kind == TOK_LBRACE {
+            return ts_skip_balanced(mut st, TOK_LBRACE)
+        }
+        ts_eat_semi_opt(mut st)
+        return true
+    }
+    false
+}
+
+/// Skips an initializer inside `declare const x = ...`, keeping balanced delimiters (`ts_skip_balanced`)
+/// so `(a: number): number => { return a! / 2 }` and `a as Box<number> / 2` lex cleanly (`#407`).
+priv fn ts_skip_ambient_init(mut st: TsStripper) -> bool {
+    let first: bool = true
+    loop {
+        let k: u8 = st.lex.cur.kind
+        if k == TOK_EOF || k == TOK_SEMI || k == TOK_COMMA || k == TOK_RBRACE { break }
+        if !first && ts_has_lb(st) && !st.expr_allowed { break }
+        first = false
+        if k == TOK_LPAREN || k == TOK_LBRACKET || k == TOK_LBRACE {
+            if !ts_skip_balanced(mut st, k) { return false }
+            continue
+        }
+        let maybe_end: bool = k == TOK_KW_VOID || ts_is_gt_start(k)
+        let _ = ts_advance(mut st)
+        if (st.lex.cur.kind == TOK_SLASH || st.lex.cur.kind == TOK_SLASHEQ) && (st.expr_allowed || maybe_end) {
+            let sv: TsSave = ts_save(st)
+            let rx: Token = lex_scan_regex(mut st.lex)
+            if rx.kind == TOK_ERROR {
+                ts_restore(mut st, sv)
+                st.expr_allowed = false
+            } else {
+                st.prev_end = rx.end
+                st.expr_allowed = false
+            }
+        }
+    }
+    true
+}
+
+/// `#407` strict non-ambient namespace body validator: every member must be strictly type-only.
+priv fn ts_skip_type_only_ns_body(mut st: TsStripper, ambient: bool) -> bool {
+    if st.lex.cur.kind != TOK_LBRACE { return false }
+    let _ = ts_advance(mut st)
+    while st.lex.cur.kind != TOK_RBRACE {
+        if st.lex.cur.kind == TOK_EOF { return false }
+        if !ts_skip_type_only_ns_member(mut st, ambient) { return false }
+    }
+    let _ = ts_advance(mut st) // `}`
+    true
+}
+
+priv fn ts_skip_type_only_ns_member(mut st: TsStripper, ambient: bool) -> bool {
+    // Semicolons (`;`) are explicitly rejected in non-ambient namespace bodies (`#407`)!
+    if st.lex.cur.kind == TOK_SEMI { return false }
+    // `import type ...` (ONLY top-level `import type`, NOT `import { type A }` or `import A`)
+    if st.lex.cur.kind == TOK_KW_IMPORT {
+        let sv: TsSave = ts_save(st)
+        let _ = ts_advance(mut st)
+        if !ts_is_ctx(st, "type") {
+            ts_restore(mut st, sv)
+            return false
+        }
+        let _ = ts_advance(mut st)
+        // Skip rest of `import type ... from "..."`
+        while st.lex.cur.kind != TOK_EOF && st.lex.cur.kind != TOK_SEMI && st.lex.cur.kind != TOK_RBRACE {
+            if st.lex.cur.kind == TOK_LBRACE {
+                if !ts_skip_balanced(mut st, TOK_LBRACE) { return false }
+                continue
+            }
+            if st.lex.cur.kind == TOK_STR {
+                let _ = ts_advance(mut st)
+                break
+            }
+            let _ = ts_advance(mut st)
+        }
+        ts_eat_semi_opt(mut st)
+        return true
+    }
+    let exported: bool = false
+    if st.lex.cur.kind == TOK_KW_EXPORT {
+        exported = true
+        let _ = ts_advance(mut st)
+    }
+    // `export { type A }` / `export type { A }` / `export type *` are ALL rejected inside namespaces (`#407`)!
+    if ambient && st.lex.cur.kind == TOK_KW_CONST {
+        let sv: TsSave = ts_save(st)
+        let _ = ts_advance(mut st)
+        if !ts_has_lb(st) && ts_is_ctx(st, "enum") {
+            return ts_skip_enum(mut st)
+        }
+        ts_restore(mut st, sv)
+        return false
+    }
+    if ts_is_ctx(st, "interface") {
+        let sv: TsSave = ts_save(st)
+        let _ = ts_advance(mut st)
+        let is_iface: bool = !ts_has_lb(st) && lex_tok_is_ident_like(st.lex.cur.kind)
+        ts_restore(mut st, sv)
+        if is_iface { return ts_skip_interface(mut st) }
+        return false
+    }
+    if ts_is_ctx(st, "type") {
+        let sv: TsSave = ts_save(st)
+        let _ = ts_advance(mut st)
+        // Must be a type alias `type Name = ...`, NOT `type { A }` or `type *`!
+        let is_alias: bool = !ts_has_lb(st) && lex_tok_is_ident_like(st.lex.cur.kind)
+        ts_restore(mut st, sv)
+        if is_alias { return ts_skip_type_alias(mut st) }
+        return false
+    }
+    if ts_is_ctx(st, "declare") {
+        let _ = ts_advance(mut st)
+        if st.lex.cur.kind == TOK_KW_CONST {
+            let sv: TsSave = ts_save(st)
+            let _ = ts_advance(mut st)
+            if !ts_has_lb(st) && ts_is_ctx(st, "enum") {
+                return ts_skip_enum(mut st)
+            }
+            ts_restore(mut st, sv)
+            return false
+        }
+        if ts_is_ctx(st, "type") { return ts_skip_type_alias(mut st) }
+        if ts_is_ctx(st, "interface") { return ts_skip_interface(mut st) }
+        if ts_is_ctx(st, "global") {
+            let _ = ts_advance(mut st)
+            return ts_skip_type_only_ns_body(mut st, true)
+        }
+        if ts_is_ctx(st, "namespace") || ts_is_ctx(st, "module") {
+            return ts_skip_type_only_nested_ns(mut st, true)
+        }
+        return false
+    }
+    if ts_is_ctx(st, "namespace") || ts_is_ctx(st, "module") {
+        return ts_skip_type_only_nested_ns(mut st, ambient)
+    }
+    let _ = exported
+    false
+}
+
+priv fn ts_skip_type_only_nested_ns(mut st: TsStripper, ambient: bool) -> bool {
+    let _ = ts_advance(mut st) // `namespace` or `module`
+    if st.lex.cur.kind == TOK_STR {
+        if !ambient { return false }
+        let _ = ts_advance(mut st)
+        if st.lex.cur.kind != TOK_LBRACE { return false }
+        return ts_skip_type_only_ns_body(mut st, true)
+    }
+    if !ts_skip_qualified_name(mut st) { return false }
+    if st.lex.cur.kind != TOK_LBRACE { return false }
+    ts_skip_type_only_ns_body(mut st, ambient)
+}
+
+// ---------------------------------------------------------------------------
+// Parameter list & Class stripping
+// ---------------------------------------------------------------------------
+
+/// Strips a function/method/arrow parameter list `( ... )`, erasing `this: T`, `?`, and `: Type`.
+/// When `is_ctor` is true, erases parameter-property modifiers (`public`/`private`/`protected`/`readonly`/`override`
+/// so the underlying parameter remains parseable without changing line or column offsets.
+priv fn ts_strip_params(mut st: TsStripper, is_ctor: bool) -> bool {
+    if st.lex.cur.kind != TOK_LPAREN { return false }
+    let _ = ts_advance(mut st)
+    let first: bool = true
+    while st.lex.cur.kind != TOK_RPAREN && st.lex.cur.kind != TOK_EOF && !st.failed {
+        if ts_is_at_decorator(st) {
+            ts_unsupported(mut st, "Decorators are not supported.", st.lex.cur.start)
+            return false
+        }
+        // Check `this: Type` parameter (only valid as first parameter)
+        if first && st.lex.cur.kind == TOK_KW_THIS {
+            let t_start: u32 = st.lex.cur.start
+            let _ = ts_advance(mut st)
+            if st.lex.cur.kind == TOK_COLON {
+                let _ = ts_advance(mut st)
+                if !ts_skip_type(mut st) {
+                    ts_parse_err(mut st, "Invalid type annotation on 'this' parameter", t_start)
+                    return false
+                }
+            }
+            let t_end: u32 = st.prev_end
+            if st.lex.cur.kind == TOK_COMMA {
+                let c_tok: Token = ts_advance(mut st)
+                ts_erase(mut st, t_start, c_tok.end)
+            } else {
+                ts_erase(mut st, t_start, t_end)
+            }
+            first = false
+            continue
+        }
+        first = false
+        // Erase constructor parameter-property modifiers (`public`/`private`/`protected`/`readonly`/`override`)
+        if is_ctor && (ts_is_ctx(st, "public") || ts_is_ctx(st, "private") || ts_is_ctx(st, "protected")
+            || ts_is_ctx(st, "readonly") || ts_is_ctx(st, "override")) {
+            let mpos: u32 = st.lex.cur.start
+            let _ = ts_advance(mut st)
+            ts_erase(mut st, mpos, st.prev_end)
+            continue
+        }
+        if st.lex.cur.kind == TOK_ELLIPSIS {
+            let _ = ts_advance(mut st)
+        }
+        // Parameter binding pattern
+        if st.lex.cur.kind == TOK_LBRACE {
+            ts_strip_binding_obj(mut st)
+        } else if st.lex.cur.kind == TOK_LBRACKET {
+            ts_strip_binding_arr(mut st)
+        } else if lex_tok_is_ident_like(st.lex.cur.kind) {
+            let _ = ts_advance(mut st)
+        } else {
+            return false
+        }
+        if st.failed { return false }
+        // Optional `?`
+        if st.lex.cur.kind == TOK_QUESTION {
+            let q: Token = ts_advance(mut st)
+            ts_erase(mut st, q.start, q.end)
+        }
+        // Type annotation `: Type`
+        if st.lex.cur.kind == TOK_COLON {
+            let c_start: u32 = st.lex.cur.start
+            let _ = ts_advance(mut st)
+            if !ts_skip_type(mut st) {
+                ts_parse_err(mut st, "Invalid parameter type annotation", c_start)
+                return false
+            }
+            ts_erase(mut st, c_start, st.prev_end)
+        }
+        // Default value `= expr`
+        if st.lex.cur.kind == TOK_EQ {
+            let _ = ts_advance(mut st)
+            let _ = ts_strip_expr(mut st, true, false)
+        }
+        if st.lex.cur.kind == TOK_COMMA {
+            let _ = ts_advance(mut st)
+            continue
+        }
+        break
+    }
+    if st.lex.cur.kind == TOK_RPAREN {
+        let _ = ts_advance(mut st)
+        return true
+    }
+    false
+}
+
+priv fn ts_strip_binding_obj(mut st: TsStripper) {
+    let _ = ts_advance(mut st) // `{`
+    while st.lex.cur.kind != TOK_RBRACE && st.lex.cur.kind != TOK_EOF && !st.failed {
+        if st.lex.cur.kind == TOK_ELLIPSIS {
+            let _ = ts_advance(mut st)
+            if lex_tok_is_ident_like(st.lex.cur.kind) { let _ = ts_advance(mut st) }
+        } else {
+            if st.lex.cur.kind == TOK_LBRACKET {
+                let _ = ts_advance(mut st)
+                let _ = ts_strip_expr(mut st, false, false)
+                if st.lex.cur.kind == TOK_RBRACKET { let _ = ts_advance(mut st) }
+            } else {
+                let _ = ts_advance(mut st)
+            }
+            if st.lex.cur.kind == TOK_COLON {
+                let _ = ts_advance(mut st)
+                if st.lex.cur.kind == TOK_LBRACE {
+                    ts_strip_binding_obj(mut st)
+                } else if st.lex.cur.kind == TOK_LBRACKET {
+                    ts_strip_binding_arr(mut st)
+                } else if lex_tok_is_ident_like(st.lex.cur.kind) {
+                    let _ = ts_advance(mut st)
+                }
+            }
+            if st.lex.cur.kind == TOK_EQ {
+                let _ = ts_advance(mut st)
+                let _ = ts_strip_expr(mut st, true, false)
+            }
+        }
+        if st.lex.cur.kind == TOK_COMMA { let _ = ts_advance(mut st) } else { break }
+    }
+    if st.lex.cur.kind == TOK_RBRACE { let _ = ts_advance(mut st) }
+}
+
+priv fn ts_strip_binding_arr(mut st: TsStripper) {
+    let _ = ts_advance(mut st) // `[`
+    while st.lex.cur.kind != TOK_RBRACKET && st.lex.cur.kind != TOK_EOF && !st.failed {
+        if st.lex.cur.kind == TOK_COMMA {
+            let _ = ts_advance(mut st)
+            continue
+        }
+        if st.lex.cur.kind == TOK_ELLIPSIS { let _ = ts_advance(mut st) }
+        if st.lex.cur.kind == TOK_LBRACE {
+            ts_strip_binding_obj(mut st)
+        } else if st.lex.cur.kind == TOK_LBRACKET {
+            ts_strip_binding_arr(mut st)
+        } else if lex_tok_is_ident_like(st.lex.cur.kind) {
+            let _ = ts_advance(mut st)
+        } else {
+            break
+        }
+        if st.lex.cur.kind == TOK_EQ {
+            let _ = ts_advance(mut st)
+            let _ = ts_strip_expr(mut st, true, false)
+        }
+        if st.lex.cur.kind == TOK_COMMA { let _ = ts_advance(mut st) } else { break }
+    }
+    if st.lex.cur.kind == TOK_RBRACKET { let _ = ts_advance(mut st) }
+}
+
+priv fn ts_is_class_modifier_word(w: str) -> bool {
+    w == "public" || w == "private" || w == "protected" || w == "readonly"
+        || w == "override" || w == "abstract" || w == "declare" || w == "static"
+}
+
+priv fn ts_is_class_member_start(k: u8) -> bool {
+    lex_tok_is_ident_like(k) || k == TOK_LBRACKET || k == TOK_STAR || k == TOK_STR || k == TOK_NUM || k == TOK_BIGINT
+}
+
+/// Strips a class declaration or expression starting at `class`.
+priv fn ts_strip_class(mut st: TsStripper) {
+    let _ = ts_advance(mut st) // `class`
+    if lex_tok_is_ident_like(st.lex.cur.kind) && st.lex.cur.kind != TOK_KW_EXTENDS && !ts_is_ctx(st, "implements") {
+        let _ = ts_advance(mut st)
+    }
+    if ts_is_lt(st) {
+        let tp_start: u32 = st.lex.cur.start
+        if ts_skip_type_params(mut st) {
+            ts_erase(mut st, tp_start, st.prev_end)
+        }
+    }
+    if st.lex.cur.kind == TOK_KW_EXTENDS {
+        let _ = ts_advance(mut st)
+        // Heritage expression (stop before `{` or `implements`)
+        let _ = ts_strip_expr(mut st, false, true)
+    }
+    if ts_is_ctx(st, "implements") {
+        let imp_start: u32 = st.lex.cur.start
+        let _ = ts_advance(mut st)
+        loop {
+            if !ts_skip_qualified_name(mut st) { break }
+            if ts_is_lt(st) { let _ = ts_skip_type_args(mut st, true) }
+            if st.lex.cur.kind == TOK_COMMA { let _ = ts_advance(mut st); continue }
+            break
+        }
+        ts_erase(mut st, imp_start, st.prev_end)
+    }
+    if st.lex.cur.kind != TOK_LBRACE { return }
+    let _ = ts_advance(mut st) // `{`
+    while st.lex.cur.kind != TOK_RBRACE && st.lex.cur.kind != TOK_EOF && !st.failed {
+        if st.lex.cur.kind == TOK_SEMI {
+            let _ = ts_advance(mut st)
+            continue
+        }
+        if ts_is_at_decorator(st) {
+            ts_unsupported(mut st, "Decorators are not supported.", st.lex.cur.start)
+            return
+        }
+        let mem_start: u32 = st.lex.cur.start
+        let is_static: bool = false
+        let is_erased_member: bool = false
+        // `#407` class modifiers: `public`/`private`/`protected`/`readonly`/`abstract`/`declare`/`override`
+        // disallow a line break before the following token (so `public\nx = 1` is a field named `public`).
+        // `static` allows a line break, except a second `static` after `static` is a field name!
+        while st.lex.cur.kind == TOK_IDENT && !ts_tok_has_esc(st) && ts_is_class_modifier_word(st.lex.cur.str_val) {
+            let word: str = st.lex.cur.str_val.clone()
+            if word == "static" && is_static { break }
+            let sv: TsSave = ts_save(st)
+            let mod_tok: Token = ts_advance(mut st)
+            // Static initialization block `static { ... }`
+            if word == "static" && st.lex.cur.kind == TOK_LBRACE {
+                ts_strip_block(mut st)
+                is_erased_member = true // handled
+                mem_start = st.prev_end
+                break
+            }
+            let disallow_nl: bool = word != "static"
+            if (disallow_nl && ts_has_lb(st)) || !ts_is_class_member_start(st.lex.cur.kind) {
+                ts_restore(mut st, sv)
+                break
+            }
+            // Also if followed by `=`, `:`, `(`, `;`, `}`, `?`, `!`, `<` it is a field/method name, NOT a modifier
+            // (Note: `ts_is_class_member_start` already excludes `=`, `:`, `(`, `;`, `}`, `?`, `!`, `<`!).
+            if word == "static" {
+                is_static = true
+            } else {
+                if word == "abstract" || word == "declare" {
+                    is_erased_member = true
+                }
+                ts_erase(mut st, mod_tok.start, mod_tok.end)
+            }
+        }
+        if is_erased_member && mem_start == st.prev_end { continue } // static block already processed
+        // Index signature `[k: string]: T;`
+        if st.lex.cur.kind == TOK_LBRACKET {
+            let sv_idx: TsSave = ts_save(st)
+            let _ = ts_advance(mut st)
+            if lex_tok_is_ident_like(st.lex.cur.kind) {
+                let _ = ts_advance(mut st)
+                if st.lex.cur.kind == TOK_COLON {
+                    ts_restore(mut st, sv_idx)
+                    let _ = ts_skip_balanced(mut st, TOK_LBRACKET)
+                    if st.lex.cur.kind == TOK_COLON {
+                        let _ = ts_advance(mut st)
+                        let _ = ts_skip_type(mut st)
+                    }
+                    ts_eat_semi_opt(mut st)
+                    ts_erase(mut st, mem_start, st.prev_end)
+                    continue
+                }
+            }
+            ts_restore(mut st, sv_idx)
+        }
+        // Optional `async`, `get`, `set`, `*`
+        let is_ctor: bool = false
+        if (ts_is_ctx(st, "async") || ts_is_ctx(st, "get") || ts_is_ctx(st, "set")) {
+            let sv_m: TsSave = ts_save(st)
+            let _ = ts_advance(mut st)
+            if ts_has_lb(st) || !ts_is_class_member_start(st.lex.cur.kind) {
+                ts_restore(mut st, sv_m)
+            }
+        }
+        if st.lex.cur.kind == TOK_STAR {
+            let _ = ts_advance(mut st)
+        }
+        // Member key
+        if st.lex.cur.kind == TOK_LBRACKET {
+            let _ = ts_advance(mut st)
+            let _ = ts_strip_expr(mut st, false, false)
+            if st.lex.cur.kind == TOK_RBRACKET { let _ = ts_advance(mut st) }
+        } else if lex_tok_is_ident_like(st.lex.cur.kind) || st.lex.cur.kind == TOK_STR || st.lex.cur.kind == TOK_NUM || st.lex.cur.kind == TOK_BIGINT {
+            if !is_static && st.lex.cur.kind == TOK_IDENT && st.lex.cur.str_val == "constructor" {
+                is_ctor = true
+            }
+            let _ = ts_advance(mut st)
+        } else {
+            // Skip unknown token to avoid infinite loop
+            let _ = ts_advance(mut st)
+            continue
+        }
+        // Optional `?` or definite `!`
+        if st.lex.cur.kind == TOK_QUESTION || st.lex.cur.kind == TOK_BANG {
+            let q: Token = ts_advance(mut st)
+            ts_erase(mut st, q.start, q.end)
+        }
+        // Method type params `<T>`
+        if ts_is_lt(st) {
+            let tp_s: u32 = st.lex.cur.start
+            if ts_skip_type_params(mut st) {
+                ts_erase(mut st, tp_s, st.prev_end)
+            }
+        }
+        // Method / constructor
+        if st.lex.cur.kind == TOK_LPAREN {
+            if !ts_strip_params(mut st, is_ctor) { return }
+            if st.lex.cur.kind == TOK_COLON {
+                let rt_s: u32 = st.lex.cur.start
+                let _ = ts_advance(mut st)
+                if !ts_skip_type_or_predicate(mut st) {
+                    ts_parse_err(mut st, "Invalid return type annotation", rt_s)
+                    return
+                }
+                ts_erase(mut st, rt_s, st.prev_end)
+            }
+            if st.lex.cur.kind == TOK_LBRACE && !is_erased_member {
+                ts_strip_block(mut st)
+            } else {
+                // Body-less overload / abstract method signature: erase whole member!
+                ts_eat_semi_opt(mut st)
+                ts_erase(mut st, mem_start, st.prev_end)
+            }
+            continue
+        }
+        // Class field: optional `: Type` and optional `= init`
+        if st.lex.cur.kind == TOK_COLON {
+            let ta_s: u32 = st.lex.cur.start
+            let _ = ts_advance(mut st)
+            if !ts_skip_type(mut st) {
+                ts_parse_err(mut st, "Invalid field type annotation", ta_s)
+                return
+            }
+            ts_erase(mut st, ta_s, st.prev_end)
+        }
+        if st.lex.cur.kind == TOK_EQ {
+            let _ = ts_advance(mut st)
+            let _ = ts_strip_expr(mut st, false, false)
+        }
+        ts_eat_semi_opt(mut st)
+        if is_erased_member {
+            ts_erase(mut st, mem_start, st.prev_end)
+        }
+    }
+    if st.lex.cur.kind == TOK_RBRACE { let _ = ts_advance(mut st) }
+}
+
+// ---------------------------------------------------------------------------
+// Statement & Block stripping
+// ---------------------------------------------------------------------------
+
+priv fn ts_strip_block(mut st: TsStripper) {
+    if st.lex.cur.kind != TOK_LBRACE { return }
+    if !ts_enter_depth(mut st) { return }
+    let _ = ts_advance(mut st) // `{`
+    while st.lex.cur.kind != TOK_RBRACE && st.lex.cur.kind != TOK_EOF && !st.failed {
+        let before: u32 = st.lex.cur.start
+        ts_strip_stmt(mut st, false)
+        if !st.failed && st.lex.cur.start == before && st.lex.cur.kind != TOK_EOF && st.lex.cur.kind != TOK_RBRACE {
+            let _ = ts_advance(mut st)
+        }
+    }
+    if st.lex.cur.kind == TOK_RBRACE { let _ = ts_advance(mut st) }
+    ts_leave_depth(mut st)
+}
+
+/// Strips `[async] function [*] [name] [<T>](...) [: Ret] { ... }` or erases overload signature.
+priv fn ts_strip_function(mut st: TsStripper, stmt_start: u32, is_stmt: bool) {
+    if ts_is_ctx(st, "async") { let _ = ts_advance(mut st) }
+    if st.lex.cur.kind != TOK_KW_FUNCTION { return }
+    let _ = ts_advance(mut st) // `function`
+    if st.lex.cur.kind == TOK_STAR { let _ = ts_advance(mut st) }
+    if lex_tok_is_ident_like(st.lex.cur.kind) { let _ = ts_advance(mut st) }
+    if ts_is_lt(st) {
+        let tp_s: u32 = st.lex.cur.start
+        if ts_skip_type_params(mut st) {
+            ts_erase(mut st, tp_s, st.prev_end)
+        }
+    }
+    if st.lex.cur.kind == TOK_LPAREN {
+        if !ts_strip_params(mut st, false) { return }
+    }
+    if st.lex.cur.kind == TOK_COLON {
+        let rt_s: u32 = st.lex.cur.start
+        let _ = ts_advance(mut st)
+        if !ts_skip_type_or_predicate(mut st) {
+            ts_parse_err(mut st, "Invalid return type annotation", rt_s)
+            return
+        }
+        ts_erase(mut st, rt_s, st.prev_end)
+    }
+    if st.lex.cur.kind == TOK_LBRACE {
+        ts_strip_block(mut st)
+    } else if is_stmt {
+        // Function overload signature (no `{`): erase entire signature + optional `;`!
+        ts_eat_semi_opt(mut st)
+        ts_erase(mut st, stmt_start, st.prev_end)
+    }
+}
+
+/// Strips named specifiers `{ type A, B, type C as D }`: erases type-only specifiers and returns
+/// `true` if ALL specifiers were type-only (or empty when `any_type` was true).
+priv fn ts_strip_named_specifiers(mut st: TsStripper) -> bool {
+    if st.lex.cur.kind != TOK_LBRACE { return false }
+    let _ = ts_advance(mut st) // `{`
+    let kept: u32 = 0u32
+    let erased: u32 = 0u32
+    let last_kept_comma_s: u32 = 0u32
+    let last_kept_comma_e: u32 = 0u32
+    let has_last_comma: bool = false
+    while st.lex.cur.kind != TOK_RBRACE && st.lex.cur.kind != TOK_EOF && !st.failed {
+        let spec_s: u32 = st.lex.cur.start
+        let is_type_spec: bool = false
+        if ts_is_ctx(st, "type") {
+            let sv: TsSave = ts_save(st)
+            let _ = ts_advance(mut st)
+            if lex_tok_is_ident_like(st.lex.cur.kind) || st.lex.cur.kind == TOK_STR {
+                if ts_is_ctx(st, "as") {
+                    let sv2: TsSave = ts_save(st)
+                    let _ = ts_advance(mut st)
+                    if ts_is_ctx(st, "as") {
+                        // `type as as X` -> type-only
+                        is_type_spec = true
+                    } else {
+                        // `type as X` -> value named `type` aliased to `X`!
+                        is_type_spec = false
+                    }
+                    ts_restore(mut st, sv2)
+                } else {
+                    is_type_spec = true
+                }
+            }
+            if !is_type_spec { ts_restore(mut st, sv) }
+        }
+        // Specifier name [as alias]
+        if lex_tok_is_ident_like(st.lex.cur.kind) || st.lex.cur.kind == TOK_STR {
+            let _ = ts_advance(mut st)
+        }
+        if ts_is_ctx(st, "as") {
+            let _ = ts_advance(mut st)
+            if lex_tok_is_ident_like(st.lex.cur.kind) || st.lex.cur.kind == TOK_STR {
+                let _ = ts_advance(mut st)
+            }
+        }
+        let spec_e: u32 = st.prev_end
+        let comma_s: u32 = 0u32
+        let comma_e: u32 = 0u32
+        let had_comma: bool = false
+        if st.lex.cur.kind == TOK_COMMA {
+            let ct: Token = ts_advance(mut st)
+            comma_s = ct.start
+            comma_e = ct.end
+            had_comma = true
+        }
+        if st.lex.cur.start == spec_s {
+            return false
+        }
+        if is_type_spec {
+            erased = erased + 1u32
+            if had_comma {
+                ts_erase(mut st, spec_s, comma_e)
+            } else {
+                ts_erase(mut st, spec_s, spec_e)
+                if has_last_comma {
+                    ts_erase(mut st, last_kept_comma_s, last_kept_comma_e)
+                }
+            }
+        } else {
+            kept = kept + 1u32
+            has_last_comma = had_comma
+            last_kept_comma_s = comma_s
+            last_kept_comma_e = comma_e
+        }
+    }
+    if st.lex.cur.kind == TOK_RBRACE { let _ = ts_advance(mut st) }
+    erased > 0u32 && kept == 0u32
+}
+
+priv fn ts_strip_import(mut st: TsStripper, stmt_start: u32) {
+    let _ = ts_advance(mut st) // `import`
+    // Dynamic `import(...)` expression statement
+    if st.lex.cur.kind == TOK_LPAREN || st.lex.cur.kind == TOK_DOT {
+        let _ = ts_strip_expr_tail(mut st, stmt_start, false, false, false)
+        ts_eat_semi_opt(mut st)
+        return
+    }
+    // `import type ...`
+    if ts_is_ctx(st, "type") {
+        let sv: TsSave = ts_save(st)
+        let _ = ts_advance(mut st)
+        // Check `import type = ...` -> unsupported `import =`
+        if st.lex.cur.kind == TOK_EQ {
+            ts_unsupported(mut st, "TypeScript import = is not supported.", stmt_start)
+            return
+        }
+        let is_import_type: bool = st.lex.cur.kind == TOK_LBRACE || st.lex.cur.kind == TOK_STAR
+            || (lex_tok_is_ident_like(st.lex.cur.kind) && !ts_is_ctx(st, "from"))
+        if is_import_type {
+            // Check `import type X = ...`
+            if lex_tok_is_ident_like(st.lex.cur.kind) {
+                let sv2: TsSave = ts_save(st)
+                let _ = ts_advance(mut st)
+                if st.lex.cur.kind == TOK_EQ {
+                    ts_unsupported(mut st, "TypeScript import = is not supported.", stmt_start)
+                    return
+                }
+                ts_restore(mut st, sv2)
+            }
+            while st.lex.cur.kind != TOK_EOF && st.lex.cur.kind != TOK_SEMI && st.lex.cur.kind != TOK_RBRACE {
+                if st.lex.cur.kind == TOK_LBRACE {
+                    let _ = ts_skip_balanced(mut st, TOK_LBRACE)
+                    continue
+                }
+                if st.lex.cur.kind == TOK_STR {
+                    let _ = ts_advance(mut st)
+                    break
+                }
+                let _ = ts_advance(mut st)
+            }
+            if st.lex.cur.kind == TOK_KW_WITH || ts_is_ctx(st, "assert") {
+                let sv_attr: TsSave = ts_save(st)
+                let _ = ts_advance(mut st)
+                if st.lex.cur.kind == TOK_LBRACE {
+                    let _ = ts_skip_balanced(mut st, TOK_LBRACE)
+                } else {
+                    ts_restore(mut st, sv_attr)
+                }
+            }
+            ts_eat_semi_opt(mut st)
+            ts_erase(mut st, stmt_start, st.prev_end)
+            return
+        }
+        ts_restore(mut st, sv)
+    }
+    // `import X = ...` -> unsupported
+    if lex_tok_is_ident_like(st.lex.cur.kind) {
+        let sv: TsSave = ts_save(st)
+        let _ = ts_advance(mut st)
+        if st.lex.cur.kind == TOK_EQ {
+            ts_unsupported(mut st, "TypeScript import = is not supported.", stmt_start)
+            return
+        }
+        ts_restore(mut st, sv)
+    }
+    // Normal import: possibly with default binding + `{ type A, ... }`
+    let has_default: bool = false
+    let comma_before_brace: u32 = 0u32
+    if lex_tok_is_ident_like(st.lex.cur.kind) {
+        has_default = true
+        let _ = ts_advance(mut st)
+        if st.lex.cur.kind == TOK_COMMA {
+            comma_before_brace = st.lex.cur.start
+            let _ = ts_advance(mut st)
+        }
+    }
+    let all_type_named: bool = false
+    let brace_end: u32 = 0u32
+    if st.lex.cur.kind == TOK_LBRACE {
+        all_type_named = ts_strip_named_specifiers(mut st)
+        brace_end = st.prev_end
+    } else if st.lex.cur.kind == TOK_STAR {
+        let _ = ts_advance(mut st)
+        if ts_is_ctx(st, "as") { let _ = ts_advance(mut st) }
+        if lex_tok_is_ident_like(st.lex.cur.kind) { let _ = ts_advance(mut st) }
+    }
+    if ts_is_ctx(st, "from") { let _ = ts_advance(mut st) }
+    if st.lex.cur.kind == TOK_STR { let _ = ts_advance(mut st) }
+    if st.lex.cur.kind == TOK_KW_WITH || ts_is_ctx(st, "assert") {
+        let sv_attr: TsSave = ts_save(st)
+        let _ = ts_advance(mut st)
+        if st.lex.cur.kind == TOK_LBRACE {
+            let _ = ts_skip_balanced(mut st, TOK_LBRACE)
+        } else {
+            ts_restore(mut st, sv_attr)
+        }
+    }
+    ts_eat_semi_opt(mut st)
+    if all_type_named {
+        if has_default {
+            ts_erase(mut st, comma_before_brace, brace_end)
+        } else {
+            ts_erase(mut st, stmt_start, st.prev_end)
+        }
+    }
+}
+
+priv fn ts_strip_export(mut st: TsStripper, stmt_start: u32, top_level: bool) {
+    let _ = ts_advance(mut st) // `export`
+    if st.lex.cur.kind == TOK_EQ {
+        ts_unsupported(mut st, "TypeScript export = is not supported.", stmt_start)
+        return
+    }
+    if ts_is_at_decorator(st) {
+        ts_unsupported(mut st, "Decorators are not supported.", st.lex.cur.start)
+        return
+    }
+    // `#407`: `export import A = ...` / `export import type A = ...` -> UnsupportedSyntax!
+    if st.lex.cur.kind == TOK_KW_IMPORT {
+        let sv: TsSave = ts_save(st)
+        let _ = ts_advance(mut st)
+        if lex_tok_is_ident_like(st.lex.cur.kind) {
+            let maybe_type: bool = ts_is_ctx(st, "type")
+            let _ = ts_advance(mut st)
+            if st.lex.cur.kind == TOK_EQ {
+                ts_unsupported(mut st, "TypeScript import = is not supported.", stmt_start)
+                return
+            }
+            if maybe_type && lex_tok_is_ident_like(st.lex.cur.kind) {
+                let _ = ts_advance(mut st)
+                if st.lex.cur.kind == TOK_EQ {
+                    ts_unsupported(mut st, "TypeScript import = is not supported.", stmt_start)
+                    return
+                }
+            }
+        }
+        ts_restore(mut st, sv)
+    }
+    // `#407`: `export default interface Name ...`
+    if st.lex.cur.kind == TOK_KW_DEFAULT {
+        let sv: TsSave = ts_save(st)
+        let _ = ts_advance(mut st) // `default`
+        if ts_is_ctx(st, "interface") {
+            let sv_if: TsSave = ts_save(st)
+            let _ = ts_advance(mut st) // `interface`
+            if st.lex.cur.kind == TOK_LBRACE {
+                // `export default interface { x: number }` -> ParseError (`#407`)!
+                ts_parse_err(mut st, "Unexpected token", st.lex.cur.start)
+                return
+            }
+            if lex_tok_is_ident_like(st.lex.cur.kind) {
+                if !top_level {
+                    ts_parse_err(mut st, "'import' and 'export' may only appear at the top level", stmt_start)
+                    return
+                }
+                ts_restore(mut st, sv_if)
+                if !ts_skip_interface(mut st) {
+                    ts_parse_err(mut st, "Invalid interface declaration", stmt_start)
+                    return
+                }
+                ts_erase(mut st, stmt_start, st.prev_end)
+                return
+            }
+            // Otherwise fall through (e.g. `const interface = 1; export default\ninterface` -> ParseError by JS parser)
+            ts_restore(mut st, sv)
+        } else if ts_is_ctx(st, "abstract") {
+            let abs_tok: Token = ts_advance(mut st)
+            if !ts_has_lb(st) && st.lex.cur.kind == TOK_KW_CLASS {
+                ts_erase(mut st, abs_tok.start, abs_tok.end)
+                ts_strip_class(mut st)
+                return
+            }
+            ts_restore(mut st, sv)
+        } else if st.lex.cur.kind == TOK_KW_CLASS {
+            ts_strip_class(mut st)
+            return
+        } else if st.lex.cur.kind == TOK_KW_FUNCTION || ts_is_ctx(st, "async") {
+            ts_strip_function(mut st, stmt_start, true)
+            return
+        } else {
+            let _ = ts_strip_expr(mut st, false, false)
+            ts_eat_semi_opt(mut st)
+            return
+        }
+    }
+    if ts_is_ctx(st, "enum") {
+        ts_unsupported(mut st, "TypeScript enums are not supported.", st.lex.cur.start)
+        return
+    }
+    if st.lex.cur.kind == TOK_KW_CONST {
+        let sv: TsSave = ts_save(st)
+        let _ = ts_advance(mut st)
+        if !ts_has_lb(st) && ts_is_ctx(st, "enum") {
+            ts_unsupported(mut st, "TypeScript enums are not supported.", sv.lex_cur.start)
+            return
+        }
+        ts_restore(mut st, sv)
+    }
+    if ts_is_ctx(st, "declare") {
+        let _ = ts_advance(mut st)
+        if !ts_skip_ambient_stmt(mut st) {
+            ts_parse_err(mut st, "Invalid declare statement", stmt_start)
+            return
+        }
+        ts_erase(mut st, stmt_start, st.prev_end)
+        return
+    }
+    if ts_is_ctx(st, "interface") {
+        if !ts_skip_interface(mut st) {
+            ts_parse_err(mut st, "Invalid interface declaration", stmt_start)
+            return
+        }
+        ts_erase(mut st, stmt_start, st.prev_end)
+        return
+    }
+    if ts_is_ctx(st, "type") {
+        let sv: TsSave = ts_save(st)
+        let _ = ts_advance(mut st)
+        if st.lex.cur.kind == TOK_LBRACE || st.lex.cur.kind == TOK_STAR {
+            if st.lex.cur.kind == TOK_LBRACE {
+                let _ = ts_skip_balanced(mut st, TOK_LBRACE)
+            } else {
+                let _ = ts_advance(mut st)
+                if ts_is_ctx(st, "as") {
+                    let _ = ts_advance(mut st)
+                    if lex_tok_is_ident_like(st.lex.cur.kind) { let _ = ts_advance(mut st) }
+                }
+            }
+            if ts_is_ctx(st, "from") {
+                let _ = ts_advance(mut st)
+                if st.lex.cur.kind == TOK_STR { let _ = ts_advance(mut st) }
+            }
+            if st.lex.cur.kind == TOK_KW_WITH || ts_is_ctx(st, "assert") {
+                let sv_attr: TsSave = ts_save(st)
+                let _ = ts_advance(mut st)
+                if st.lex.cur.kind == TOK_LBRACE {
+                    let _ = ts_skip_balanced(mut st, TOK_LBRACE)
+                } else {
+                    ts_restore(mut st, sv_attr)
+                }
+            }
+            ts_eat_semi_opt(mut st)
+            ts_erase(mut st, stmt_start, st.prev_end)
+            return
+        }
+        ts_restore(mut st, sv)
+        if !ts_skip_type_alias(mut st) {
+            ts_parse_err(mut st, "Invalid type alias declaration", stmt_start)
+            return
+        }
+        ts_erase(mut st, stmt_start, st.prev_end)
+        return
+    }
+    if ts_is_ctx(st, "as") {
+        let sv: TsSave = ts_save(st)
+        let _ = ts_advance(mut st)
+        if ts_is_ctx(st, "namespace") {
+            let _ = ts_advance(mut st)
+            if lex_tok_is_ident_like(st.lex.cur.kind) { let _ = ts_advance(mut st) }
+            ts_eat_semi_opt(mut st)
+            ts_erase(mut st, stmt_start, st.prev_end)
+            return
+        }
+        ts_restore(mut st, sv)
+    }
+    if ts_is_ctx(st, "namespace") || ts_is_ctx(st, "module") {
+        ts_strip_namespace(mut st, stmt_start)
+        return
+    }
+    if st.lex.cur.kind == TOK_LBRACE {
+        let all_type: bool = ts_strip_named_specifiers(mut st)
+        if ts_is_ctx(st, "from") {
+            let _ = ts_advance(mut st)
+            if st.lex.cur.kind == TOK_STR { let _ = ts_advance(mut st) }
+        }
+        if st.lex.cur.kind == TOK_KW_WITH || ts_is_ctx(st, "assert") {
+            let sv_attr: TsSave = ts_save(st)
+            let _ = ts_advance(mut st)
+            if st.lex.cur.kind == TOK_LBRACE {
+                let _ = ts_skip_balanced(mut st, TOK_LBRACE)
+            } else {
+                ts_restore(mut st, sv_attr)
+            }
+        }
+        ts_eat_semi_opt(mut st)
+        if all_type {
+            ts_erase(mut st, stmt_start, st.prev_end)
+        }
+        return
+    }
+    if ts_is_ctx(st, "abstract") {
+        let abs_tok: Token = ts_advance(mut st)
+        if !ts_has_lb(st) && st.lex.cur.kind == TOK_KW_CLASS {
+            ts_erase(mut st, abs_tok.start, abs_tok.end)
+            ts_strip_class(mut st)
+            return
+        }
+    }
+    if st.lex.cur.kind == TOK_KW_CLASS {
+        ts_strip_class(mut st)
+        return
+    }
+    if st.lex.cur.kind == TOK_KW_FUNCTION || ts_is_ctx(st, "async") {
+        ts_strip_function(mut st, stmt_start, true)
+        return
+    }
+    if st.lex.cur.kind == TOK_KW_VAR || st.lex.cur.kind == TOK_KW_LET || st.lex.cur.kind == TOK_KW_CONST {
+        ts_strip_var_decl(mut st)
+        return
+    }
+    // `export * [as ns] from "..."`
+    while st.lex.cur.kind != TOK_EOF && st.lex.cur.kind != TOK_SEMI && !ts_can_insert_semi(st) {
+        if st.lex.cur.kind == TOK_KW_WITH || ts_is_ctx(st, "assert") {
+            let sv_attr: TsSave = ts_save(st)
+            let _ = ts_advance(mut st)
+            if st.lex.cur.kind == TOK_LBRACE {
+                let _ = ts_skip_balanced(mut st, TOK_LBRACE)
+                continue
+            }
+            ts_restore(mut st, sv_attr)
+        }
+        let _ = ts_advance(mut st)
+    }
+    ts_eat_semi_opt(mut st)
+}
+
+priv fn ts_strip_namespace(mut st: TsStripper, stmt_start: u32) {
+    let _ = ts_advance(mut st) // `namespace` or `module`
+    if st.lex.cur.kind == TOK_STR {
+        // Non-ambient `module "m" {}` -> UnsupportedSyntax (`#407`)!
+        ts_unsupported(mut st, "TypeScript namespaces with runtime code are not supported.", stmt_start)
+        return
+    }
+    if !ts_skip_qualified_name(mut st) || st.lex.cur.kind != TOK_LBRACE {
+        ts_parse_err(mut st, "Invalid namespace declaration", stmt_start)
+        return
+    }
+    if !ts_skip_type_only_ns_body(mut st, false) {
+        ts_unsupported(mut st, "TypeScript namespaces with runtime code are not supported.", stmt_start)
+        return
+    }
+    ts_erase(mut st, stmt_start, st.prev_end)
+}
+
+priv fn ts_strip_var_decl(mut st: TsStripper) {
+    let _ = ts_advance(mut st) // `var` / `let` / `const`
+    loop {
+        if st.lex.cur.kind == TOK_LBRACE {
+            ts_strip_binding_obj(mut st)
+        } else if st.lex.cur.kind == TOK_LBRACKET {
+            ts_strip_binding_arr(mut st)
+        } else if lex_tok_is_ident_like(st.lex.cur.kind) {
+            let _ = ts_advance(mut st)
+        } else {
+            break
+        }
+        if st.failed { return }
+        if st.lex.cur.kind == TOK_BANG {
+            let bang: Token = ts_advance(mut st)
+            ts_erase(mut st, bang.start, bang.end)
+        }
+        if st.lex.cur.kind == TOK_COLON {
+            let ta_s: u32 = st.lex.cur.start
+            let _ = ts_advance(mut st)
+            if !ts_skip_type(mut st) {
+                ts_parse_err(mut st, "Invalid type annotation", ta_s)
+                return
+            }
+            ts_erase(mut st, ta_s, st.prev_end)
+        }
+        if st.lex.cur.kind == TOK_EQ {
+            let _ = ts_advance(mut st)
+            let _ = ts_strip_expr(mut st, true, false)
+        }
+        if st.lex.cur.kind == TOK_COMMA {
+            let _ = ts_advance(mut st)
+            continue
+        }
+        break
+    }
+    ts_eat_semi_opt(mut st)
+}
+
+priv fn ts_strip_stmt(mut st: TsStripper, top_level: bool) {
+    if st.failed || st.lex.cur.kind == TOK_EOF { return }
+    let start: u32 = st.lex.cur.start
+    let k: u8 = st.lex.cur.kind
+
+    if ts_is_at_decorator(st) {
+        ts_unsupported(mut st, "Decorators are not supported.", start)
+        return
+    }
+    if k == TOK_SEMI {
+        let _ = ts_advance(mut st)
+        return
+    }
+    if k == TOK_LBRACE {
+        ts_strip_block(mut st)
+        return
+    }
+    if k == TOK_KW_IMPORT {
+        ts_strip_import(mut st, start)
+        return
+    }
+    if k == TOK_KW_EXPORT {
+        ts_strip_export(mut st, start, top_level)
+        return
+    }
+    if k == TOK_KW_CLASS {
+        ts_strip_class(mut st)
+        return
+    }
+    if k == TOK_KW_FUNCTION {
+        ts_strip_function(mut st, start, true)
+        return
+    }
+    if k == TOK_KW_CONST {
+        let sv: TsSave = ts_save(st)
+        let _ = ts_advance(mut st)
+        if !ts_has_lb(st) && ts_is_ctx(st, "enum") {
+            ts_unsupported(mut st, "TypeScript enums are not supported.", start)
+            return
+        }
+        ts_restore(mut st, sv)
+        ts_strip_var_decl(mut st)
+        return
+    }
+    if k == TOK_KW_VAR || k == TOK_KW_LET {
+        ts_strip_var_decl(mut st)
+        return
+    }
+    if k == TOK_KW_IF || k == TOK_KW_WHILE || k == TOK_KW_WITH {
+        let _ = ts_advance(mut st)
+        if st.lex.cur.kind == TOK_LPAREN {
+            let _ = ts_advance(mut st)
+            let _ = ts_strip_expr(mut st, false, false)
+            if st.lex.cur.kind == TOK_RPAREN { let _ = ts_advance(mut st) }
+        }
+        ts_strip_stmt(mut st, false)
+        if k == TOK_KW_IF && st.lex.cur.kind == TOK_KW_ELSE {
+            let _ = ts_advance(mut st)
+            ts_strip_stmt(mut st, false)
+        }
+        return
+    }
+    if k == TOK_KW_DO {
+        let _ = ts_advance(mut st)
+        ts_strip_stmt(mut st, false)
+        if st.lex.cur.kind == TOK_KW_WHILE {
+            let _ = ts_advance(mut st)
+            if st.lex.cur.kind == TOK_LPAREN {
+                let _ = ts_advance(mut st)
+                let _ = ts_strip_expr(mut st, false, false)
+                if st.lex.cur.kind == TOK_RPAREN { let _ = ts_advance(mut st) }
+            }
+        }
+        ts_eat_semi_opt(mut st)
+        return
+    }
+    if k == TOK_KW_FOR {
+        let _ = ts_advance(mut st)
+        if st.lex.cur.kind == TOK_KW_AWAIT { let _ = ts_advance(mut st) }
+        if st.lex.cur.kind == TOK_LPAREN {
+            let _ = ts_advance(mut st)
+            if st.lex.cur.kind == TOK_KW_VAR || st.lex.cur.kind == TOK_KW_LET || st.lex.cur.kind == TOK_KW_CONST {
+                // var/let/const init (stops before `in` / `of` / `;`)
+                let _ = ts_advance(mut st)
+                loop {
+                    if st.lex.cur.kind == TOK_LBRACE { ts_strip_binding_obj(mut st) }
+                    else if st.lex.cur.kind == TOK_LBRACKET { ts_strip_binding_arr(mut st) }
+                    else if lex_tok_is_ident_like(st.lex.cur.kind) { let _ = ts_advance(mut st) }
+                    else { break }
+                    if st.lex.cur.kind == TOK_COLON {
+                        let ta_s: u32 = st.lex.cur.start
+                        let _ = ts_advance(mut st)
+                        if ts_skip_type(mut st) { ts_erase(mut st, ta_s, st.prev_end) }
+                    }
+                    if st.lex.cur.kind == TOK_EQ {
+                        let _ = ts_advance(mut st)
+                        let _ = ts_strip_expr(mut st, true, false)
+                    }
+                    if st.lex.cur.kind == TOK_COMMA { let _ = ts_advance(mut st); continue }
+                    break
+                }
+            } else if st.lex.cur.kind != TOK_SEMI {
+                let _ = ts_strip_expr(mut st, false, false)
+            }
+            if st.lex.cur.kind == TOK_KW_IN || ts_is_ctx(st, "of") {
+                let _ = ts_advance(mut st)
+                let _ = ts_strip_expr(mut st, false, false)
+            } else {
+                if st.lex.cur.kind == TOK_SEMI { let _ = ts_advance(mut st) }
+                if st.lex.cur.kind != TOK_SEMI && st.lex.cur.kind != TOK_RPAREN {
+                    let _ = ts_strip_expr(mut st, false, false)
+                }
+                if st.lex.cur.kind == TOK_SEMI { let _ = ts_advance(mut st) }
+                if st.lex.cur.kind != TOK_RPAREN {
+                    let _ = ts_strip_expr(mut st, false, false)
+                }
+            }
+            if st.lex.cur.kind == TOK_RPAREN { let _ = ts_advance(mut st) }
+        }
+        ts_strip_stmt(mut st, false)
+        return
+    }
+    if k == TOK_KW_SWITCH {
+        let _ = ts_advance(mut st)
+        if st.lex.cur.kind == TOK_LPAREN {
+            let _ = ts_advance(mut st)
+            let _ = ts_strip_expr(mut st, false, false)
+            if st.lex.cur.kind == TOK_RPAREN { let _ = ts_advance(mut st) }
+        }
+        if st.lex.cur.kind == TOK_LBRACE {
+            let _ = ts_advance(mut st)
+            while st.lex.cur.kind != TOK_RBRACE && st.lex.cur.kind != TOK_EOF && !st.failed {
+                if st.lex.cur.kind == TOK_KW_CASE {
+                    let _ = ts_advance(mut st)
+                    let _ = ts_strip_expr(mut st, false, false)
+                    if st.lex.cur.kind == TOK_COLON { let _ = ts_advance(mut st) }
+                } else if st.lex.cur.kind == TOK_KW_DEFAULT {
+                    let _ = ts_advance(mut st)
+                    if st.lex.cur.kind == TOK_COLON { let _ = ts_advance(mut st) }
+                } else {
+                    ts_strip_stmt(mut st, false)
+                }
+            }
+            if st.lex.cur.kind == TOK_RBRACE { let _ = ts_advance(mut st) }
+        }
+        return
+    }
+    if k == TOK_KW_TRY {
+        let _ = ts_advance(mut st)
+        ts_strip_block(mut st)
+        if st.lex.cur.kind == TOK_KW_CATCH {
+            let _ = ts_advance(mut st)
+            if st.lex.cur.kind == TOK_LPAREN {
+                let _ = ts_advance(mut st)
+                if st.lex.cur.kind == TOK_LBRACE { ts_strip_binding_obj(mut st) }
+                else if st.lex.cur.kind == TOK_LBRACKET { ts_strip_binding_arr(mut st) }
+                else if lex_tok_is_ident_like(st.lex.cur.kind) { let _ = ts_advance(mut st) }
+                if st.lex.cur.kind == TOK_COLON {
+                    let ta_s: u32 = st.lex.cur.start
+                    let _ = ts_advance(mut st)
+                    if ts_skip_type(mut st) { ts_erase(mut st, ta_s, st.prev_end) }
+                }
+                if st.lex.cur.kind == TOK_RPAREN { let _ = ts_advance(mut st) }
+            }
+            ts_strip_block(mut st)
+        }
+        if st.lex.cur.kind == TOK_KW_FINALLY {
+            let _ = ts_advance(mut st)
+            ts_strip_block(mut st)
+        }
+        return
+    }
+    if k == TOK_KW_RETURN || k == TOK_KW_THROW {
+        let _ = ts_advance(mut st)
+        if st.lex.cur.kind != TOK_SEMI && !ts_can_insert_semi(st) {
+            let _ = ts_strip_expr(mut st, false, false)
+        }
+        ts_eat_semi_opt(mut st)
+        return
+    }
+    if k == TOK_KW_BREAK || k == TOK_KW_CONTINUE {
+        let _ = ts_advance(mut st)
+        if !ts_has_lb(st) && st.lex.cur.kind == TOK_IDENT { let _ = ts_advance(mut st) }
+        ts_eat_semi_opt(mut st)
+        return
+    }
+    if k == TOK_KW_DEBUGGER {
+        let _ = ts_advance(mut st)
+        ts_eat_semi_opt(mut st)
+        return
+    }
+
+    // Contextual TypeScript statement starters
+    if k == TOK_IDENT && !ts_tok_has_esc(st) {
+        let w: str = st.lex.cur.str_val.clone()
+        if w == "type" {
+            let sv: TsSave = ts_save(st)
+            let _ = ts_advance(mut st)
+            if !ts_has_lb(st) && lex_tok_is_ident_like(st.lex.cur.kind) {
+                let _ = ts_advance(mut st)
+                if st.lex.cur.kind == TOK_EQ || ts_is_lt(st) {
+                    ts_restore(mut st, sv)
+                    if !ts_skip_type_alias(mut st) {
+                        ts_parse_err(mut st, "Invalid type alias declaration", start)
+                        return
+                    }
+                    ts_erase(mut st, start, st.prev_end)
+                    return
+                }
+            }
+            ts_restore(mut st, sv)
+        } else if w == "interface" {
+            let sv: TsSave = ts_save(st)
+            let _ = ts_advance(mut st)
+            if !ts_has_lb(st) && lex_tok_is_ident_like(st.lex.cur.kind) {
+                let _ = ts_advance(mut st)
+                if st.lex.cur.kind == TOK_LBRACE || ts_is_lt(st) || st.lex.cur.kind == TOK_KW_EXTENDS {
+                    ts_restore(mut st, sv)
+                    if !ts_skip_interface(mut st) {
+                        ts_parse_err(mut st, "Invalid interface declaration", start)
+                        return
+                    }
+                    ts_erase(mut st, start, st.prev_end)
+                    return
+                }
+            }
+            ts_restore(mut st, sv)
+        } else if w == "declare" {
+            let sv: TsSave = ts_save(st)
+            let _ = ts_advance(mut st)
+            if !ts_has_lb(st) && (st.lex.cur.kind == TOK_KW_VAR || st.lex.cur.kind == TOK_KW_LET
+                || st.lex.cur.kind == TOK_KW_CONST || st.lex.cur.kind == TOK_KW_FUNCTION
+                || st.lex.cur.kind == TOK_KW_CLASS || ts_is_ctx(st, "async")
+                || ts_is_ctx(st, "abstract") || ts_is_ctx(st, "type")
+                || ts_is_ctx(st, "interface") || ts_is_ctx(st, "enum")
+                || ts_is_ctx(st, "namespace") || ts_is_ctx(st, "module")
+                || ts_is_ctx(st, "global")) {
+                if !ts_skip_ambient_stmt(mut st) {
+                    ts_parse_err(mut st, "Invalid declare statement", start)
+                    return
+                }
+                ts_erase(mut st, start, st.prev_end)
+                return
+            }
+            ts_restore(mut st, sv)
+        } else if w == "enum" {
+            let sv: TsSave = ts_save(st)
+            let _ = ts_advance(mut st)
+            if !ts_has_lb(st) && lex_tok_is_ident_like(st.lex.cur.kind) {
+                ts_unsupported(mut st, "TypeScript enums are not supported.", start)
+                return
+            }
+            ts_restore(mut st, sv)
+        } else if w == "namespace" || w == "module" {
+            let sv: TsSave = ts_save(st)
+            let _ = ts_advance(mut st)
+            if !ts_has_lb(st) && (lex_tok_is_ident_like(st.lex.cur.kind) || st.lex.cur.kind == TOK_STR) {
+                let is_ns: bool = false
+                if st.lex.cur.kind == TOK_STR {
+                    let _ = ts_advance(mut st)
+                    is_ns = st.lex.cur.kind == TOK_LBRACE
+                } else {
+                    if ts_skip_qualified_name(mut st) && st.lex.cur.kind == TOK_LBRACE {
+                        is_ns = true
+                    }
+                }
+                ts_restore(mut st, sv)
+                if is_ns {
+                    ts_strip_namespace(mut st, start)
+                    return
+                }
+            } else {
+                ts_restore(mut st, sv)
+            }
+        } else if w == "abstract" {
+            let sv: TsSave = ts_save(st)
+            let abs_tok: Token = ts_advance(mut st)
+            if !ts_has_lb(st) && st.lex.cur.kind == TOK_KW_CLASS {
+                ts_erase(mut st, abs_tok.start, abs_tok.end)
+                ts_strip_class(mut st)
+                return
+            }
+            ts_restore(mut st, sv)
+        } else if w == "async" {
+            let sv: TsSave = ts_save(st)
+            let _ = ts_advance(mut st)
+            if !ts_has_lb(st) && st.lex.cur.kind == TOK_KW_FUNCTION {
+                ts_restore(mut st, sv)
+                ts_strip_function(mut st, start, true)
+                return
+            }
+            ts_restore(mut st, sv)
+        }
+        // Labeled statement `label: stmt`
+        let sv_lbl: TsSave = ts_save(st)
+        let _ = ts_advance(mut st)
+        if st.lex.cur.kind == TOK_COLON {
+            let _ = ts_advance(mut st)
+            ts_strip_stmt(mut st, false)
+            return
+        }
+        ts_restore(mut st, sv_lbl)
+    }
+
+    // Expression statement
+    let was_str_start: bool = st.lex.cur.kind == TOK_STR
+    let wrapped: bool = ts_strip_expr(mut st, false, false)
+    if was_str_start && wrapped {
+        st.no_dirs.push(start)
+    }
+    ts_eat_semi_opt(mut st)
+}
+
+// ---------------------------------------------------------------------------
+// Expression stripping (instantiation expressions, `as`/`satisfies`/`!`, arrows)
+// ---------------------------------------------------------------------------
+
+/// `#407` exact `isInstantiationFollower` rules matching `tsc` and `src/compiler/typescript.ts`.
+priv fn ts_is_instantiation_follower(mut st: TsStripper) -> bool {
+    let k: u8 = st.lex.cur.kind
+    if k == TOK_DOT { return false }
+    if k == TOK_QDOT {
+        let sv: TsSave = ts_save(st)
+        let _ = ts_advance(mut st)
+        let ok: bool = st.lex.cur.kind == TOK_LPAREN || st.lex.cur.kind == TOK_LBRACKET || ts_is_lt(st)
+        ts_restore(mut st, sv)
+        return ok
+    }
+    if k == TOK_EOF || k == TOK_SEMI || k == TOK_COMMA || k == TOK_RPAREN || k == TOK_RBRACKET
+        || k == TOK_RBRACE || k == TOK_COLON || k == TOK_QUESTION
+        || k == TOK_EQEQ || k == TOK_EQEQEQ || k == TOK_BANGEQ || k == TOK_BANGEQEQ
+        || k == TOK_AMPAMP || k == TOK_PIPEPIPE || k == TOK_QQ
+        || k == TOK_KW_IN || k == TOK_KW_INSTANCEOF
+        || k == TOK_STAR || k == TOK_SLASH || k == TOK_PERCENT || k == TOK_STARSTAR
+        || k == TOK_AMP || k == TOK_PIPE || k == TOK_CARET
+        || k == TOK_SHL || k == TOK_LE {
+        return true
+    }
+    if ts_is_ctx(st, "as") || ts_is_ctx(st, "satisfies") { return true }
+    if !ts_can_insert_semi(st) { return false }
+    // Even after a line break, `tsc` reads these as comparison/arithmetic/shift operators.
+    if k == TOK_PLUS || k == TOK_MINUS { return false }
+    if k == TOK_LT || k == TOK_GT || k == TOK_GE { return false }
+    if k == TOK_SHR || k == TOK_USHR { return false }
+    if k == TOK_SHREQ || k == TOK_USHREQ { return false }
+    true
+}
+
+priv fn ts_is_binary_or_assign_op(k: u8) -> bool {
+    k == TOK_PLUS || k == TOK_MINUS || k == TOK_STAR || k == TOK_SLASH || k == TOK_PERCENT
+        || k == TOK_STARSTAR || k == TOK_AMP || k == TOK_PIPE || k == TOK_CARET
+        || k == TOK_AMPAMP || k == TOK_PIPEPIPE || k == TOK_QQ
+        || k == TOK_LT || k == TOK_LE || k == TOK_GT || k == TOK_GE
+        || k == TOK_SHL || k == TOK_SHR || k == TOK_USHR
+        || k == TOK_EQ || k == TOK_EQEQ || k == TOK_EQEQEQ || k == TOK_BANGEQ || k == TOK_BANGEQEQ
+        || k == TOK_PLUSEQ || k == TOK_MINUSEQ || k == TOK_STAREQ || k == TOK_SLASHEQ
+        || k == TOK_PERCENTEQ || k == TOK_STARSTAREQ || k == TOK_SHLEQ || k == TOK_SHREQ
+        || k == TOK_USHREQ || k == TOK_AMPEQ || k == TOK_PIPEEQ || k == TOK_CARETEQ
+        || k == TOK_AMPAMPEQ || k == TOK_PIPEPIPEEQ || k == TOK_QQEQ
+        || k == TOK_KW_IN || k == TOK_KW_INSTANCEOF
+}
+
+/// Strips an expression; returns `true` if the expression was unwrapped by `as`, `satisfies`, or `!`.
+priv fn ts_strip_expr(mut st: TsStripper, stop_comma: bool, stop_implements: bool) -> bool {
+    if !ts_enter_depth(mut st) { return false }
+    let start: u32 = st.lex.cur.start
+    let wrapped: bool = ts_strip_unary_or_primary(mut st, stop_implements)
+    if !st.failed {
+        let tail_wrapped: bool = ts_strip_expr_tail(mut st, start, stop_comma, stop_implements, wrapped)
+        wrapped = wrapped || tail_wrapped
+    }
+    ts_leave_depth(mut st)
+    wrapped
+}
+
+/// Attempts to parse a typed arrow function `<T>(...) [: R] => ...` or `(...) [: R] => ...`.
+priv fn ts_try_arrow(mut st: TsStripper, is_async: bool) -> bool {
+    let sv: TsSave = ts_save(st)
+    if is_async { let _ = ts_advance(mut st) }
+    if ts_is_lt(st) {
+        let tp_s: u32 = st.lex.cur.start
+        if !ts_skip_type_params(mut st) {
+            ts_restore(mut st, sv)
+            return false
+        }
+        ts_erase(mut st, tp_s, st.prev_end)
+        if st.lex.cur.kind != TOK_LPAREN {
+            ts_restore(mut st, sv)
+            return false
+        }
+    }
+    if st.lex.cur.kind != TOK_LPAREN {
+        ts_restore(mut st, sv)
+        return false
+    }
+    if !ts_strip_params(mut st, false) {
+        ts_restore(mut st, sv)
+        return false
+    }
+    if st.lex.cur.kind == TOK_COLON {
+        let rt_s: u32 = st.lex.cur.start
+        let _ = ts_advance(mut st)
+        if !ts_skip_type_or_predicate(mut st) {
+            ts_restore(mut st, sv)
+            return false
+        }
+        ts_erase(mut st, rt_s, st.prev_end)
+    }
+    if st.lex.cur.kind != TOK_ARROW {
+        ts_restore(mut st, sv)
+        return false
+    }
+    let _ = ts_advance(mut st) // `=>`
+    if st.lex.cur.kind == TOK_LBRACE {
+        ts_strip_block(mut st)
+    } else {
+        let _ = ts_strip_expr(mut st, true, false)
+    }
+    true
+}
+
+priv fn ts_strip_object_literal(mut st: TsStripper) {
+    let _ = ts_advance(mut st) // `{`
+    while st.lex.cur.kind != TOK_RBRACE && st.lex.cur.kind != TOK_EOF && !st.failed {
+        if st.lex.cur.kind == TOK_ELLIPSIS {
+            let _ = ts_advance(mut st)
+            let _ = ts_strip_expr(mut st, true, false)
+        } else {
+            if ts_is_ctx(st, "async") || ts_is_ctx(st, "get") || ts_is_ctx(st, "set") {
+                let sv: TsSave = ts_save(st)
+                let _ = ts_advance(mut st)
+                if st.lex.cur.kind == TOK_COLON || st.lex.cur.kind == TOK_COMMA || st.lex.cur.kind == TOK_RBRACE
+                    || st.lex.cur.kind == TOK_LPAREN || st.lex.cur.kind == TOK_EQ {
+                    ts_restore(mut st, sv)
+                }
+            }
+            if st.lex.cur.kind == TOK_STAR { let _ = ts_advance(mut st) }
+            if st.lex.cur.kind == TOK_LBRACKET {
+                let _ = ts_advance(mut st)
+                let _ = ts_strip_expr(mut st, false, false)
+                if st.lex.cur.kind == TOK_RBRACKET { let _ = ts_advance(mut st) }
+            } else if lex_tok_is_ident_like(st.lex.cur.kind) || st.lex.cur.kind == TOK_STR || st.lex.cur.kind == TOK_NUM || st.lex.cur.kind == TOK_BIGINT {
+                let _ = ts_advance(mut st)
+            } else {
+                break
+            }
+            if ts_is_lt(st) {
+                let tp_s: u32 = st.lex.cur.start
+                if ts_skip_type_params(mut st) { ts_erase(mut st, tp_s, st.prev_end) }
+            }
+            if st.lex.cur.kind == TOK_LPAREN {
+                let _ = ts_strip_params(mut st, false)
+                if st.lex.cur.kind == TOK_COLON {
+                    let rt_s: u32 = st.lex.cur.start
+                    let _ = ts_advance(mut st)
+                    if ts_skip_type_or_predicate(mut st) { ts_erase(mut st, rt_s, st.prev_end) }
+                }
+                ts_strip_block(mut st)
+            } else if st.lex.cur.kind == TOK_COLON {
+                let _ = ts_advance(mut st)
+                let _ = ts_strip_expr(mut st, true, false)
+            } else if st.lex.cur.kind == TOK_EQ {
+                let _ = ts_advance(mut st)
+                let _ = ts_strip_expr(mut st, true, false)
+            }
+        }
+        if st.lex.cur.kind == TOK_COMMA { let _ = ts_advance(mut st) } else { break }
+    }
+    if st.lex.cur.kind == TOK_RBRACE { let _ = ts_advance(mut st) }
+}
+
+priv fn ts_strip_unary_or_primary(mut st: TsStripper, stop_implements: bool) -> bool {
+    let _ = stop_implements
+    if st.failed { return false }
+    let k: u8 = st.lex.cur.kind
+    // Prefix unary operators
+    if k == TOK_BANG || k == TOK_TILDE || k == TOK_PLUS || k == TOK_MINUS
+        || k == TOK_PLUSPLUS || k == TOK_MINUSMINUS
+        || k == TOK_KW_TYPEOF || k == TOK_KW_VOID || k == TOK_KW_DELETE
+        || k == TOK_KW_AWAIT || k == TOK_KW_NEW {
+        let _ = ts_advance(mut st)
+        return ts_strip_unary_or_primary(mut st, stop_implements)
+    }
+    if k == TOK_KW_YIELD {
+        let _ = ts_advance(mut st)
+        if !ts_has_lb(st) && st.lex.cur.kind == TOK_STAR { let _ = ts_advance(mut st) }
+        if !ts_can_insert_semi(st) && st.lex.cur.kind != TOK_SEMI && st.lex.cur.kind != TOK_RPAREN
+            && st.lex.cur.kind != TOK_RBRACKET && st.lex.cur.kind != TOK_COMMA && st.lex.cur.kind != TOK_COLON {
+            return ts_strip_unary_or_primary(mut st, stop_implements)
+        }
+        return false
+    }
+    // RegExp literal in primary position
+    if k == TOK_SLASH || k == TOK_SLASHEQ {
+        let rx: Token = lex_scan_regex(mut st.lex)
+        st.prev_end = rx.end
+        st.expr_allowed = false
+        return false
+    }
+    // Generic arrow `<T>(...) => ...` OR angle-bracket type assertion `<T>expr` (unsupported!)
+    if k == TOK_LT {
+        let lt_pos: u32 = st.lex.cur.start
+        if ts_try_arrow(mut st, false) { return false }
+        // Check angle-bracket type assertion `<Type>expr`
+        let sv: TsSave = ts_save(st)
+        let _ = ts_advance(mut st)
+        if ts_skip_type(mut st) && ts_eat_gt(mut st, true) {
+            ts_unsupported(mut st, "Angle-bracket type assertions are not supported; use 'as' instead.", lt_pos)
+            return false
+        }
+        ts_restore(mut st, sv)
+        let _ = ts_advance(mut st)
+        return false
+    }
+    // `async <T>(...) => ...`, `async (...) => ...`, `async function ...`
+    if ts_is_ctx(st, "async") {
+        let sv: TsSave = ts_save(st)
+        let _ = ts_advance(mut st)
+        if !ts_has_lb(st) && st.lex.cur.kind == TOK_KW_FUNCTION {
+            ts_restore(mut st, sv)
+            ts_strip_function(mut st, sv.lex_cur.start, false)
+            return false
+        }
+        if !ts_has_lb(st) && (st.lex.cur.kind == TOK_LPAREN || ts_is_lt(st)) {
+            ts_restore(mut st, sv)
+            if ts_try_arrow(mut st, true) { return false }
+        } else {
+            ts_restore(mut st, sv)
+        }
+    }
+    // Parenthesized arrow `(...) [: R] => ...` or parenthesized expr `(...)`
+    if k == TOK_LPAREN {
+        if ts_try_arrow(mut st, false) { return false }
+        let _ = ts_advance(mut st)
+        if st.lex.cur.kind != TOK_RPAREN {
+            let _ = ts_strip_expr(mut st, false, false)
+        }
+        if st.lex.cur.kind == TOK_RPAREN { let _ = ts_advance(mut st) }
+        return false
+    }
+    if k == TOK_KW_FUNCTION {
+        ts_strip_function(mut st, st.lex.cur.start, false)
+        return false
+    }
+    if k == TOK_KW_CLASS {
+        ts_strip_class(mut st)
+        return false
+    }
+    if k == TOK_LBRACE {
+        ts_strip_object_literal(mut st)
+        return false
+    }
+    if k == TOK_LBRACKET {
+        let _ = ts_advance(mut st)
+        while st.lex.cur.kind != TOK_RBRACKET && st.lex.cur.kind != TOK_EOF && !st.failed {
+            if st.lex.cur.kind == TOK_COMMA { let _ = ts_advance(mut st); continue }
+            if st.lex.cur.kind == TOK_ELLIPSIS { let _ = ts_advance(mut st) }
+            let _ = ts_strip_expr(mut st, true, false)
+            if st.lex.cur.kind == TOK_COMMA { let _ = ts_advance(mut st) } else { break }
+        }
+        if st.lex.cur.kind == TOK_RBRACKET { let _ = ts_advance(mut st) }
+        return false
+    }
+    if k == TOK_TMPL_HEAD {
+        let _ = ts_advance(mut st)
+        loop {
+            let _ = ts_strip_expr(mut st, false, false)
+            if st.lex.cur.kind != TOK_RBRACE { break }
+            let tm: Token = lex_continue_template(mut st.lex)
+            st.prev_end = tm.end
+            st.expr_allowed = tm.kind == TOK_TMPL_MID
+            if tm.kind == TOK_TMPL_TAIL { break }
+            if tm.kind != TOK_TMPL_MID { break }
+        }
+        return false
+    }
+    // Simple primary (identifier, literal, `this`, `super`, `import`)
+    if k != TOK_EOF && k != TOK_SEMI && k != TOK_RPAREN && k != TOK_RBRACKET && k != TOK_RBRACE && k != TOK_COMMA {
+        let _ = ts_advance(mut st)
+    }
+    false
+}
+
+priv fn ts_strip_expr_tail(mut st: TsStripper, expr_start: u32, stop_comma: bool, stop_implements: bool, init_wrapped: bool) -> bool {
+    let _ = expr_start
+    let wrapped: bool = init_wrapped
+    loop {
+        if st.failed { break }
+        let k: u8 = st.lex.cur.kind
+        if k == TOK_EOF || k == TOK_SEMI || k == TOK_RPAREN || k == TOK_RBRACKET || k == TOK_RBRACE { break }
+        if stop_comma && k == TOK_COMMA { break }
+        if stop_implements && (k == TOK_LBRACE || ts_is_ctx(st, "implements")) { break }
+
+        // Member access `.prop` or `?.prop` / `?.(...)` / `?.[...]` / `?.<T>(...)`
+        if k == TOK_DOT || k == TOK_QDOT {
+            let is_qdot: bool = k == TOK_QDOT
+            let _ = ts_advance(mut st)
+            if is_qdot && ts_is_lt(st) {
+                let sv: TsSave = ts_save(st)
+                let ta_s: u32 = st.lex.cur.start
+                if ts_skip_type_args(mut st, false) {
+                    let ta_e: u32 = st.prev_end
+                    if st.lex.cur.kind == TOK_LPAREN || st.lex.cur.kind == TOK_NO_SUB_TMPL || st.lex.cur.kind == TOK_TMPL_HEAD
+                        || ts_is_instantiation_follower(mut st) {
+                        ts_erase(mut st, ta_s, ta_e)
+                        continue
+                    }
+                }
+                ts_restore(mut st, sv)
+            }
+            if lex_tok_is_ident_like(st.lex.cur.kind) {
+                let _ = ts_advance(mut st)
+            }
+            continue
+        }
+        // Computed index `[expr]`
+        if k == TOK_LBRACKET {
+            let _ = ts_advance(mut st)
+            let _ = ts_strip_expr(mut st, false, false)
+            if st.lex.cur.kind == TOK_RBRACKET { let _ = ts_advance(mut st) }
+            continue
+        }
+        // Call `(args)`
+        if k == TOK_LPAREN {
+            let _ = ts_advance(mut st)
+            while st.lex.cur.kind != TOK_RPAREN && st.lex.cur.kind != TOK_EOF && !st.failed {
+                if st.lex.cur.kind == TOK_ELLIPSIS { let _ = ts_advance(mut st) }
+                let _ = ts_strip_expr(mut st, true, false)
+                if st.lex.cur.kind == TOK_COMMA { let _ = ts_advance(mut st) } else { break }
+            }
+            if st.lex.cur.kind == TOK_RPAREN { let _ = ts_advance(mut st) }
+            continue
+        }
+        // Tagged template `` tag`...` ``
+        if k == TOK_NO_SUB_TMPL {
+            let _ = ts_advance(mut st)
+            continue
+        }
+        if k == TOK_TMPL_HEAD {
+            let _ = ts_advance(mut st)
+            loop {
+                let _ = ts_strip_expr(mut st, false, false)
+                if st.lex.cur.kind != TOK_RBRACE { break }
+                let tm: Token = lex_continue_template(mut st.lex)
+                st.prev_end = tm.end
+                st.expr_allowed = tm.kind == TOK_TMPL_MID
+                if tm.kind == TOK_TMPL_TAIL { break }
+                if tm.kind != TOK_TMPL_MID { break }
+            }
+            continue
+        }
+        // Postfix `++` / `--`
+        if (k == TOK_PLUSPLUS || k == TOK_MINUSMINUS) && !ts_has_lb(st) {
+            let _ = ts_advance(mut st)
+            continue
+        }
+        // Non-null assertion `expr!` (no newline before `!`, not `!=` / `!==`)
+        if k == TOK_BANG && !ts_has_lb(st) {
+            let bang: Token = ts_advance(mut st)
+            st.expr_allowed = false
+            ts_erase(mut st, bang.start, bang.end)
+            wrapped = true
+            continue
+        }
+        // Call/new/tagged-template type arguments OR instantiation expression `expr<T>` (`#407`)
+        if k == TOK_LT && !ts_has_lb(st) {
+            let sv: TsSave = ts_save(st)
+            let ta_s: u32 = st.lex.cur.start
+            if ts_skip_type_args(mut st, false) {
+                let ta_e: u32 = st.prev_end
+                if st.lex.cur.kind == TOK_LPAREN || st.lex.cur.kind == TOK_NO_SUB_TMPL || st.lex.cur.kind == TOK_TMPL_HEAD
+                    || ts_is_instantiation_follower(mut st) {
+                    ts_erase(mut st, ta_s, ta_e)
+                    continue
+                }
+            }
+            ts_restore(mut st, sv)
+        }
+        // `expr as Type` / `expr satisfies Type` (no newline before `as`/`satisfies`)
+        if !ts_has_lb(st) && (ts_is_ctx(st, "as") || ts_is_ctx(st, "satisfies")) {
+            let as_s: u32 = st.lex.cur.start
+            let _ = ts_advance(mut st)
+            if st.lex.cur.kind == TOK_KW_CONST {
+                let _ = ts_advance(mut st)
+            } else if !ts_skip_type(mut st) {
+                ts_parse_err(mut st, "Invalid type in 'as'/'satisfies' expression", as_s)
+                break
+            }
+            ts_erase(mut st, as_s, st.prev_end)
+            wrapped = true
+            continue
+        }
+        // Single-param arrow `x => ...`
+        if k == TOK_ARROW && !ts_has_lb(st) {
+            let _ = ts_advance(mut st)
+            if st.lex.cur.kind == TOK_LBRACE {
+                ts_strip_block(mut st)
+            } else {
+                let _ = ts_strip_expr(mut st, true, false)
+            }
+            continue
+        }
+        // Ternary `cond ? a : b`
+        if k == TOK_QUESTION {
+            let _ = ts_advance(mut st)
+            let _ = ts_strip_expr(mut st, false, false)
+            if st.lex.cur.kind == TOK_COLON {
+                let _ = ts_advance(mut st)
+                let _ = ts_strip_expr(mut st, true, stop_implements)
+            }
+            continue
+        }
+        // Binary / assignment operators (stop on `implements` or newline-ASI non-op)
+        if ts_is_binary_or_assign_op(k) {
+            let _ = ts_advance(mut st)
+            let _ = ts_strip_unary_or_primary(mut st, stop_implements)
+            continue
+        }
+        // Comma expression
+        if k == TOK_COMMA && !stop_comma {
+            let _ = ts_advance(mut st)
+            let _ = ts_strip_unary_or_primary(mut st, stop_implements)
+            continue
+        }
+        break
+    }
+    wrapped
+}
+
+// ---------------------------------------------------------------------------
+// Public entry point
+// ---------------------------------------------------------------------------
+
+/// Strips erasable TypeScript syntax from `src`, preserving all line breaks and column offsets.
+priv fn ts_strip(src: str) -> TsStripResult {
+    let st: TsStripper = ts_stripper_new(src)
+    while st.lex.cur.kind != TOK_EOF && !st.failed {
+        let before: u32 = st.lex.cur.start
+        ts_strip_stmt(mut st, true)
+        if !st.failed && st.lex.cur.start == before && st.lex.cur.kind != TOK_EOF {
+            // Defensive progress guarantee on malformed input: let the JS parser report the syntax error.
+            let _ = ts_advance(mut st)
+        }
+    }
+    if st.failed {
+        let (line, col) = diag_line_col(src, st.fail_pos)
+        return TsStripResult {
+            ok: false,
+            js: "",
+            error: diag_with_loc(st.fail_kind, st.fail_msg, line, col),
+            no_directive_offsets: [],
+        }
+    }
+    if st.erasures.len() == 0u64 {
+        return TsStripResult {
+            ok: true,
+            js: src.clone(),
+            error: diag_new(DIAG_PARSE_ERROR, ""),
+            no_directive_offsets: st.no_dirs,
+        }
+    }
+    let raw: [u8] = src
+    let buf: Vec<u8> = Vec.with_capacity<u8>(raw.len())
+    for i in 0..raw.len() { buf.push(raw[i]) }
+    for ei in 0..st.erasures.len() {
+        let (lo32, hi32) = st.erasures[ei]
+        let lo: u64 = lo32.to_u64()
+        let hi: u64 = if hi32.to_u64() > buf.len() { buf.len() } else { hi32.to_u64() }
+        let k: u64 = lo
+        while k < hi {
+            let b: u8 = buf[k]
+            if b != 10u8 && b != 13u8 {
+                buf[k] = 32u8
+            }
+            k = k + 1u64
+        }
+    }
+    TsStripResult {
+        ok: true,
+        js: std.text.from_utf8_lossy(buf.view_of()),
+        error: diag_new(DIAG_PARSE_ERROR, ""),
+        no_directive_offsets: st.no_dirs,
+    }
+}

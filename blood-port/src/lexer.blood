@@ -1,0 +1,1561 @@
+namespace ps
+
+// ---------------------------------------------------------------------------
+// Token kinds. 106 in total; IDENT..KW_LET are the identifier-like ones.
+// ---------------------------------------------------------------------------
+
+priv const TOK_EOF: u8 = 0u8
+priv const TOK_IDENT: u8 = 1u8
+priv const TOK_NUM: u8 = 2u8
+priv const TOK_BIGINT: u8 = 3u8
+priv const TOK_STR: u8 = 4u8
+priv const TOK_NO_SUB_TMPL: u8 = 5u8
+priv const TOK_TMPL_HEAD: u8 = 6u8
+priv const TOK_TMPL_MID: u8 = 7u8
+priv const TOK_TMPL_TAIL: u8 = 8u8
+priv const TOK_REGEX: u8 = 9u8
+priv const TOK_LPAREN: u8 = 10u8
+priv const TOK_RPAREN: u8 = 11u8
+priv const TOK_LBRACE: u8 = 12u8
+priv const TOK_RBRACE: u8 = 13u8
+priv const TOK_LBRACKET: u8 = 14u8
+priv const TOK_RBRACKET: u8 = 15u8
+priv const TOK_SEMI: u8 = 16u8
+priv const TOK_COMMA: u8 = 17u8
+priv const TOK_DOT: u8 = 18u8
+priv const TOK_ELLIPSIS: u8 = 19u8
+priv const TOK_COLON: u8 = 20u8
+priv const TOK_QUESTION: u8 = 21u8
+priv const TOK_QDOT: u8 = 22u8
+priv const TOK_QQ: u8 = 23u8
+priv const TOK_ARROW: u8 = 24u8
+priv const TOK_PLUS: u8 = 25u8
+priv const TOK_MINUS: u8 = 26u8
+priv const TOK_STAR: u8 = 27u8
+priv const TOK_SLASH: u8 = 28u8
+priv const TOK_PERCENT: u8 = 29u8
+priv const TOK_STARSTAR: u8 = 30u8
+priv const TOK_PLUSPLUS: u8 = 31u8
+priv const TOK_MINUSMINUS: u8 = 32u8
+priv const TOK_AMP: u8 = 33u8
+priv const TOK_PIPE: u8 = 34u8
+priv const TOK_CARET: u8 = 35u8
+priv const TOK_TILDE: u8 = 36u8
+priv const TOK_BANG: u8 = 37u8
+priv const TOK_AMPAMP: u8 = 38u8
+priv const TOK_PIPEPIPE: u8 = 39u8
+priv const TOK_LT: u8 = 40u8
+priv const TOK_LE: u8 = 41u8
+priv const TOK_GT: u8 = 42u8
+priv const TOK_GE: u8 = 43u8
+priv const TOK_SHL: u8 = 44u8
+priv const TOK_SHR: u8 = 45u8
+priv const TOK_USHR: u8 = 46u8
+priv const TOK_EQ: u8 = 47u8
+priv const TOK_EQEQ: u8 = 48u8
+priv const TOK_EQEQEQ: u8 = 49u8
+priv const TOK_BANGEQ: u8 = 50u8
+priv const TOK_BANGEQEQ: u8 = 51u8
+priv const TOK_PLUSEQ: u8 = 52u8
+priv const TOK_MINUSEQ: u8 = 53u8
+priv const TOK_STAREQ: u8 = 54u8
+priv const TOK_SLASHEQ: u8 = 55u8
+priv const TOK_PERCENTEQ: u8 = 56u8
+priv const TOK_STARSTAREQ: u8 = 57u8
+priv const TOK_SHLEQ: u8 = 58u8
+priv const TOK_SHREQ: u8 = 59u8
+priv const TOK_USHREQ: u8 = 60u8
+priv const TOK_AMPEQ: u8 = 61u8
+priv const TOK_PIPEEQ: u8 = 62u8
+priv const TOK_CARETEQ: u8 = 63u8
+priv const TOK_AMPAMPEQ: u8 = 64u8
+priv const TOK_PIPEPIPEEQ: u8 = 65u8
+priv const TOK_QQEQ: u8 = 66u8
+priv const TOK_KW_BREAK: u8 = 67u8
+priv const TOK_KW_CASE: u8 = 68u8
+priv const TOK_KW_CATCH: u8 = 69u8
+priv const TOK_KW_CLASS: u8 = 70u8
+priv const TOK_KW_CONST: u8 = 71u8
+priv const TOK_KW_CONTINUE: u8 = 72u8
+priv const TOK_KW_DEBUGGER: u8 = 73u8
+priv const TOK_KW_DEFAULT: u8 = 74u8
+priv const TOK_KW_DELETE: u8 = 75u8
+priv const TOK_KW_DO: u8 = 76u8
+priv const TOK_KW_ELSE: u8 = 77u8
+priv const TOK_KW_EXPORT: u8 = 78u8
+priv const TOK_KW_EXTENDS: u8 = 79u8
+priv const TOK_KW_FALSE: u8 = 80u8
+priv const TOK_KW_FINALLY: u8 = 81u8
+priv const TOK_KW_FOR: u8 = 82u8
+priv const TOK_KW_FUNCTION: u8 = 83u8
+priv const TOK_KW_IF: u8 = 84u8
+priv const TOK_KW_IMPORT: u8 = 85u8
+priv const TOK_KW_IN: u8 = 86u8
+priv const TOK_KW_INSTANCEOF: u8 = 87u8
+priv const TOK_KW_NEW: u8 = 88u8
+priv const TOK_KW_NULL: u8 = 89u8
+priv const TOK_KW_RETURN: u8 = 90u8
+priv const TOK_KW_SUPER: u8 = 91u8
+priv const TOK_KW_SWITCH: u8 = 92u8
+priv const TOK_KW_THIS: u8 = 93u8
+priv const TOK_KW_THROW: u8 = 94u8
+priv const TOK_KW_TRUE: u8 = 95u8
+priv const TOK_KW_TRY: u8 = 96u8
+priv const TOK_KW_TYPEOF: u8 = 97u8
+priv const TOK_KW_VAR: u8 = 98u8
+priv const TOK_KW_VOID: u8 = 99u8
+priv const TOK_KW_WHILE: u8 = 100u8
+priv const TOK_KW_WITH: u8 = 101u8
+priv const TOK_KW_YIELD: u8 = 102u8
+priv const TOK_KW_AWAIT: u8 = 103u8
+priv const TOK_KW_LET: u8 = 104u8
+priv const TOK_ERROR: u8 = 105u8
+
+/// One ECMAScript lexical token.
+///
+/// `str_val` carries the identifier text, the cooked string/template value, the BigInt digits
+/// (radix prefix kept, `_` separators removed) or the RegExp pattern source. `raw_val` carries the
+/// raw template text or the RegExp flags. `utf16_val` is filled only when the value is not plain
+/// ASCII, and it preserves lone surrogates exactly.
+priv struct Token {
+    kind: u8
+    start: u32
+    end: u32
+    had_newline: bool
+    num_val: f64
+    str_val: str
+    raw_val: str
+    utf16_val: Vec<u16>
+    has_utf16: bool
+    cooked_invalid: bool
+    legacy_octal: bool
+}
+
+/// A pull lexer over one source string. `pos` is the byte offset the next scan starts at and
+/// `cur` is the token the parser is looking at.
+priv struct Lexer {
+    src: str
+    pos: u64
+    len: u64
+    cur: Token
+    has_peek: bool
+    peek_tok: Token
+    error: str
+    error_pos: u32
+}
+
+/// Accumulates the cooked value of one string literal or template chunk.
+priv struct LexAcc {
+    text: str
+    units: Vec<u16>
+    has_wide: bool
+    pending: u32
+    invalid: bool
+}
+
+/// A backtick, spelled as a byte because the character is awkward inside a char literal.
+priv const LEX_BACKTICK: u8 = 96u8
+priv const LEX_BACKSLASH: u8 = 92u8
+priv const LEX_REPLACEMENT: u32 = 0xFFFDu32
+priv const LEX_MAX_SCALAR: u32 = 0x10_FFFFu32
+priv const LEX_U64_MAX: u64 = 0xFFFF_FFFF_FFFF_FFFFu64
+
+// ---------------------------------------------------------------------------
+// Public API
+// ---------------------------------------------------------------------------
+
+/// Start lexing `src`: skip an optional `#!` hashbang on line 1 and scan the first token.
+priv fn lex_new(src: str) -> Lexer {
+    let n: u64 = src.len()
+    let lex: Lexer = Lexer {
+        src: src.clone(),
+        pos: 0u64,
+        len: n,
+        cur: lex_tok_new(TOK_EOF, 0u64, 0u64),
+        has_peek: false,
+        peek_tok: lex_tok_new(TOK_EOF, 0u64, 0u64),
+        error: "",
+        error_pos: 0u32,
+    }
+    if n >= 2u64 && src.byte(0u64) == '#' && src.byte(1u64) == '!' {
+        let i: u64 = 2u64
+        while i < n {
+            let b: u8 = src.byte(i)
+            if b == '\n' || b == '\r' { break }
+            if b >= 0x80u8 && lex_is_line_term_at(src, i, b) { break }
+            i = i + 1u64
+        }
+        lex.pos = i
+    }
+    let first: Token = lex_scan_next(mut lex)
+    lex.cur = first
+    lex
+}
+
+/// The token the parser is looking at, then advance `lex.cur`.
+priv fn lex_next(mut lex: Lexer) -> Token {
+    let out: Token = lex.cur.clone()
+    if lex.has_peek {
+        lex.cur = lex.peek_tok.clone()
+        lex.has_peek = false
+    } else {
+        let t: Token = lex_scan_next(mut lex)
+        lex.cur = t
+    }
+    out
+}
+
+/// The token after `lex.cur` without consuming it.
+priv fn lex_peek(mut lex: Lexer) -> Token {
+    if lex.has_peek { return lex.peek_tok.clone() }
+    let t: Token = lex_scan_next(mut lex)
+    lex.peek_tok = t
+    lex.has_peek = true
+    lex.peek_tok.clone()
+}
+
+/// Re-scan the `/` or `/=` in `lex.cur` as a RegExp literal. The literal comes back, and
+/// `lex.cur` is left on the token that follows it, so the caller can push it as one primary.
+priv fn lex_scan_regex(mut lex: Lexer) -> Token {
+    if lex.cur.kind != TOK_SLASH && lex.cur.kind != TOK_SLASHEQ {
+        return lex.cur.clone()
+    }
+    let start: u64 = lex.cur.start.to_u64()
+    let t: Token = lex_scan_regex_at(mut lex, start)
+    lex.pos = t.end.to_u64()
+    lex.has_peek = false
+    if t.kind == TOK_ERROR {
+        // Leave the error where the statement parser will see it: a bad RegExp literal must not
+        // become an empty pattern just because the caller already holds the returned token.
+        lex.cur = t.clone()
+        return t
+    }
+    let next: Token = lex_scan_next(mut lex)
+    lex.cur = next
+    t
+}
+
+/// Re-scan the `}` in `lex.cur` as the rest of a template literal. The quasi comes back, and
+/// `lex.cur` is left on the first token of the next substitution (a `TOK_TMPL_MID`) or after the
+/// closing backtick (a `TOK_TMPL_TAIL`).
+priv fn lex_continue_template(mut lex: Lexer) -> Token {
+    if lex.cur.kind != TOK_RBRACE {
+        return lex.cur.clone()
+    }
+    let start: u64 = lex.cur.start.to_u64()
+    let t: Token = lex_scan_tmpl_body(mut lex, start + 1u64, start, false)
+    lex.pos = t.end.to_u64()
+    lex.has_peek = false
+    let next: Token = lex_scan_next(mut lex)
+    lex.cur = next
+    t
+}
+
+/// Resets `lex` to byte offset `pos` and scans the next token from there (used by TS `>>` splitting).
+priv fn lex_rescan_at(mut lex: Lexer, pos: u64) {
+    lex.pos = pos
+    lex.has_peek = false
+    let next: Token = lex_scan_next(mut lex)
+    lex.cur = next
+}
+
+/// Whether `kind` may name a property after `.`, i.e. an identifier or any reserved word.
+priv fn lex_tok_is_ident_like(kind: u8) -> bool {
+    kind == TOK_IDENT || (kind >= TOK_KW_BREAK && kind <= TOK_KW_LET)
+}
+
+// ---------------------------------------------------------------------------
+// Small helpers
+// ---------------------------------------------------------------------------
+
+@inline
+priv fn lex_tok_new(kind: u8, start: u64, end: u64) -> Token {
+    Token {
+        kind,
+        start: start.to_u32(),
+        end: end.to_u32(),
+        had_newline: false,
+        num_val: 0.0,
+        str_val: "",
+        raw_val: "",
+        utf16_val: Vec.new<u16>(),
+        has_utf16: false,
+        cooked_invalid: false,
+        legacy_octal: false,
+    }
+}
+
+priv fn lex_err_at(mut lex: Lexer, start: u64, end: u64, msg: str) -> Token {
+    let t: Token = lex_tok_new(TOK_ERROR, start, end)
+    lex.error = msg.clone()
+    lex.error_pos = start.to_u32()
+    t
+}
+
+priv fn lex_num_tok(kind: u8, start: u64, end: u64, v: f64) -> Token {
+    let t: Token = lex_tok_new(kind, start, end)
+    t.num_val = v
+    t
+}
+
+/// A BigInt token: `digits` is the literal without `_` separators or the `n` suffix.
+priv fn lex_bigint_tok(start: u64, end: u64, move digits: str) -> Token {
+    let t: Token = lex_tok_new(TOK_BIGINT, start, end)
+    t.str_val = digits
+    t
+}
+
+@inline
+priv fn lex_is_digit(b: u8) -> bool { b >= '0' && b <= '9' }
+
+@inline
+priv fn lex_hex_digit(b: u8) -> u8 {
+    std.enc.hex_nibble(b) ?? 255u8
+}
+
+@inline
+priv fn lex_is_ident_start(b: u8) -> bool {
+    if b == '_' || b == '$' { return true }
+    if b >= 'a' && b <= 'z' { return true }
+    if b >= 'A' && b <= 'Z' { return true }
+    if b >= 0x80u8 { return true }
+    b == LEX_BACKSLASH
+}
+
+@inline
+priv fn lex_is_ident_part(b: u8) -> bool { lex_is_ident_start(b) || lex_is_digit(b) }
+
+/// A total UTF-8 decode: an ill-formed byte decodes to U+FFFD with width 1, never a trap.
+@overflow(wrap)
+priv fn lex_decode_at(s: str, at: u64) -> (u32, u64) {
+    let n: u64 = s.len()
+    let b0: u8 = s.byte(at)
+    if b0 < 0x80u8 { return (b0.to_u32(), 1u64) }
+    if b0 >= 0xC2u8 && b0 <= 0xDFu8 {
+        if at + 1u64 < n && (s.byte(at + 1u64) & 0xC0u8) == 0x80u8 {
+            let c: u32 = ((b0 & 0x1Fu8).to_u32() << 6u32) | (s.byte(at + 1u64) & 0x3Fu8).to_u32()
+            return (c, 2u64)
+        }
+        return (LEX_REPLACEMENT, 1u64)
+    }
+    if b0 >= 0xE0u8 && b0 <= 0xEFu8 {
+        if at + 2u64 < n && (s.byte(at + 1u64) & 0xC0u8) == 0x80u8 && (s.byte(at + 2u64) & 0xC0u8) == 0x80u8 {
+            let lo: u32 = (s.byte(at + 1u64) & 0x3Fu8).to_u32()
+            let hi: u32 = (s.byte(at + 2u64) & 0x3Fu8).to_u32()
+            let c: u32 = ((b0 & 0x0Fu8).to_u32() << 12u32) | (lo << 6u32) | hi
+            if c >= 0x800u32 && !(c >= 0xD800u32 && c <= 0xDFFFu32) { return (c, 3u64) }
+        }
+        return (LEX_REPLACEMENT, 1u64)
+    }
+    if b0 >= 0xF0u8 && b0 <= 0xF4u8 {
+        if at + 3u64 < n && (s.byte(at + 1u64) & 0xC0u8) == 0x80u8 && (s.byte(at + 2u64) & 0xC0u8) == 0x80u8 && (s.byte(at + 3u64) & 0xC0u8) == 0x80u8 {
+            let b1: u32 = (s.byte(at + 1u64) & 0x3Fu8).to_u32()
+            let b2: u32 = (s.byte(at + 2u64) & 0x3Fu8).to_u32()
+            let b3: u32 = (s.byte(at + 3u64) & 0x3Fu8).to_u32()
+            let c: u32 = ((b0 & 0x07u8).to_u32() << 18u32) | (b1 << 12u32) | (b2 << 6u32) | b3
+            if c >= 0x1_0000u32 && c <= LEX_MAX_SCALAR { return (c, 4u64) }
+        }
+        return (LEX_REPLACEMENT, 1u64)
+    }
+    (LEX_REPLACEMENT, 1u64)
+}
+
+/// Whether a line terminator starts at `at`; `b` is `s.byte(at)`.
+@inline
+priv fn lex_is_line_term_at(s: str, at: u64, b: u8) -> bool {
+    if b == '\n' || b == '\r' { return true }
+    if b < 0x80u8 { return false }
+    let (cp, _) = lex_decode_at(s, at)
+    cp == 0x2028u32 || cp == 0x2029u32
+}
+
+/// The Unicode space separators (and BOM) that ECMAScript treats as whitespace.
+@inline
+priv fn lex_is_unicode_space(cp: u32) -> bool {
+    if cp == 0x00A0u32 || cp == 0xFEFFu32 { return true }
+    if cp == 0x1680u32 { return true }
+    if cp >= 0x2000u32 && cp <= 0x200Au32 { return true }
+    if cp == 0x202Fu32 || cp == 0x205Fu32 || cp == 0x3000u32 { return true }
+    false
+}
+
+// ---------------------------------------------------------------------------
+// Cooked-value accumulator
+// ---------------------------------------------------------------------------
+
+priv fn lex_acc_new(cap: u64) -> LexAcc {
+    LexAcc {
+        text: std.text.with_capacity(cap),
+        units: Vec.with_capacity<u16>(cap),
+        has_wide: false,
+        pending: 0u32,
+        invalid: false,
+    }
+}
+
+/// Append one code point, pairing surrogates and keeping a lone one in `units` only.
+@overflow(wrap)
+priv fn lex_acc_char(mut a: LexAcc, cp: u32) {
+    if a.pending != 0u32 {
+        if cp >= 0xDC00u32 && cp <= 0xDFFFu32 {
+            let hi: u32 = a.pending
+            a.pending = 0u32
+            let scalar: u32 = 0x1_0000u32 + ((hi - 0xD800u32) << 10u32) + (cp - 0xDC00u32)
+            a.text.push(std.text.from_scalar(scalar))
+            a.units.push(hi.to_u16())
+            a.units.push(cp.to_u16())
+            return
+        }
+        let hi: u32 = a.pending
+        a.pending = 0u32
+        a.units.push(hi.to_u16())
+        a.text.push("\u{fffd}")
+    }
+    if cp >= 0xD800u32 && cp <= 0xDBFFu32 {
+        a.has_wide = true
+        a.pending = cp
+        return
+    }
+    if cp >= 0xDC00u32 && cp <= 0xDFFFu32 {
+        a.has_wide = true
+        a.units.push(cp.to_u16())
+        a.text.push("\u{fffd}")
+        return
+    }
+    if cp < 0x80u32 {
+        a.text.push_byte(cp.to_u8())
+        a.units.push(cp.to_u16())
+        return
+    }
+    a.has_wide = true
+    a.text.push(std.text.from_scalar(cp))
+    if cp <= 0xFFFFu32 {
+        a.units.push(cp.to_u16())
+    } else {
+        let v: u32 = cp - 0x1_0000u32
+        a.units.push((0xD800u32 + (v >> 10u32)).to_u16())
+        a.units.push((0xDC00u32 + (v & 0x3FFu32)).to_u16())
+    }
+}
+
+/// Copy the one source scalar at `at`; answers the next offset.
+@overflow(wrap)
+priv fn lex_acc_scalar(mut a: LexAcc, src: str, at: u64) -> u64 {
+    if a.pending != 0u32 {
+        let hi: u32 = a.pending
+        a.pending = 0u32
+        a.units.push(hi.to_u16())
+        a.text.push("\u{fffd}")
+    }
+    let b: u8 = src.byte(at)
+    // A raw CR or CRLF in a template is one LF, in both the cooked and the raw text.
+    if b == '\r' {
+        a.text.push("\n")
+        a.units.push(10u16)
+        let next: u64 = at + 1u64
+        if next < src.len() && src.byte(next) == '\n' { return next + 1u64 }
+        return next
+    }
+    if b < 0x80u8 {
+        a.text.push_byte(b)
+        a.units.push(b.to_u16())
+        return at + 1u64
+    }
+    let (cp, w) = lex_decode_at(src, at)
+    a.text.push(src[at..(at + w)])
+    a.has_wide = true
+    if cp <= 0xFFFFu32 {
+        a.units.push(cp.to_u16())
+    } else {
+        let v: u32 = cp - 0x1_0000u32
+        a.units.push((0xD800u32 + (v >> 10u32)).to_u16())
+        a.units.push((0xDC00u32 + (v & 0x3FFu32)).to_u16())
+    }
+    at + w
+}
+
+/// Turn the accumulator into a token's cooked value and flags.
+priv fn lex_acc_token(move acc: LexAcc, kind: u8, start: u64, end: u64) -> Token {
+    let LexAcc { text, units, has_wide, pending, invalid } = acc
+    if pending != 0u32 {
+        units.push(pending.to_u16())
+        text.push("\u{fffd}")
+    }
+    if !has_wide { units.clear() }
+    let t: Token = lex_tok_new(kind, start, end)
+    t.str_val = text
+    t.utf16_val = units
+    t.has_utf16 = has_wide
+    t.cooked_invalid = invalid
+    t
+}
+
+// ---------------------------------------------------------------------------
+// Escapes
+// ---------------------------------------------------------------------------
+
+/// `count` hex digits at `at`, appended as one code point.
+@overflow(wrap)
+priv fn lex_escape_hex(mut a: LexAcc, src: str, at: u64, n: u64, count: u64) -> (u64, bool) {
+    let i: u64 = at
+    let v: u32 = 0u32
+    let k: u64 = 0u64
+    while k < count {
+        if i >= n { return (n, false) }
+        let d: u8 = lex_hex_digit(src.byte(i))
+        if d == 255u8 { return (i + 1u64, false) }
+        v = v * 16u32 + d.to_u32()
+        i = i + 1u64
+        k = k + 1u64
+    }
+    lex_acc_char(mut a, v)
+    (i, true)
+}
+
+/// `\u{...}`: one to six hex digits naming a code point.
+@overflow(wrap)
+priv fn lex_escape_braced(mut a: LexAcc, src: str, at: u64, n: u64) -> (u64, bool) {
+    let i: u64 = at
+    let v: u32 = 0u32
+    let count: u64 = 0u64
+    let bad: bool = false
+    while i < n {
+        let b: u8 = src.byte(i)
+        if b == '}' { break }
+        let d: u8 = lex_hex_digit(b)
+        if d == 255u8 { bad = true; break }
+        if count >= 6u64 { bad = true; break }
+        v = v * 16u32 + d.to_u32()
+        count = count + 1u64
+        i = i + 1u64
+    }
+    if i >= n { return (n, false) }
+    if bad { return (i + 1u64, false) }
+    if count == 0u64 || v > LEX_MAX_SCALAR { return (i + 1u64, false) }
+    lex_acc_char(mut a, v)
+    (i + 1u64, true)
+}
+
+/// Decode the escape whose backslash is at `at`, answering `(next, ok)`.
+///
+/// `ok` is false for an invalid escape: a hard error inside a string literal, and only
+/// `cooked_invalid` inside a template (the parser rejects those in an untagged template).
+@overflow(wrap)
+priv fn lex_escape(mut a: LexAcc, src: str, at: u64, n: u64) -> (u64, bool) {
+    let next: u64 = at + 1u64
+    if next >= n { return (n, false) }
+    let b: u8 = src.byte(next)
+    if b == 'n' { lex_acc_char(mut a, 10u32); return (next + 1u64, true) }
+    if b == 'r' { lex_acc_char(mut a, 13u32); return (next + 1u64, true) }
+    if b == 't' { lex_acc_char(mut a, 9u32); return (next + 1u64, true) }
+    if b == 'b' { lex_acc_char(mut a, 8u32); return (next + 1u64, true) }
+    if b == 'f' { lex_acc_char(mut a, 12u32); return (next + 1u64, true) }
+    if b == 'v' { lex_acc_char(mut a, 11u32); return (next + 1u64, true) }
+    if b == '0' {
+        if next + 1u64 < n && lex_is_digit(src.byte(next + 1u64)) { return (next + 1u64, false) }
+        lex_acc_char(mut a, 0u32)
+        return (next + 1u64, true)
+    }
+    if b >= '1' && b <= '9' { return (next + 1u64, false) }
+    if b == 'x' { return lex_escape_hex(mut a, src, next + 1u64, n, 2u64) }
+    if b == 'u' {
+        if next + 1u64 < n && src.byte(next + 1u64) == '{' {
+            return lex_escape_braced(mut a, src, next + 2u64, n)
+        }
+        return lex_escape_hex(mut a, src, next + 1u64, n, 4u64)
+    }
+    if b == '\n' { return (next + 1u64, true) }
+    if b == '\r' {
+        if next + 1u64 < n && src.byte(next + 1u64) == '\n' { return (next + 2u64, true) }
+        return (next + 1u64, true)
+    }
+    if b >= 0x80u8 {
+        let (cp, w) = lex_decode_at(src, next)
+        if cp == 0x2028u32 || cp == 0x2029u32 { return (next + w, true) }
+        lex_acc_char(mut a, cp)
+        return (next + w, true)
+    }
+    lex_acc_char(mut a, b.to_u32())
+    (next + 1u64, true)
+}
+
+/// An identifier `\uXXXX` or `\u{...}` escape at `at`, answering `(next, value, ok)`.
+@overflow(wrap)
+priv fn lex_ident_escape(src: str, at: u64, n: u64) -> (u64, u32, bool) {
+    let next: u64 = at + 1u64
+    if next >= n || src.byte(next) != 'u' { return (at + 1u64, 0u32, false) }
+    if next + 1u64 < n && src.byte(next + 1u64) == '{' {
+        let i: u64 = next + 2u64
+        let v: u32 = 0u32
+        let count: u64 = 0u64
+        while i < n && src.byte(i) != '}' {
+            let d: u8 = lex_hex_digit(src.byte(i))
+            if d == 255u8 { return (i + 1u64, 0u32, false) }
+            if count >= 6u64 { return (i + 1u64, 0u32, false) }
+            v = v * 16u32 + d.to_u32()
+            count = count + 1u64
+            i = i + 1u64
+        }
+        if i >= n { return (n, 0u32, false) }
+        if count == 0u64 || v > LEX_MAX_SCALAR || (v >= 0xD800u32 && v <= 0xDFFFu32) {
+            return (i + 1u64, 0u32, false)
+        }
+        return (i + 1u64, v, true)
+    }
+    if next + 5u64 > n { return (n, 0u32, false) }
+    let v: u32 = 0u32
+    let k: u64 = next + 1u64
+    let stop: u64 = next + 5u64
+    while k < stop {
+        let d: u8 = lex_hex_digit(src.byte(k))
+        if d == 255u8 { return (k + 1u64, 0u32, false) }
+        v = v * 16u32 + d.to_u32()
+        k = k + 1u64
+    }
+    if v >= 0xD800u32 && v <= 0xDFFFu32 { return (stop, 0u32, false) }
+    (stop, v, true)
+}
+
+// ---------------------------------------------------------------------------
+// Trivia
+// ---------------------------------------------------------------------------
+
+/// Skip whitespace and comments from `lex.pos`, answering `(had_newline, ok)`.
+@overflow(wrap)
+priv fn lex_skip_trivia(mut lex: Lexer) -> (bool, bool) {
+    let n: u64 = lex.len
+    let nl: bool = false
+    loop {
+        while lex.pos < n {
+            let b: u8 = lex.src.byte(lex.pos)
+            if b == ' ' || b == '\t' || b == 11u8 || b == 12u8 {
+                lex.pos = lex.pos + 1u64
+            } else if b == '\n' {
+                nl = true
+                lex.pos = lex.pos + 1u64
+            } else if b == '\r' {
+                nl = true
+                lex.pos = lex.pos + 1u64
+                if lex.pos < n && lex.src.byte(lex.pos) == '\n' { lex.pos = lex.pos + 1u64 }
+            } else if b >= 0x80u8 {
+                let (cp, w) = lex_decode_at(lex.src, lex.pos)
+                if cp == 0x2028u32 || cp == 0x2029u32 {
+                    nl = true
+                    lex.pos = lex.pos + w
+                } else if lex_is_unicode_space(cp) {
+                    lex.pos = lex.pos + w
+                } else {
+                    break
+                }
+            } else {
+                break
+            }
+        }
+        if lex.pos + 1u64 < n && lex.src.byte(lex.pos) == '/' {
+            let b1: u8 = lex.src.byte(lex.pos + 1u64)
+            if b1 == '/' {
+                lex.pos = lex.pos + 2u64
+                while lex.pos < n {
+                    let c: u8 = lex.src.byte(lex.pos)
+                    if lex_is_line_term_at(lex.src, lex.pos, c) { break }
+                    lex.pos = lex.pos + 1u64
+                }
+                continue
+            }
+            if b1 == '*' {
+                lex.pos = lex.pos + 2u64
+                let closed: bool = false
+                while lex.pos < n {
+                    let c: u8 = lex.src.byte(lex.pos)
+                    if c == '*' && lex.pos + 1u64 < n && lex.src.byte(lex.pos + 1u64) == '/' {
+                        lex.pos = lex.pos + 2u64
+                        closed = true
+                        break
+                    }
+                    if c == '\n' || c == '\r' {
+                        nl = true
+                    } else if c >= 0x80u8 && lex_is_line_term_at(lex.src, lex.pos, c) {
+                        nl = true
+                    }
+                    lex.pos = lex.pos + 1u64
+                }
+                if !closed { return (nl, false) }
+                continue
+            }
+        }
+        break
+    }
+    (nl, true)
+}
+
+// ---------------------------------------------------------------------------
+// Identifiers and keywords
+// ---------------------------------------------------------------------------
+
+/// Exact keyword dispatch for the 38 reserved words; everything else stays `TOK_IDENT`.
+priv fn lex_keyword_kind(t: str) -> u8 {
+    let n: u64 = t.len()
+    if n < 2u64 || n > 10u64 { return TOK_IDENT }
+    let c0: u8 = t.byte(0u64)
+    if c0 == 'a' {
+        if n == 5u64 && t == "await" { return TOK_KW_AWAIT }
+        return TOK_IDENT
+    }
+    if c0 == 'b' {
+        if n == 5u64 && t == "break" { return TOK_KW_BREAK }
+        return TOK_IDENT
+    }
+    if c0 == 'c' {
+        if n == 4u64 && t == "case" { return TOK_KW_CASE }
+        if n == 5u64 && t == "catch" { return TOK_KW_CATCH }
+        if n == 5u64 && t == "class" { return TOK_KW_CLASS }
+        if n == 5u64 && t == "const" { return TOK_KW_CONST }
+        if n == 8u64 && t == "continue" { return TOK_KW_CONTINUE }
+        return TOK_IDENT
+    }
+    if c0 == 'd' {
+        if n == 2u64 && t == "do" { return TOK_KW_DO }
+        if n == 6u64 && t == "delete" { return TOK_KW_DELETE }
+        if n == 7u64 && t == "default" { return TOK_KW_DEFAULT }
+        if n == 8u64 && t == "debugger" { return TOK_KW_DEBUGGER }
+        return TOK_IDENT
+    }
+    if c0 == 'e' {
+        if n == 4u64 && t == "else" { return TOK_KW_ELSE }
+        if n == 6u64 && t == "export" { return TOK_KW_EXPORT }
+        if n == 7u64 && t == "extends" { return TOK_KW_EXTENDS }
+        return TOK_IDENT
+    }
+    if c0 == 'f' {
+        if n == 3u64 && t == "for" { return TOK_KW_FOR }
+        if n == 5u64 && t == "false" { return TOK_KW_FALSE }
+        if n == 7u64 && t == "finally" { return TOK_KW_FINALLY }
+        if n == 8u64 && t == "function" { return TOK_KW_FUNCTION }
+        return TOK_IDENT
+    }
+    if c0 == 'i' {
+        if n == 2u64 && t == "if" { return TOK_KW_IF }
+        if n == 2u64 && t == "in" { return TOK_KW_IN }
+        if n == 6u64 && t == "import" { return TOK_KW_IMPORT }
+        if n == 10u64 && t == "instanceof" { return TOK_KW_INSTANCEOF }
+        return TOK_IDENT
+    }
+    if c0 == 'l' {
+        if n == 3u64 && t == "let" { return TOK_KW_LET }
+        return TOK_IDENT
+    }
+    if c0 == 'n' {
+        if n == 3u64 && t == "new" { return TOK_KW_NEW }
+        if n == 4u64 && t == "null" { return TOK_KW_NULL }
+        return TOK_IDENT
+    }
+    if c0 == 'r' {
+        if n == 6u64 && t == "return" { return TOK_KW_RETURN }
+        return TOK_IDENT
+    }
+    if c0 == 's' {
+        if n == 5u64 && t == "super" { return TOK_KW_SUPER }
+        if n == 6u64 && t == "switch" { return TOK_KW_SWITCH }
+        return TOK_IDENT
+    }
+    if c0 == 't' {
+        if n == 3u64 && t == "try" { return TOK_KW_TRY }
+        if n == 4u64 && t == "this" { return TOK_KW_THIS }
+        if n == 4u64 && t == "true" { return TOK_KW_TRUE }
+        if n == 5u64 && t == "throw" { return TOK_KW_THROW }
+        if n == 6u64 && t == "typeof" { return TOK_KW_TYPEOF }
+        return TOK_IDENT
+    }
+    if c0 == 'v' {
+        if n == 3u64 && t == "var" { return TOK_KW_VAR }
+        if n == 4u64 && t == "void" { return TOK_KW_VOID }
+        return TOK_IDENT
+    }
+    if c0 == 'w' {
+        if n == 4u64 && t == "with" { return TOK_KW_WITH }
+        if n == 5u64 && t == "while" { return TOK_KW_WHILE }
+        return TOK_IDENT
+    }
+    if c0 == 'y' {
+        if n == 5u64 && t == "yield" { return TOK_KW_YIELD }
+        return TOK_IDENT
+    }
+    TOK_IDENT
+}
+
+/// Unicode 16.0.0 `ID_Start` (DerivedCoreProperties.txt, 677 sorted inclusive ranges,
+/// surrogates excluded), encoded as 5-bit base-64 delta-varints.
+priv const LEX_UCD_ID_START: str = "b2P6Pp10A0405M1U1jE4BE47010b441123106012101J1s21k48f51f1206i1h2Q43n1k1d111c310F171A220G01TTy2B0Oa191405L409030NO7A5N15Hj1W1v130I079FF47212L16103330G0D112E1A085412L16111111V310J2G8121L16111430I0F1N0B7212L16111430U112F0H015321331101131323BM0u17121M1F30Q22021U047121M191430V111F1H8121i120G05282O55H3N181026W1p111C6W1110141N101911902410L3a10/171d1R4t3k1K0G5433031724CC0Hf110502k11mA132610132i1132a1132610132E1y1132c2f1FGv2253lJ2G1P5k23A7HDIEHEC12Ft1d1040d2y27i1105f2AUr1T24Bl14Pw1M9u1s20Z2o1H7w1TD1Al1Qd1j12Ad12A5k122j131511305/5a2v8252f125271010101U2u11610321633254C5216u30D0GCf30402910256010101F235440Hi1xt2e76331Cf110502x170GM9616161616161616gH2P874244v2441z2135k11Z2HVq1FaG/n6a2muLd2n12m83FA1Ko1GU2p2h182g32c2211017LF12131MTt1Er1+153011BRAMPS7o1S0G419A41i1N217KM303r11031242010O22A72C5252596161k11D6s3TdZACM4q1ei8nB2j3g16C450191C141011111l3b1kBI/12v1i1Bu341g4e1P6PBy235252522d1B1P1I111E2Dc1W3f2u1l8S3q1p1VDT5f1AT2d14714k1Z4Id14d14h18t1CA1E16111A1E16113t1Cw99LA7O51j118f25201l111302MAM9Ub2I11ALAPg2x161a20F3121Sk1S3Sd171RRv1ALAIDHo3i2x1s1Ds1Dd1g1R9MW7j161G2X1SA08Lk1Ho1KRMCu1z1120Dm1a1OQd1T0208c130Cp1E3L010d1H1OJ1/1610131E197o1g17212L16111430I0C4U910201f110P010m1u1I3K2Up1K110y5o1j13e1p1K0X1k1D0h2Qf16z5l1u3/1V72027111NF010+272g1G010S0Ah170L0Bn1J0Ii2h6a1V81e1H0r1Tq36111f1L0P5111VE0hAIF01C1b1Y30p2zSg3o3Hd6ms2a3Fpb1H5PWY35gIzv6Tcx1yH7UHo2HTIp1G3VK5IqDm1t6/1a4k250c2Ca2110Sx/58vg1j19hx8316111c9F0T220E38lCei2k35C3879gX5u21g2112021231B10161a21327161R131410361tA2O1O1U1O1U1O1U1O1U1O17uz1U65f8Z1s4m1A6G0bATIl1eFRe7T20pF613111E1e6X1d270uf131Q1110201913101060401010121110201010101011102316131310191G52141Gek4/wj1a1zb46Z62bu5Eqj7FnJcn2ZGcp1kW45/c4"
+
+/// Unicode 16.0.0 `ID_Continue` (DerivedCoreProperties.txt, 793 sorted inclusive ranges,
+/// surrogates excluded), encoded as 5-bit base-64 delta-varints.
+priv const LEX_UCD_ID_CONTINUE: str = "q197P401Pp10A010205M1U1jE4BE47010Hu311231064101J1s21k4142f51f1206i18m1101111108Q43TA5j24f317291I20GW12e3Ev140202n1IR4A5N158k21a4291I17212L1610332821238041142BA0102215412L16111111201441223073107FB218121L16111429121220F329961217212L1611142821227241142910G115321331101131323B4432132060E9GC121M1F2812137112202329G317121M19142812137161132912CC121s11214537429A5121H3N181026304510176921Dz15E19h1110141N101M2410161923a10N169B01010491d14J1H1d190z1j26n22f110502k11mA132610132i1132a1132610132E1y1132c22298EFGv2253lJ2G1P5k23A7L9LBJCC1211Ct2304129b121A6y27k15f2AU1B4BAh124Bl14P6Af1R4+11S2A69D08D1Fr1m239H8Ct3Cx1893q12A5k122G21g15vG252f125271010101U2u11610321633254C5216F1r11J0S0D0GCt1C403BH0402910256010101F235440Hi1xt2e768Cf110502x170FN96161616161616161VfG2PE14244v2261+25k11Z2HVq1FaG/n6a2muLd2n12m83RKp1491s3f182g32c2211017Lv140Jt1Cf2A96N301q12d1CS3a2EA6U1w19D296M3i2O22F24A5252596161k11D6W311296dZACM4q1ei8nB2j3g16C45B1C141011111l3b1kBI/12v1i1B4FGF31O2a141g4J97P401PAz235252522d1B1P1I111E2Dc1W3f2u1i40c4S3q1F0VVDT5k15T2d14714k1Z4296d14d14h18t1CA1E16111A1E16113t1Cw99LA7O51j118f25201l111302MAM9Ub2I11ALAPg2x161a231157121S2240a1S3Sd171TPv1ALAIDHo3i2x1s1Ds1Dh1896f1341MW7j11131G2x1a1A08a1VLk1KRM9g2VF9X170DO796u119438d1209e2431C10d1H1e163+1610131E197W1596317212L1611141921222060562634B910201f11910201317D1Tk25943Uf21089g5v128N5c1a230B9g1y1796JSQ2E4966z5W1f3j2L72027111T1128C9g272n12711R+1808j230Ii2h6a1F9681m118F9OT2L1Dj26111l13011188965111e1111579w9M9G1i134DAv20p2zSg3o3Hd6ms2a3Fpb1GLAWY35gIzv6z1gw1yH7U196o2196T24Bw193C99K5IqDm139g6/1a4k24y17Ga2111B1Ex/58vg1j19hx8316111c9F0T220E38lCei2k35C387931rc49gGn12M+G4358726U3u42XDu21g2112021231B10161a21327161R131410361tA2O1O1U1O1U1O1U1O1U1O172r1aGw14r180E0M41Eqc1U65v661G2611145Z1b10q3m13D2940bAUHz1wEj1w6k1fF613111E1e6B6j1l249gf131Q1110201913101060401010121110201010101011102316131310191G52141Guj39ga1/wj1a1zb46Z62bu5Eqj7FnJcn2ZGcp1kW45/c4qkxLp7"
+
+@inline
+priv fn lex_ucd_vdigit(b: u8) -> u64 {
+    if b >= 48u8 && b <= 57u8 {
+        (b.to_u64() - 48u64) << 1u64
+    } else if b >= 65u8 && b <= 86u8 {
+        (b.to_u64() - 55u64) << 1u64
+    } else if b >= 97u8 && b <= 122u8 {
+        ((b.to_u64() - 97u64) << 1u64) | 1u64
+    } else if b >= 87u8 && b <= 90u8 {
+        ((b.to_u64() - 61u64) << 1u64) | 1u64
+    } else if b == 43u8 {
+        (30u64 << 1u64) | 1u64
+    } else {
+        (31u64 << 1u64) | 1u64
+    }
+}
+
+@inline
+@overflow(wrap)
+priv fn lex_ucd_var_u(s: str, mut at: u64) -> u64 {
+    let val: u64 = 0u64
+    let shift: u64 = 0u64
+    while at < s.len() {
+        let raw: u64 = lex_ucd_vdigit(s.byte(at))
+        at = at + 1u64
+        val = val | ((raw >> 1u64) << shift)
+        if (raw & 1u64) == 0u64 { return val }
+        shift = shift + 5u64
+    }
+    val
+}
+
+@overflow(wrap)
+priv fn lex_ucd_contains(table: str, cp: u32) -> bool {
+    let target: u64 = cp.to_u64()
+    let at: u64 = 0u64
+    let prev: u64 = 0u64
+    let n: u64 = table.len()
+    while at < n {
+        let gap: u64 = lex_ucd_var_u(table, mut at)
+        let span: u64 = lex_ucd_var_u(table, mut at)
+        let lo: u64 = prev + gap
+        if target < lo { return false }
+        let hi: u64 = lo + span
+        if target <= hi { return true }
+        prev = hi + 1u64
+    }
+    false
+}
+
+/// Whether `cp` is a valid ECMAScript `IdentifierStartChar` (`$`, `_`, or Unicode `ID_Start`).
+priv fn lex_is_ident_start_scalar(cp: u32) -> bool {
+    if cp < 0x80u32 {
+        let b: u8 = cp.to_u8()
+        if b >= 'a' && b <= 'z' { return true }
+        if b >= 'A' && b <= 'Z' { return true }
+        return b == '_' || b == '$'
+    }
+    if cp > 0x323AFu32 || (cp >= 0xD800u32 && cp <= 0xDFFFu32) { return false }
+    lex_ucd_contains(LEX_UCD_ID_START, cp)
+}
+
+/// Whether `cp` is a valid ECMAScript `IdentifierPartChar` (`$`, ZWNJ/ZWJ, or Unicode `ID_Continue`).
+priv fn lex_is_ident_part_scalar(cp: u32) -> bool {
+    if cp < 0x80u32 {
+        let b: u8 = cp.to_u8()
+        if b >= 'a' && b <= 'z' { return true }
+        if b >= 'A' && b <= 'Z' { return true }
+        if b >= '0' && b <= '9' { return true }
+        return b == '_' || b == '$'
+    }
+    if cp == 0x200Cu32 || cp == 0x200Du32 { return true }
+    if cp > 0xE01EFu32 || (cp >= 0xD800u32 && cp <= 0xDFFFu32) { return false }
+    lex_ucd_contains(LEX_UCD_ID_CONTINUE, cp)
+}
+
+/// Whether `t` is an unconditional ECMAScript reserved word (excluding `let`, `await`, and
+/// `yield`, which remain contextual binding names outside strict/module/async contexts).
+priv fn lex_is_reserved_word(t: str) -> bool {
+    let k: u8 = lex_keyword_kind(t)
+    if k != TOK_IDENT && k != TOK_KW_LET && k != TOK_KW_AWAIT && k != TOK_KW_YIELD {
+        return true
+    }
+    t == "enum"
+}
+
+/// Whether `t` is forbidden as a binding identifier in strict mode and ES modules.
+priv fn lex_is_strict_binding_reserved(t: str) -> bool {
+    if lex_keyword_kind(t) != TOK_IDENT { return true }
+    if t == "enum" || t == "implements" || t == "interface" || t == "package" { return true }
+    if t == "private" || t == "protected" || t == "public" || t == "static" { return true }
+    t == "eval" || t == "arguments"
+}
+
+/// Rebuild an identifier that contains `\u` escapes into its resolved UTF-8 text.
+@overflow(wrap)
+priv fn lex_ident_text(src: str, start: u64, end: u64) -> str {
+    let out: str = std.text.with_capacity(end - start)
+    let i: u64 = start
+    while i < end {
+        let b: u8 = src.byte(i)
+        if b == LEX_BACKSLASH {
+            let (ni, v, ok) = lex_ident_escape(src, i, end)
+            if ok { out.push(std.text.from_scalar(v)) }
+            i = ni
+        } else if b < 0x80u8 {
+            out.push_byte(b)
+            i = i + 1u64
+        } else {
+            let (_, w) = lex_decode_at(src, i)
+            out.push(src[i..(i + w)])
+            i = i + w
+        }
+    }
+    out
+}
+
+@overflow(wrap)
+priv fn lex_scan_ident(mut lex: Lexer, start: u64) -> Token {
+    let n: u64 = lex.len
+    let i: u64 = start
+    let escaped: bool = false
+    let bad: bool = false
+    let first: bool = true
+    while i < n {
+        let b: u8 = lex.src.byte(i)
+        if b == LEX_BACKSLASH {
+            let (ni, v, ok) = lex_ident_escape(lex.src, i, n)
+            if !ok {
+                bad = true
+            } else if first {
+                if !lex_is_ident_start_scalar(v) { bad = true }
+            } else if !lex_is_ident_part_scalar(v) {
+                bad = true
+            }
+            escaped = true
+            first = false
+            i = ni
+            continue
+        }
+        if first {
+            if !lex_is_ident_start(b) { break }
+        } else if !lex_is_ident_part(b) {
+            break
+        }
+        if b < 0x80u8 {
+            i = i + 1u64
+        } else {
+            let (cp, w) = lex_decode_at(lex.src, i)
+            if first {
+                if !lex_is_ident_start_scalar(cp) {
+                    return lex_err_at(mut lex, start, start + w, "unexpected character")
+                }
+            } else if !lex_is_ident_part_scalar(cp) {
+                break
+            }
+            i = i + w
+        }
+        first = false
+    }
+    if bad { return lex_err_at(mut lex, start, i, "invalid identifier escape") }
+    let text: str = if escaped { lex_ident_text(lex.src, start, i) } else { lex.src[start..i].clone() }
+    let kind: u8 = if escaped { TOK_IDENT } else { lex_keyword_kind(text) }
+    let t: Token = lex_tok_new(kind, start, i)
+    t.str_val = text
+    t
+}
+
+// ---------------------------------------------------------------------------
+// Numbers
+// ---------------------------------------------------------------------------
+
+/// One digit group (integer, fraction or exponent) with `_` separators: `(next, digits, bad)`.
+@overflow(wrap)
+priv fn lex_digit_group(src: str, at: u64, n: u64) -> (u64, u64, bool) {
+    let i: u64 = at
+    let count: u64 = 0u64
+    let prev_sep: bool = false
+    let bad: bool = false
+    while i < n {
+        let b: u8 = src.byte(i)
+        if lex_is_digit(b) {
+            count = count + 1u64
+            prev_sep = false
+            i = i + 1u64
+        } else if b == '_' {
+            if prev_sep || count == 0u64 { bad = true }
+            prev_sep = true
+            i = i + 1u64
+        } else {
+            break
+        }
+    }
+    if prev_sep { bad = true }
+    (i, count, bad)
+}
+
+@overflow(wrap)
+priv fn lex_strip_underscores(src: str, lo: u64, hi: u64) -> str {
+    let out: str = std.text.with_capacity(hi - lo)
+    let i: u64 = lo
+    while i < hi {
+        let b: u8 = src.byte(i)
+        if b != '_' && b < 128u8 { out.push_byte(b) }
+        i = i + 1u64
+    }
+    out
+}
+
+/// The decimal spelling handed to `parse_f64`: JavaScript's `1.`, `1.e5` and `.5` are
+/// rewritten as `1`, `1e5` and `0.5` so the parser sees ordinary digits on both sides of a dot.
+@overflow(wrap)
+priv fn lex_numeric_text(src: str, start: u64, end: u64) -> str {
+    let raw: str = lex_strip_underscores(src, start, end)
+    let n: u64 = raw.len()
+    let dot_pos: u64 = n
+    let i: u64 = 0u64
+    while i < n {
+        let b: u8 = raw.byte(i)
+        if b == '.' {
+            dot_pos = i
+            break
+        }
+        if b == 'e' || b == 'E' { break }
+        i = i + 1u64
+    }
+    let drop_dot: bool = false
+    if dot_pos < n {
+        let after: u64 = dot_pos + 1u64
+        if after >= n {
+            drop_dot = true
+        } else if raw.byte(after) == 'e' || raw.byte(after) == 'E' {
+            drop_dot = true
+        }
+    }
+    let lead_dot: bool = raw.byte(0u64) == '.'
+    if drop_dot || lead_dot {
+        let out: str = std.text.with_capacity(n + 1u64)
+        if lead_dot { out.push("0") }
+        i = 0u64
+        while i < n {
+            let b: u8 = raw.byte(i)
+            if !(drop_dot && b == '.') && b < 128u8 { out.push_byte(b) }
+            i = i + 1u64
+        }
+        return out
+    }
+    raw
+}
+
+/// The value of a `0x`/`0o`/`0b` digit run; exact while it fits a `u64`, then in `f64`.
+@overflow(wrap)
+priv fn lex_radix_value(src: str, lo: u64, hi: u64, radix: u64) -> f64 {
+    let acc: u64 = 0u64
+    let fits: bool = true
+    let i: u64 = lo
+    while i < hi {
+        let b: u8 = src.byte(i)
+        i = i + 1u64
+        if b == '_' { continue }
+        let d: u64 = lex_hex_digit(b).to_u64()
+        if fits {
+            if acc > (LEX_U64_MAX - d) / radix {
+                fits = false
+            } else {
+                acc = acc * radix + d
+            }
+        }
+    }
+    if fits { return acc.to_f64() }
+    let wide: f64 = 0.0
+    i = lo
+    while i < hi {
+        let b: u8 = src.byte(i)
+        i = i + 1u64
+        if b == '_' { continue }
+        wide = wide * radix.to_f64() + lex_hex_digit(b).to_f64()
+    }
+    wide
+}
+
+@overflow(wrap)
+priv fn lex_scan_radix(mut lex: Lexer, start: u64, radix: u8, digits_start: u64) -> Token {
+    let n: u64 = lex.len
+    let i: u64 = digits_start
+    let count: u64 = 0u64
+    let prev_sep: bool = false
+    let bad: bool = false
+    while i < n {
+        let b: u8 = lex.src.byte(i)
+        let d: u8 = lex_hex_digit(b)
+        if d != 255u8 && d.to_u64() < radix.to_u64() {
+            count = count + 1u64
+            prev_sep = false
+            i = i + 1u64
+        } else if b == '_' {
+            if prev_sep || count == 0u64 { bad = true }
+            prev_sep = true
+            i = i + 1u64
+        } else {
+            break
+        }
+    }
+    if prev_sep { bad = true }
+    if count == 0u64 { return lex_err_at(mut lex, start, i, "invalid numeric literal") }
+    if i < n && lex.src.byte(i) == 'n' {
+        let digits: str = lex_strip_underscores(lex.src, start, i)
+        return lex_bigint_tok(start, i + 1u64, move digits)
+    }
+    if i < n {
+        let b: u8 = lex.src.byte(i)
+        if lex_is_ident_start(b) || lex_is_digit(b) { bad = true }
+    }
+    if bad { return lex_err_at(mut lex, start, i, "invalid numeric literal") }
+    let v: f64 = lex_radix_value(lex.src, digits_start, i, radix.to_u64())
+    lex_num_tok(TOK_NUM, start, i, v)
+}
+
+/// Scan a decimal literal: `.5`, `1.`, `1.5e-3`, `1_000_000`, `123n`.
+@overflow(wrap)
+priv fn lex_scan_decimal(mut lex: Lexer, start: u64) -> Token {
+    let n: u64 = lex.len
+    let b0: u8 = lex.src.byte(start)
+    let i: u64 = start
+    let digits: u64 = 0u64
+    let bad: bool = false
+    let is_float: bool = false
+    if lex_is_digit(b0) {
+        let (g1, c1, b1) = lex_digit_group(lex.src, i, n)
+        i = g1
+        digits = digits + c1
+        if b1 { bad = true }
+        if i < n && lex.src.byte(i) == '.' {
+            is_float = true
+            i = i + 1u64
+            let (g2, c2, b2) = lex_digit_group(lex.src, i, n)
+            i = g2
+            digits = digits + c2
+            if b2 { bad = true }
+        }
+    } else {
+        is_float = true
+        i = i + 1u64
+        let (g0, c0, b0bad) = lex_digit_group(lex.src, i, n)
+        i = g0
+        digits = digits + c0
+        if b0bad { bad = true }
+    }
+    if i < n {
+        let e: u8 = lex.src.byte(i)
+        if e == 'e' || e == 'E' {
+            is_float = true
+            i = i + 1u64
+            if i < n {
+                let sg: u8 = lex.src.byte(i)
+                if sg == '+' || sg == '-' { i = i + 1u64 }
+            }
+            let (g3, c3, b3) = lex_digit_group(lex.src, i, n)
+            i = g3
+            if c3 == 0u64 { bad = true }
+            if b3 { bad = true }
+        }
+    }
+    if !is_float && !bad && i < n && lex.src.byte(i) == 'n' {
+        // `0n` is fine but a legacy-style `0_1n` or `01n` is not an ECMAScript BigInt.
+        if lex.src.byte(start) == '0' && i > start + 1u64 {
+            return lex_err_at(mut lex, start, i + 1u64, "invalid bigint literal")
+        }
+        let digits_text: str = lex_strip_underscores(lex.src, start, i)
+        return lex_bigint_tok(start, i + 1u64, move digits_text)
+    }
+    if i < n {
+        let t: u8 = lex.src.byte(i)
+        if lex_is_ident_start(t) || lex_is_digit(t) { bad = true }
+    }
+    if bad || digits == 0u64 {
+        let at: u64 = if i > start { i } else { start + 1u64 }
+        return lex_err_at(mut lex, start, at, "invalid numeric literal")
+    }
+    // Leading-zero integer literals (`017`, `00`, `08`, `09`) are legacy octals / non-octal
+    // decimals: forbidden in strict mode, and pure octal digits (`0`..`7`) evaluate in base 8 in
+    // sloppy mode. Leading zero with a numeric separator (`0_1`) is always a syntax error.
+    let is_legacy_octal: bool = false
+    if b0 == '0' && start + 1u64 < i {
+        let b1: u8 = lex.src.byte(start + 1u64)
+        if b1 == '_' {
+            return lex_err_at(mut lex, start, start + 2u64, "invalid numeric literal")
+        }
+        if lex_is_digit(b1) {
+            is_legacy_octal = true
+            // Numeric separators are forbidden inside legacy octal / non-octal decimal literals.
+            let si: u64 = start
+            while si < i {
+                if lex.src.byte(si) == '_' {
+                    return lex_err_at(mut lex, start, si + 1u64, "invalid numeric literal")
+                }
+                si = si + 1u64
+            }
+            if !is_float {
+                let all_oct: bool = true
+                let oi: u64 = start + 1u64
+                while oi < i {
+                    let ob: u8 = lex.src.byte(oi)
+                    if ob < '0' || ob > '7' {
+                        all_oct = false
+                        break
+                    }
+                    oi = oi + 1u64
+                }
+                if all_oct {
+                    let acc: f64 = 0.0
+                    let oi2: u64 = start + 1u64
+                    while oi2 < i {
+                        acc = acc * 8.0 + (lex.src.byte(oi2) - '0').to_f64()
+                        oi2 = oi2 + 1u64
+                    }
+                    let tok: Token = lex_num_tok(TOK_NUM, start, i, acc)
+                    tok.legacy_octal = true
+                    return tok
+                }
+            }
+        }
+    }
+    // The grammar above already refused malformed literals, so a parse failure here is a
+    // library limit rather than a syntax error; keep the token and let the value fall back.
+    let text: str = lex_numeric_text(lex.src, start, i)
+    let v: f64 = try { std.num.parse_f64(text)? } catch { std.Malformed { .. } => 0.0 }
+    let tok: Token = lex_num_tok(TOK_NUM, start, i, v)
+    tok.legacy_octal = is_legacy_octal
+    tok
+}
+
+@overflow(wrap)
+priv fn lex_scan_number(mut lex: Lexer, start: u64) -> Token {
+    let n: u64 = lex.len
+    if lex.src.byte(start) == '0' && start + 1u64 < n {
+        let b1: u8 = lex.src.byte(start + 1u64)
+        if b1 == 'x' || b1 == 'X' { return lex_scan_radix(mut lex, start, 16u8, start + 2u64) }
+        if b1 == 'o' || b1 == 'O' { return lex_scan_radix(mut lex, start, 8u8, start + 2u64) }
+        if b1 == 'b' || b1 == 'B' { return lex_scan_radix(mut lex, start, 2u8, start + 2u64) }
+    }
+    lex_scan_decimal(mut lex, start)
+}
+
+// ---------------------------------------------------------------------------
+// String literals
+// ---------------------------------------------------------------------------
+
+@overflow(wrap)
+priv fn lex_scan_string(mut lex: Lexer, start: u64) -> Token {
+    let n: u64 = lex.len
+    let qbyte: u8 = lex.src.byte(start)
+    let acc: LexAcc = lex_acc_new(n - start)
+    let i: u64 = start + 1u64
+    let closed: bool = false
+    let bad_escape: bool = false
+    let broken_at: u64 = n
+    while i < n {
+        let b: u8 = lex.src.byte(i)
+        if b == qbyte {
+            closed = true
+            i = i + 1u64
+            break
+        }
+        if b == LEX_BACKSLASH {
+            let (ni, ok) = lex_escape(mut acc, lex.src, i, n)
+            if !ok {
+                bad_escape = true
+                broken_at = if ni < n { ni } else { n }
+                break
+            }
+            i = ni
+            continue
+        }
+        if lex_is_line_term_at(lex.src, i, b) {
+            broken_at = i
+            break
+        }
+        i = lex_acc_scalar(mut acc, lex.src, i)
+    }
+    if bad_escape {
+        return lex_err_at(mut lex, start, broken_at, "invalid escape sequence")
+    }
+    if !closed {
+        return lex_err_at(mut lex, start, broken_at, "unterminated string literal")
+    }
+    lex_acc_token(move acc, TOK_STR, start, i)
+}
+
+// ---------------------------------------------------------------------------
+// Template literals
+// ---------------------------------------------------------------------------
+
+/// The raw template text with `\r\n` and `\r` normalized to `\n`.
+@overflow(wrap)
+priv fn lex_raw_normalize(src: str, lo: u64, hi: u64) -> str {
+    let i: u64 = lo
+    let has_cr: bool = false
+    while i < hi {
+        if src.byte(i) == '\r' { has_cr = true; break }
+        i = i + 1u64
+    }
+    if !has_cr { return src[lo..hi].clone() }
+    let out: str = std.text.with_capacity(hi - lo)
+    let run: u64 = lo
+    i = lo
+    while i < hi {
+        if src.byte(i) == '\r' {
+            if i > run { out.push(src[run..i]) }
+            out.push("\n")
+            i = i + 1u64
+            if i < hi && src.byte(i) == '\n' { i = i + 1u64 }
+            run = i
+        } else {
+            i = i + 1u64
+        }
+    }
+    if hi > run { out.push(src[run..hi]) }
+    out
+}
+
+/// Scan a template chunk from `body_start`; `tok_start` is the backtick or the `}`.
+@overflow(wrap)
+priv fn lex_scan_tmpl_body(mut lex: Lexer, body_start: u64, tok_start: u64, is_head: bool) -> Token {
+    let n: u64 = lex.len
+    let acc: LexAcc = lex_acc_new(n - body_start)
+    let i: u64 = body_start
+    let closed: bool = false
+    let kind: u8 = TOK_ERROR
+    let term: u64 = n
+    let end: u64 = n
+    while i < n {
+        let b: u8 = lex.src.byte(i)
+        if b == LEX_BACKTICK {
+            closed = true
+            kind = if is_head { TOK_NO_SUB_TMPL } else { TOK_TMPL_TAIL }
+            term = i
+            end = i + 1u64
+            break
+        }
+        if b == '$' && i + 1u64 < n && lex.src.byte(i + 1u64) == '{' {
+            closed = true
+            kind = if is_head { TOK_TMPL_HEAD } else { TOK_TMPL_MID }
+            term = i
+            end = i + 2u64
+            break
+        }
+        if b == LEX_BACKSLASH {
+            let (ni, ok) = lex_escape(mut acc, lex.src, i, n)
+            if !ok { acc.invalid = true }
+            i = ni
+            continue
+        }
+        i = lex_acc_scalar(mut acc, lex.src, i)
+    }
+    if !closed {
+        return lex_err_at(mut lex, tok_start, n, "unterminated template literal")
+    }
+    let raw: str = lex_raw_normalize(lex.src, body_start, term)
+    let t: Token = lex_acc_token(move acc, kind, tok_start, end)
+    t.raw_val = raw
+    t
+}
+
+// ---------------------------------------------------------------------------
+// RegExp literals
+// ---------------------------------------------------------------------------
+
+@overflow(wrap)
+priv fn lex_scan_regex_at(mut lex: Lexer, start: u64) -> Token {
+    let n: u64 = lex.len
+    let i: u64 = start + 1u64
+    let in_class: bool = false
+    let closed: bool = false
+    while i < n {
+        let b: u8 = lex.src.byte(i)
+        if lex_is_line_term_at(lex.src, i, b) {
+            return lex_err_at(mut lex, start, i, "unterminated regular expression")
+        }
+        if b == LEX_BACKSLASH {
+            if i + 1u64 >= n {
+                return lex_err_at(mut lex, start, n, "unterminated regular expression")
+            }
+            let nb: u8 = lex.src.byte(i + 1u64)
+            if lex_is_line_term_at(lex.src, i + 1u64, nb) {
+                return lex_err_at(mut lex, start, i, "unterminated regular expression")
+            }
+            i = i + 2u64
+            continue
+        }
+        if b == '[' {
+            in_class = true
+            i = i + 1u64
+            continue
+        }
+        if b == ']' {
+            in_class = false
+            i = i + 1u64
+            continue
+        }
+        if b == '/' && !in_class {
+            closed = true
+            break
+        }
+        i = i + 1u64
+    }
+    if !closed {
+        return lex_err_at(mut lex, start, n, "unterminated regular expression")
+    }
+    let pat_end: u64 = i
+    let j: u64 = i + 1u64
+    let flags_start: u64 = j
+    while j < n {
+        let b: u8 = lex.src.byte(j)
+        if (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') {
+            j = j + 1u64
+        } else {
+            break
+        }
+    }
+    let t: Token = lex_tok_new(TOK_REGEX, start, j)
+    t.str_val = lex.src[start + 1u64..pat_end].clone()
+    t.raw_val = lex.src[flags_start..j].clone()
+    t
+}
+
+// ---------------------------------------------------------------------------
+// Punctuators
+// ---------------------------------------------------------------------------
+
+@overflow(wrap)
+priv fn lex_scan_punct(mut lex: Lexer, start: u64, b: u8) -> Token {
+    let n: u64 = lex.len
+    let n1: u8 = if start + 1u64 < n { lex.src.byte(start + 1u64) } else { 0u8 }
+    let n2: u8 = if start + 2u64 < n { lex.src.byte(start + 2u64) } else { 0u8 }
+    let n3: u8 = if start + 3u64 < n { lex.src.byte(start + 3u64) } else { 0u8 }
+    match b {
+        '(' => lex_tok_new(TOK_LPAREN, start, start + 1u64),
+        ')' => lex_tok_new(TOK_RPAREN, start, start + 1u64),
+        '{' => lex_tok_new(TOK_LBRACE, start, start + 1u64),
+        '}' => lex_tok_new(TOK_RBRACE, start, start + 1u64),
+        '[' => lex_tok_new(TOK_LBRACKET, start, start + 1u64),
+        ']' => lex_tok_new(TOK_RBRACKET, start, start + 1u64),
+        ';' => lex_tok_new(TOK_SEMI, start, start + 1u64),
+        ',' => lex_tok_new(TOK_COMMA, start, start + 1u64),
+        ':' => lex_tok_new(TOK_COLON, start, start + 1u64),
+        '~' => lex_tok_new(TOK_TILDE, start, start + 1u64),
+        '.' => if n1 == '.' && n2 == '.' { lex_tok_new(TOK_ELLIPSIS, start, start + 3u64) } else { lex_tok_new(TOK_DOT, start, start + 1u64) },
+        '?' => if n1 == '.' {
+                   if start + 2u64 < n && lex_is_digit(lex.src.byte(start + 2u64)) {
+                       lex_tok_new(TOK_QUESTION, start, start + 1u64)
+                   } else {
+                       lex_tok_new(TOK_QDOT, start, start + 2u64)
+                   }
+               } else if n1 == '?' {
+                   if n2 == '=' { lex_tok_new(TOK_QQEQ, start, start + 3u64) } else { lex_tok_new(TOK_QQ, start, start + 2u64) }
+               } else {
+                   lex_tok_new(TOK_QUESTION, start, start + 1u64)
+               },
+        '=' => if n1 == '=' {
+                   if n2 == '=' { lex_tok_new(TOK_EQEQEQ, start, start + 3u64) } else { lex_tok_new(TOK_EQEQ, start, start + 2u64) }
+               } else if n1 == '>' {
+                   lex_tok_new(TOK_ARROW, start, start + 2u64)
+               } else {
+                   lex_tok_new(TOK_EQ, start, start + 1u64)
+               },
+        '!' => if n1 == '=' {
+                   if n2 == '=' { lex_tok_new(TOK_BANGEQEQ, start, start + 3u64) } else { lex_tok_new(TOK_BANGEQ, start, start + 2u64) }
+               } else {
+                   lex_tok_new(TOK_BANG, start, start + 1u64)
+               },
+        '+' => if n1 == '+' { lex_tok_new(TOK_PLUSPLUS, start, start + 2u64) }
+               else if n1 == '=' { lex_tok_new(TOK_PLUSEQ, start, start + 2u64) }
+               else { lex_tok_new(TOK_PLUS, start, start + 1u64) },
+        '-' => if n1 == '-' { lex_tok_new(TOK_MINUSMINUS, start, start + 2u64) }
+               else if n1 == '=' { lex_tok_new(TOK_MINUSEQ, start, start + 2u64) }
+               else { lex_tok_new(TOK_MINUS, start, start + 1u64) },
+        '*' => if n1 == '*' {
+                   if n2 == '=' { lex_tok_new(TOK_STARSTAREQ, start, start + 3u64) } else { lex_tok_new(TOK_STARSTAR, start, start + 2u64) }
+               } else if n1 == '=' {
+                   lex_tok_new(TOK_STAREQ, start, start + 2u64)
+               } else {
+                   lex_tok_new(TOK_STAR, start, start + 1u64)
+               },
+        '/' => if n1 == '=' { lex_tok_new(TOK_SLASHEQ, start, start + 2u64) } else { lex_tok_new(TOK_SLASH, start, start + 1u64) },
+        '%' => if n1 == '=' { lex_tok_new(TOK_PERCENTEQ, start, start + 2u64) } else { lex_tok_new(TOK_PERCENT, start, start + 1u64) },
+        '&' => if n1 == '&' {
+                   if n2 == '=' { lex_tok_new(TOK_AMPAMPEQ, start, start + 3u64) } else { lex_tok_new(TOK_AMPAMP, start, start + 2u64) }
+               } else if n1 == '=' {
+                   lex_tok_new(TOK_AMPEQ, start, start + 2u64)
+               } else {
+                   lex_tok_new(TOK_AMP, start, start + 1u64)
+               },
+        '|' => if n1 == '|' {
+                   if n2 == '=' { lex_tok_new(TOK_PIPEPIPEEQ, start, start + 3u64) } else { lex_tok_new(TOK_PIPEPIPE, start, start + 2u64) }
+               } else if n1 == '=' {
+                   lex_tok_new(TOK_PIPEEQ, start, start + 2u64)
+               } else {
+                   lex_tok_new(TOK_PIPE, start, start + 1u64)
+               },
+        '^' => if n1 == '=' { lex_tok_new(TOK_CARETEQ, start, start + 2u64) } else { lex_tok_new(TOK_CARET, start, start + 1u64) },
+        '<' => if n1 == '<' {
+                   if n2 == '=' { lex_tok_new(TOK_SHLEQ, start, start + 3u64) } else { lex_tok_new(TOK_SHL, start, start + 2u64) }
+               } else if n1 == '=' {
+                   lex_tok_new(TOK_LE, start, start + 2u64)
+               } else {
+                   lex_tok_new(TOK_LT, start, start + 1u64)
+               },
+        '>' => if n1 == '>' {
+                   if n2 == '>' {
+                       if n3 == '=' { lex_tok_new(TOK_USHREQ, start, start + 4u64) } else { lex_tok_new(TOK_USHR, start, start + 3u64) }
+                   } else if n2 == '=' {
+                       lex_tok_new(TOK_SHREQ, start, start + 3u64)
+                   } else {
+                       lex_tok_new(TOK_SHR, start, start + 2u64)
+                   }
+               } else if n1 == '=' {
+                   lex_tok_new(TOK_GE, start, start + 2u64)
+               } else {
+                   lex_tok_new(TOK_GT, start, start + 1u64)
+               },
+        _ => {
+            let (_, w) = lex_decode_at(lex.src, start)
+            lex_err_at(mut lex, start, start + w, "unexpected character")
+        },
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Dispatch
+// ---------------------------------------------------------------------------
+
+@overflow(wrap)
+priv fn lex_dispatch(mut lex: Lexer, start: u64) -> Token {
+    let n: u64 = lex.len
+    let b: u8 = lex.src.byte(start)
+    if b == '"' || b == '\'' { return lex_scan_string(mut lex, start) }
+    if b == LEX_BACKTICK { return lex_scan_tmpl_body(mut lex, start + 1u64, start, true) }
+    if lex_is_digit(b) { return lex_scan_number(mut lex, start) }
+    if b == '.' && start + 1u64 < n && lex_is_digit(lex.src.byte(start + 1u64)) {
+        return lex_scan_number(mut lex, start)
+    }
+    if lex_is_ident_start(b) { return lex_scan_ident(mut lex, start) }
+    lex_scan_punct(mut lex, start, b)
+}
+
+/// Scan one token at `lex.pos` and leave `lex.pos` just past it.
+@overflow(wrap)
+priv fn lex_scan_next(mut lex: Lexer) -> Token {
+    let skip: (bool, bool) = lex_skip_trivia(mut lex)
+    let nl: bool = skip.0
+    if !skip.1 {
+        let at: u64 = lex.pos
+        let t: Token = lex_err_at(mut lex, at, lex.len, "unterminated comment")
+        t.had_newline = nl
+        return t
+    }
+    if lex.pos >= lex.len {
+        let t: Token = lex_tok_new(TOK_EOF, lex.len, lex.len)
+        t.had_newline = nl
+        return t
+    }
+    let start: u64 = lex.pos
+    let t: Token = lex_dispatch(mut lex, start)
+    t.had_newline = nl
+    lex.pos = t.end.to_u64()
+    t
+}

@@ -1,0 +1,357 @@
+namespace ps
+
+pub fn ps.out(s: str) needs { std.sys.Stdio } {
+    try { std.sys.Stdio.write_out(std.bytes.of_str(s))? } catch { std.sys.IoError { .. } => {} }
+}
+
+pub fn ps.err(s: str) needs { std.sys.Stdio } {
+    try { std.sys.Stdio.write_err_bytes(std.bytes.of_str(s))? } catch { std.sys.IoError { .. } => {} }
+}
+
+pub fn ps.jstr(s: str) -> str {
+    std.json.encode(s)
+}
+
+pub fn ps.cmp_str(a: str, b: str) -> std.Ordering {
+    if a < b { std.Ordering.Less } else if a > b { std.Ordering.Greater } else { std.Ordering.Equal }
+}
+
+pub fn ps.sort_strs(xs: Vec<str>) -> Vec<str> {
+    let out = xs.clone()
+    out.sort_by { a, b => ps.cmp_str(a, b) }
+    out
+}
+
+pub fn ps.hex_byte(v: u8) -> str {
+    let hex = "0123456789abcdef"
+    let hi = (v.to_u64() >> 4u64)
+    let lo = (v & 15u8).to_u64()
+    let a = hex[hi..hi + 1u64]
+    let b = hex[lo..lo + 1u64]
+    "${a}${b}"
+}
+
+pub fn ps.hex_bytes(b: [u8]) -> str {
+    let out = ""
+    loop (i: u64 = 0u64) {
+        if i >= b.len() { break }
+        out.push(ps.hex_byte(b[i]))
+        continue(i + 1u64)
+    }
+    out
+}
+
+pub fn ps.sha256_hex(s: str) -> str {
+    ps.hex_bytes(std.crypto.sha256(std.bytes.of_str(s)))
+}
+
+pub fn ps.read_opt(path: str) -> Option<str> needs { std.sys.Fs } {
+    try { Option.Some(std.sys.Fs.read_text(path)?) }
+    catch { std.sys.IoError { .. } => Option.None, Malformed { .. } => Option.None }
+}
+
+pub fn ps.exists(path: str) -> bool needs { std.sys.Fs } {
+    try { std.sys.Fs.exists(path)? } catch { std.sys.IoError { .. } => false }
+}
+
+pub fn ps.is_dir(path: str) -> bool needs { std.sys.Fs } {
+    let st: Option<std.sys.Stat> = try { Option.Some(std.sys.Fs.stat(path)?) }
+        catch { std.sys.IoError { .. } => Option.None }
+    match st {
+        .Some(s) => s.kind == std.sys.FileKind.Dir,
+        .None => false
+    }
+}
+
+pub fn ps.make_dir(path: str) -> Option<str> needs { std.sys.Fs } {
+    try { std.sys.Fs.make_dir_all(path)?; Option.None }
+    catch { std.sys.IoError { .. } => Option.Some("cannot create directory: ${path}") }
+}
+
+pub fn ps.parent_dir(path: str) -> str {
+    try { std.path.parent(path)? } catch { std.NotFound { .. } => "." }
+}
+
+pub fn ps.write_if_changed(path: str, text: str) -> Option<str> needs { std.sys.Fs } {
+    let prev = ps.read_opt(path) ?? ""
+    if prev == text { return Option.None }
+    match ps.make_dir(ps.parent_dir(path)) {
+        .Some(e) => return Option.Some(e),
+        .None => {}
+    }
+    try { std.sys.Fs.write(path, std.bytes.of_str(text))?; Option.None }
+    catch { std.sys.IoError { .. } => Option.Some("cannot write: ${path}") }
+}
+
+pub fn ps.ensure_file(path: str) -> Option<str> needs { std.sys.Fs } {
+    if ps.exists(path) { return Option.None }
+    try { std.sys.Fs.write(path, std.bytes.of_str(""))?; Option.None }
+    catch { std.sys.IoError { .. } => Option.Some("cannot write: ${path}") }
+}
+
+pub fn ps.remove_tree(path: str) -> Option<str> needs { std.sys.Fs } {
+    try { std.sys.Fs.remove_tree(path)?; Option.None }
+    catch { std.sys.IoError { .. } => Option.Some("cannot remove: ${path}") }
+}
+
+pub fn ps.read_stdin() -> str needs { std.sys.Stdio } {
+    let b = try { std.sys.Stdio.read_all_bytes(33554432u64)? } catch { std.sys.IoError { .. } => std.bytes.Bytes.new() }
+    try { b.to_str()? } catch { Malformed { .. } => "" }
+}
+
+pub fn ps.normalize_key(raw: str) -> Option<str> needs { std.sys.Fs, std.sys.Env } {
+    let stripped = if raw.ends_with("\r") { raw[0u64..raw.len() - 1u64].clone() } else { raw.clone() }
+    if stripped.contains("\n") || stripped.contains("\0") {
+        return Option.None
+    }
+    let relative = if std.path.is_abs(stripped) {
+        let cwd = std.os.env("PWD") catch { _ => "" }
+        let rel = std.path.relative(cwd, stripped)
+        if rel.starts_with("..") || std.path.is_abs(rel) {
+            return Option.None
+        }
+        rel
+    } else {
+        stripped.clone()
+    }
+    let with_slashes = relative.replace("\\", "/")
+    let posix = std.path.normalize(with_slashes)
+    if posix.starts_with("/") || posix.len() == 0u64 || posix == "." || posix.split("/").contains("..") {
+        return Option.None
+    }
+    let key = if posix.starts_with("./") { posix[2u64..posix.len()].clone() } else { posix }
+    Option.Some(key)
+}
+
+pub fn ps.is_explicit_ext(path: str) -> bool {
+    path.ends_with(".ts") || path.ends_with(".tsx") || path.ends_with(".mts") || path.ends_with(".cts")
+}
+
+pub fn ps.is_self_path(path: str) -> bool {
+    for seg in path.split("/") {
+        if seg == "stepdown-rule" || seg.starts_with("stepdown-rule.") {
+            return true
+        }
+    }
+    false
+}
+
+pub fn ps.glob_seg_match(pat: str, seg: str) -> bool {
+    let p = pat.split("*")
+    if p.len() == 1u64 {
+        if pat.len() == 1u64 && pat == "?" { return seg.len() == 1u64 }
+        return pat == seg
+    }
+    if pat.len() == 1u64 && pat == "*" { return true }
+    let first = p[0]
+    if !seg.starts_with(first) { return false }
+    let rest = seg[first.len()..seg.len()]
+    let tail = p[p.len() - 1u64]
+    if !rest.ends_with(tail) { return false }
+    let mid = rest[0u64..rest.len() - tail.len()]
+    let k = p.len() - 2u64
+    loop (i: u64 = 0u64) {
+        if i >= k { break }
+        let part = p[i + 1u64]
+        let at = mid.find(part) catch { _ => { return false } }
+        continue(i + 1u64)
+    }
+    true
+}
+
+pub fn ps.glob_match(pat: str, path: str) -> bool {
+    ps.match_glob(pat, path)
+}
+
+fn ps_glob_match_segs(pat: Vec<str>, pi: u64, path: Vec<str>, si: u64) -> bool {
+    if pi >= pat.len() { return si >= path.len() }
+    if pat[pi] == "**" {
+        if ps_glob_match_segs(pat, pi + 1u64, path, si) { return true }
+        loop (k: u64 = si) {
+            if k >= path.len() { break }
+            if ps_glob_match_segs(pat, pi, path, k + 1u64) { return true }
+            continue(k + 1u64)
+        }
+        return false
+    }
+    if si >= path.len() { return false }
+    if !ps.glob_seg_match(pat[pi], path[si]) { return false }
+    ps_glob_match_segs(pat, pi + 1u64, path, si + 1u64)
+}
+
+pub fn ps.walk_ts(dir: str, ignore: Vec<str>, move out: Vec<str>) -> Vec<str> needs { std.sys.Fs, std.sys.Env } {
+    let entries = try { std.sys.Fs.list(dir)? } catch { std.sys.IoError { .. } => return out }
+    let acc = out.clone()
+    for e in entries {
+        let full = if dir == "." { e.name.clone() } else { "${dir}/${e.name}" }
+        if e.kind == std.sys.FileKind.Dir {
+            if e.name == "node_modules" || e.name == "dist" || e.name == "coverage" || e.name == ".git" {
+                continue
+            }
+            if ignore.contains(e.name) { continue }
+            let next = ps.walk_ts(full, ignore, acc.clone())
+            acc.clear()
+            for f in next { acc.push(f.clone()) }
+        } else if e.name.ends_with(".ts") && !e.name.ends_with(".d.ts") {
+            let key = ps.normalize_key(full) ?? full.clone()
+            acc.push(key)
+        }
+    }
+    acc.sort_by { a, b => ps.cmp_str(a, b) }
+    acc
+}
+
+pub fn ps.resolve_glob(pattern: str) -> Vec<str> needs { std.sys.Fs, std.sys.Env } {
+    if !pattern.contains("*") && !pattern.contains("?") {
+        let key = ps.normalize_key(pattern) ?? pattern.clone()
+        if ps.exists(key) { return [key] }
+        return []
+    }
+    let segs = pattern.split("/")
+    let base_parts = Vec.new<str>()
+    loop (i: u64 = 0u64) {
+        if i >= segs.len() { break }
+        if segs[i].contains("*") || segs[i].contains("?") { break }
+        base_parts.push(segs[i].clone())
+        continue(i + 1u64)
+    }
+    let base = if base_parts.len() == 0u64 { "." } else { std.text.join(base_parts, "/") }
+    if ps.is_dir(base) {
+        let ignore: Vec<str> = []
+        let all = ps.walk_ts(base, ignore, [])
+        let out = Vec.new<str>()
+        for f in all {
+            if ps.glob_match(pattern.clone(), f.clone()) { out.push(f.clone()) }
+        }
+        out.sort_by { a, b => ps.cmp_str(a, b) }
+        out
+    } else if base != "." && ps.exists(base) {
+        []
+    } else {
+        []
+    }
+}
+
+pub fn ps.resolve_patterns(patterns: Vec<str>) -> Vec<str> needs { std.sys.Fs, std.sys.Env } {
+    let keys = Set.new<str>()
+    for p in patterns {
+        for f in ps.resolve_glob(p) {
+            keys.insert(f.clone())
+        }
+    }
+    ps.sort_strs(keys.items_view().to_vec())
+}
+
+pub fn ps.now_ns() -> i64 needs { std.sys.Fs } {
+    match ps.make_dir(".doctor") { .Some(_) => return 0i64, .None => {} }
+    try { std.sys.Fs.write(".doctor/.tick", std.bytes.of_str(""))? } catch { std.sys.IoError { .. } => {} }
+    let st: Option<std.sys.Stat> = try { Option.Some(std.sys.Fs.stat(".doctor/.tick")?) }
+        catch { std.sys.IoError { .. } => Option.None }
+    let ns = match st {
+        .Some(st) => st.modified.ns,
+        .None => 0i64
+    }
+    try { std.sys.Fs.remove(".doctor/.tick")? } catch { std.sys.IoError { .. } => {} }
+    ns
+}
+
+pub fn ps.now_ms() -> i64 needs { std.sys.Fs } {
+    ps.now_ns() / 1000000i64
+}
+
+pub fn ps.iso_ms() -> str needs { std.sys.Fs } {
+    let ns = ps.now_ns()
+    let iso = std.time.format_rfc3339(std.time.Timestamp { ns: ns })
+    let head = iso[0u64..23u64].clone()
+    let clean = head.replace(":", "").replace(".", "")
+    "${clean}Z"
+}
+
+pub fn ps.compute_run_id() -> str needs { std.sys.Fs, std.sys.Env } {
+    let cwd = std.os.env("PWD") catch { _ => "" }
+    let iso = ps.iso_ms()
+    "${iso}__${ps.sha256_hex("${cwd}${iso}")[0u64..6u64]}"
+}
+
+pub fn ps.parse_date_ms(s: str) -> Option<i64> {
+    let t = try { std.time.parse_rfc3339(s)? } catch { Malformed { .. } => return Option.None }
+    Option.Some(t.ns / 1000000i64)
+}
+
+pub fn ps.violation_count_for_file(src: str, path: str) -> u64 {
+    let findings = ps.stepdown_findings(src, path)
+    let count = findings.len()
+    count += ps.circular_count(src)
+    count
+}
+
+fn ps.circular_count(src: str) -> u64 {
+    let stripped = ts_strip(src)
+    if !stripped.ok { return 0u64 }
+    let parsed = ps_parse_module(stripped.js, 1048576u64)
+    if !parsed.ok { return 0u64 }
+    let ar = parsed.arena
+    let top = sd_top_decls(ar, stripped.js, parsed.body_start, parsed.body_len)
+    let names = Set.new<str>()
+    for d in top { names.insert(d.name.clone()) }
+    let calls = sd_calls(ar, stripped.js, top)
+    let edges = Map.new<str, Vec<str>>()
+    for c in calls {
+        if c.caller == "<module>" || c.caller == "<anonymous>" { continue }
+        match edges.get_cloned(c.caller.clone()) {
+            .Some(list) => {
+                let next = list.clone()
+                next.push(c.name.clone())
+                edges.insert(c.caller.clone(), next)
+            }
+            .None => {
+                let list = Vec.new<str>()
+                list.push(c.name.clone())
+                edges.insert(c.caller.clone(), list)
+            }
+        }
+    }
+    let visited = Set.new<str>()
+    let stack = Set.new<str>()
+    let path = Vec.new<str>()
+    let cycles = 0u64
+    for d in top {
+        if !visited.contains(d.name.clone()) {
+            cycles = ps_dfs_cycle(d.name, edges, mut visited, mut stack, mut path, cycles)
+        }
+    }
+    cycles
+}
+
+fn ps_dfs_cycle(
+    name: str,
+    edges: Map<str, Vec<str>>,
+    mut visited: Set<str>,
+    mut stack: Set<str>,
+    mut path: Vec<str>,
+    cycles: u64
+) -> u64 {
+    if stack.contains(name.clone()) {
+        let start = path.index_of(name.clone()) catch { _ => { return cycles } }
+        let cycle_len = path.len() - start + 1u64
+        if cycle_len > 2u64 { return cycles + 1u64 }
+        return cycles
+    }
+    if visited.contains(name.clone()) { return cycles }
+    visited.insert(name.clone())
+    stack.insert(name.clone())
+    path.push(name.clone())
+    let total = match edges.lookup(name.clone()) {
+        .Some(nexts) => {
+            let acc = cycles
+            for n in nexts {
+                acc = ps_dfs_cycle(n.clone(), edges, mut visited, mut stack, mut path, acc)
+            }
+            acc
+        }
+        .None => cycles
+    }
+    stack.remove(name)
+    let popped = path.pop() catch { std.NotFound { .. } => "" }
+    total
+}

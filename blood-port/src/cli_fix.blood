@@ -1,0 +1,181 @@
+namespace ps
+
+// File selection shared with the Blood analyze path: explicit paths, directory
+// expansion, and --files-from lists (one path per line).
+priv fn ps.fix_select_files(
+    paths: Vec<str>,
+    files_from: str
+) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError, Malformed } {
+    let out: Vec<str> = []
+    if files_from.len() > 0u64 {
+        let list = std.sys.Fs.read_text(files_from)?
+        for line in list.split("\n") {
+            let p = sd_trim(line)
+            if p.len() > 0u64 && !out.contains(p) { out.push(p) }
+        }
+        return out
+    }
+    for p in paths {
+        ps.fix_add_path(p, mut out)?
+    }
+    out
+}
+
+priv fn ps.fix_add_path(p: str, mut out: Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError, Malformed } {
+    if p.len() == 0u64 || !(std.sys.Fs.exists(p)?) { return }
+    if p.ends_with(".ts") {
+        let readable = true
+        let _ = std.sys.Fs.read_text(p) catch { std.sys.IoError { .. } => { readable = false; "" }, Malformed => { readable = false; "" } }
+        if readable && !out.contains(p) { out.push(p.clone()) }
+        return
+    }
+    let entries = std.sys.Fs.list(p)?
+    for e in entries {
+        if e.hidden { continue }
+        let child = std.path.join(p, e.name)
+        if std.text.show(e.kind) == "dir" {
+            ps.fix_add_path(child, mut out)?
+        } else if e.name.ends_with(".ts") && !out.contains(child) {
+            out.push(child)
+        }
+    }
+}
+
+pub fn ps.cli_fix(args: Vec<str>) -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys.Env } fails { std.sys.IoError, Malformed } {
+    let dry_run = false
+    let format = "human"
+    let explicit_format = false
+    let json_flag = false
+    let files_from = ""
+    let paths: Vec<str> = []
+    let enabled_stepdown = true
+    let enabled_nested = true
+    let i: u64 = 0u64
+    while i < args.len() {
+        let a = args[i]
+        if a == "fix" {
+            // subcommand token
+        } else if a == "--dry-run" {
+            dry_run = true
+        } else if a == "--debug-chunks" {
+        } else if a == "--json" {
+            json_flag = true
+        } else if a == "--format" {
+            if i + 1u64 < args.len() {
+                format = args[i + 1u64]
+                explicit_format = true
+                i += 1u64
+            }
+        } else if a == "--files-from" {
+            if i + 1u64 < args.len() {
+                files_from = args[i + 1u64]
+                i += 1u64
+            }
+        } else if a == "--rules" {
+            if i + 1u64 < args.len() {
+                let rules = args[i + 1u64]
+                enabled_stepdown = rules.contains("stepdown")
+                enabled_nested = rules.contains("nested")
+                i += 1u64
+            }
+        } else if a == "--config" || a == "--ignore" || a == "--baseline" || a == "--report" || a == "--files" || a == "--renames-from" || a == "--seed" || a == "--update-baseline" {
+            if a == "--config" && i + 1u64 < args.len() {
+                ps.fix_apply_config(args[i + 1u64], mut enabled_stepdown, mut enabled_nested)?
+            }
+            if i + 1u64 < args.len() && a != "--config" { i += 1u64 }
+        } else if a.starts_with("-") {
+            // Ignore unknown flags for forward compatibility.
+        } else {
+            paths.push(a.clone())
+        }
+        i += 1u64
+    }
+    if json_flag && !explicit_format { format = "json" }
+    if format != "human" && format != "json" && format != "agents" { format = "human" }
+
+    let selected = ps.fix_select_files(paths, files_from)?
+    let outcomes: Vec<FixOutcome> = []
+    for path in selected {
+        let src = std.sys.Fs.read_text(path)?
+        let outcome = if enabled_stepdown && enabled_nested {
+            ps.fix_source(src, path)
+        } else {
+            ps.fix_source_rules(src, path, enabled_stepdown, enabled_nested)
+        }
+        if outcome.fixed && !dry_run {
+            std.sys.Fs.write(path, std.bytes.of_str(outcome.fixed_content))?
+        }
+        outcomes.push(outcome)
+    }
+
+    let text = ""
+    if format == "json" {
+        text = ps.fix_json_output(outcomes)
+    } else if format == "agents" {
+        text = ps.fix_agents_output(outcomes, dry_run)
+    } else {
+        text = ps.fix_human_output(outcomes, dry_run)
+    }
+    if text.len() > 0u64 {
+        std.sys.Stdio.write_out(std.bytes.of_str(text))?
+    }
+    let failed = false
+    for o in outcomes {
+        if o.errors.len() > 0u64 { failed = true }
+    }
+    if failed { 1u8 } else { 0u8 }
+}
+
+// Read enabledRuleIds from a .stepdownrc.json when present.
+priv fn ps.fix_apply_config(path: str, mut stepdown: bool, mut nested: bool) needs { std.sys.Fs } fails { std.sys.IoError, Malformed } {
+    if !(std.sys.Fs.exists(path)?) { return }
+    let raw = std.sys.Fs.read_text(path)?
+    let idx = sd_find_from(raw, "enabledRuleIds", 0u64)
+    if idx == 0u64 { return }
+    let rest = sd_slice(raw, idx + 15u64, raw.len())
+    let open = sd_find_from(rest, "[", 0u64)
+    if open == 0u64 { return }
+    let close = sd_find_from(rest, "]", open)
+    if close == 0u64 { return }
+    let arr = sd_slice(rest, open + 1u64, close)
+    stepdown = arr.contains("stepdown")
+    nested = arr.contains("nested")
+}
+
+// Rule-subset variant of fix_source.
+pub fn ps.fix_source_rules(src: str, path: str, stepdown: bool, nested: bool) -> FixOutcome {
+    let norm_orig = sd_normalize_source(src)
+    let sd_violations = if stepdown { ps.fix_stepdown_count(src, path) } else { 0u64 }
+    let candidate = src.clone()
+    let errors: Vec<str> = []
+    if sd_violations > 0u64 {
+        let tdz = ps.fix_tdz_error(src)
+        if tdz.len() > 0u64 {
+            errors.push(tdz)
+        } else {
+            candidate = ps.fix_reorder_top(src, path)
+        }
+    }
+    if errors.len() == 0u64 && nested {
+        candidate = ps.fix_nested_pass(candidate)
+    }
+    let norm_candidate = sd_normalize_source(candidate)
+    let fixed = norm_orig != norm_candidate
+    let fr = 0u64
+    let sm = 0u64
+    if fixed {
+        let before = ps.fix_describe(norm_orig)
+        let after = ps.fix_describe(norm_candidate)
+        fr = sd_count_moved_functions(before.functions.clone(), after.functions)
+        sm = sd_count_moved_statements(before, after)
+    }
+    FixOutcome {
+        file: path.clone(),
+        fixed: fixed,
+        original_content: src.clone(),
+        fixed_content: if fixed { norm_candidate } else { src.clone() },
+        functions_reordered: fr,
+        statements_moved: sm,
+        errors: errors
+    }
+}

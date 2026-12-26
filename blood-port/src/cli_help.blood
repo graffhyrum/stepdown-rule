@@ -1,0 +1,203 @@
+namespace ps
+
+pub const HELP_ROOT: str = """
+Usage: stepdown-rule [options] [command]
+
+TypeScript AST analyzer that enforces the stepdown rule for function
+organization
+
+Options:
+  -V, --version                    output the version number
+  -h, --help                       display help for command
+
+Commands:
+  analyze [options] [patterns...]  Analyze files for stepdown rule violations;
+                                   exits with code 1 when violations are found
+                                   (default command)
+  fix [options] [patterns...]      Reorder functions in-place to satisfy
+                                   stepdown/nested rules; rewrites only files
+                                   that have violations
+  doctor [options] [args...]       Diagnose and (with --fix) repair
+                                   stepdown-rule installation/state
+  agents                           Agent-optimized commands: stable JSON
+                                   envelope on stdout
+  help [command]                   display help for command
+"""
+
+pub const HELP_ANALYZE: str = """
+Usage: stepdown-rule analyze [options] [patterns...]
+
+Analyze files for stepdown rule violations; exits with code 1 when violations
+are found (default command)
+
+Arguments:
+  patterns                File patterns to analyze; omit for full scan (default
+                          discovery: "src/**/*.ts")
+
+Options:
+  --ignore <patterns...>  Glob patterns to exclude from analysis (e.g. 'dist/**'
+                          '**/*.test.ts')
+  --config <file>         Path to a .stepdownrc.json config file; CLI flags
+                          override file values (default: ".stepdownrc.json")
+  --json                  Emit machine-readable JSON instead of human-readable
+                          text; useful for editor integrations (alias for
+                          --format json) (default: false)
+  --format <format>       Output presentation: human (default), json, or agents
+                          (choices: "human", "json", "agents")
+  -v, --verbose           Include circular-dependency warnings in human-readable
+                          output (default: false)
+  --rules <ids>           Comma-separated subset of rules to run: 'stepdown'
+                          (caller-before-callee at module scope), 'nested'
+                          (logic-before-nested-functions inside a body); omit to
+                          run all
+  --files <path>          path to include in a scoped run (repeatable) (default:
+                          [])
+  --files-from <path>     newline-separated paths, or - for stdin
+  --renames-from <path>   from<TAB>to rename map for baseline carry
+  --report <format>       structured report format (json)
+  --baseline <path>       path to the violation baseline file
+  --update-baseline       shrink stored baseline counts after a clean run
+  --seed                  create a baseline from the current violation counts
+                          (full scan)
+  -h, --help              display help for command
+"""
+
+pub const HELP_FIX: str = """
+Usage: stepdown-rule fix [options] [patterns...]
+
+Reorder functions in-place to satisfy stepdown/nested rules; rewrites only files
+that have violations
+
+Arguments:
+  patterns                File patterns to analyze; omit for full scan (default
+                          discovery: "src/**/*.ts")
+
+Options:
+  --ignore <patterns...>  Glob patterns to exclude from analysis (e.g. 'dist/**'
+                          '**/*.test.ts')
+  --config <file>         Path to a .stepdownrc.json config file; CLI flags
+                          override file values (default: ".stepdownrc.json")
+  --json                  Emit machine-readable JSON instead of human-readable
+                          text; useful for editor integrations (alias for
+                          --format json) (default: false)
+  --format <format>       Output presentation: human (default), json, or agents
+                          (choices: "human", "json", "agents")
+  --rules <ids>           Comma-separated subset of rules to run: 'stepdown'
+                          (caller-before-callee at module scope), 'nested'
+                          (logic-before-nested-functions inside a body); omit to
+                          run all
+  --dry-run               Preview changes without writing files (default: false)
+  --files <path>          path to include in a scoped run (repeatable) (default:
+                          [])
+  --files-from <path>     newline-separated paths, or - for stdin
+  --renames-from <path>   from<TAB>to rename map for baseline carry
+  --report <format>       structured report format (json)
+  --baseline <path>       path to the violation baseline file
+  --update-baseline       shrink stored baseline counts after a clean run
+  --seed                  create a baseline from the current violation counts
+                          (full scan)
+  -h, --help              display help for command
+"""
+
+pub const HELP_DOCTOR: str = """
+Usage: stepdown-rule doctor [options] [args...]
+
+Diagnose and (with --fix) repair stepdown-rule installation/state
+
+Arguments:
+  args             doctor subcommand and its argument
+
+Options:
+  --fix            Apply fixes with backups (default: false)
+  --dry-run        Print plan without executing (default: false)
+  --json           Emit JSON (default: false)
+  --robot          Emit robot JSON (default: false)
+  --explain <id>   Expand one finding
+  --undo <run>     Undo a run
+  --capabilities   Print capabilities JSON (default: false)
+  --health         One-line liveness (default: false)
+  --robot-docs     Print agent handbook (default: false)
+  --ls             List runs (default: false)
+  --gc             Garbage collect runs (default: false)
+  --before <date>  GC cutoff date
+  --yes            GC confirm (default: false)
+  --robot-triage   Mega-command (default: false)
+  --quick          Cheap detectors only (default: false)
+  --online         Enable network probes (default: false)
+  --only <subs>    Scope detectors (comma)
+  --since <run>    Diff against run
+  -h, --help       display help for command
+"""
+
+pub const HELP_AGENTS: str = """
+Usage: stepdown-rule agents [options] [command]
+
+Agent-optimized commands: stable JSON envelope on stdout
+
+Options:
+  -h, --help                       display help for command
+
+Commands:
+  analyze [options] [patterns...]  Analyze files; stdout is a single JSON
+                                   envelope
+  fix [options] [patterns...]      Fix violations; stdout is a single JSON
+                                   envelope
+  schema <target>                  Emit JSON Schema or rule catalog to stdout
+  help [command]                   display help for command
+"""
+
+pub const HELP_HELP: str = """
+Usage: stepdown-rule [options] [command]
+
+TypeScript AST analyzer that enforces the stepdown rule for function
+organization
+
+Options:
+  -V, --version                    output the version number
+  -h, --help                       display help for command
+
+Commands:
+  analyze [options] [patterns...]  Analyze files for stepdown rule violations;
+                                   exits with code 1 when violations are found
+                                   (default command)
+  fix [options] [patterns...]      Reorder functions in-place to satisfy
+                                   stepdown/nested rules; rewrites only files
+                                   that have violations
+  doctor [options] [args...]       Diagnose and (with --fix) repair
+                                   stepdown-rule installation/state
+  agents                           Agent-optimized commands: stable JSON
+                                   envelope on stdout
+  help [command]                   display help for command
+"""
+
+pub const HELP_VERSION: str = """
+1.1.0
+"""
+
+pub fn ps.help_text(args: Vec<str>) -> str {
+    let version = args.contains("--version") || args.contains("-V")
+    let help = args.contains("--help") || args.contains("-h") || (args.len() > 0u64 && args[0] == "help")
+    if version && !help {
+        return "${HELP_VERSION}\n"
+    }
+    if !help {
+        return ""
+    }
+    let sub = ""
+    if args.len() > 0u64 {
+        let a0 = args[0]
+        if a0 == "analyze" || a0 == "fix" || a0 == "doctor" || a0 == "agents" {
+            sub = a0
+        } else if args.len() > 1u64 {
+            sub = args[1]
+        }
+    }
+    let text = if sub == "analyze" { HELP_ANALYZE }
+    else if sub == "fix" { HELP_FIX }
+    else if sub == "doctor" { HELP_DOCTOR }
+    else if sub == "agents" { HELP_AGENTS }
+    else if args.len() > 0u64 && args[0] == "help" && sub.len() == 0u64 { HELP_HELP }
+    else { HELP_ROOT }
+    "${text}\n"
+}
+

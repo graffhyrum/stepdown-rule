@@ -1,0 +1,219 @@
+namespace ps
+
+// Parser-only BigInt and JS number-to-string shims for the vendored psychoScript frontend.
+// BigIntVal carries the validated digits, radix and sign so `pe_bigint_key` can produce
+// the exact decimal property key without linking the full VM bignum implementation.
+pub struct BigIntVal {
+    neg: bool
+    limbs: Vec<u32>
+    digits: str
+    radix: u32
+}
+
+priv fn sd_is_digit(c: u8, radix: u32) -> bool {
+    if c >= 48u8 && c <= 57u8 {
+        return (c - 48u8).to_u32() < radix
+    }
+    if c >= 97u8 && c <= 102u8 {
+        return (c - 87u8).to_u32() < radix
+    }
+    if c >= 65u8 && c <= 70u8 {
+        return (c - 55u8).to_u32() < radix
+    }
+    false
+}
+
+priv fn sd_digit_val(c: u8) -> u32 {
+    if c >= 48u8 && c <= 57u8 {
+        return (c - 48u8).to_u32()
+    }
+    if c >= 97u8 && c <= 102u8 {
+        return (c - 87u8).to_u32()
+    }
+    (c - 55u8).to_u32()
+}
+
+priv fn sd_big_decimal(digits: str, radix: u32) -> str {
+    if radix == 10u32 {
+        let out = ""
+        let started = false
+        loop (i: u64 = 0u64) {
+            if i >= digits.len() {
+                break
+            }
+            if !started && digits.byte(i) == 48u8 {
+                continue(i + 1u64)
+            }
+            started = true
+            out.push(digits[i..i + 1u64])
+            continue(i + 1u64)
+        }
+        if started { out } else { "0" }
+    } else {
+        // Repeated divide-by-10 on the little-endian digit array.
+        let rem = Vec.new<u32>()
+        let i: u64 = 0u64
+        while i < digits.len() {
+            rem.push(sd_digit_val(digits.byte(i)))
+            i += 1u64
+        }
+        let out = ""
+        while rem.len() > 0u64 {
+            let carry: u32 = 0u32
+            let j: u64 = 0u64
+            let next = Vec.new<u32>()
+            while j < rem.len() {
+                let cur = carry * radix + rem[j]
+                let q = cur / 10u32
+                carry = cur % 10u32
+                if next.len() > 0u64 || q > 0u32 {
+                    next.push(q)
+                }
+                j += 1u64
+            }
+            out.push("${carry}")
+            rem = next
+        }
+        if out.len() == 0u64 { "0" } else { out }
+    }
+}
+
+priv fn sd_own(s: str) -> str {
+    let b = std.bytes.Bytes.new()
+    b.push_str(s)
+    b.to_str() catch { Malformed => "" }
+}
+
+priv fn big_from_str(s: str) -> Option<BigIntVal> {
+    let text = s.trim().clone()
+    if text.len() == 0u64 {
+        return .None
+    }
+    let neg = false
+    let start: u64 = 0u64
+    if text.byte(0u64) == 45u8 {
+        neg = true
+        start = 1u64
+    } else if text.byte(0u64) == 43u8 {
+        start = 1u64
+    }
+    let radix: u32 = 10u32
+    if text.len() > start + 2u64 && text.byte(start) == 48u8 {
+        let c = text.byte(start + 1u64) | 32u8
+        if c == 120u8 { radix = 16u32 } else if c == 111u8 { radix = 8u32 } else if c == 98u8 { radix = 2u32 }
+        if radix != 10u32 {
+            start += 2u64
+        }
+    }
+    if start >= text.len() {
+        return .None
+    }
+    loop (i: u64 = start) {
+        if i >= text.len() {
+            break
+        }
+        if !sd_is_digit(text.byte(i), radix) {
+            return .None
+        }
+        continue(i + 1u64)
+    }
+    .Some(BigIntVal { neg: neg, limbs: [], digits: text[start..text.len()].clone(), radix: radix })
+}
+
+priv fn big_to_str(b: BigIntVal, radix: u32) -> str {
+    let _ = radix
+    let dec = sd_big_decimal(b.digits, b.radix)
+    if b.neg && dec != "0" { "-${dec}" } else { dec }
+}
+
+@overflow(wrap)
+priv fn sd_shortest_parts(raw: str) -> (Vec<u8>, i64) {
+    let epos: u64 = raw.len()
+    let i: u64 = 0u64
+    while i < raw.len() {
+        if raw.byte(i) == 101u8 { epos = i }
+        i = i + 1u64
+    }
+    let mlen: u64 = if epos < raw.len() { epos } else { raw.len() }
+    let exp: i64 = if epos < raw.len() { sd_parse_i64(raw[epos + 1u64..raw.len()]) } else { 0i64 }
+    let dpos: u64 = mlen
+    let i2: u64 = 0u64
+    while i2 < mlen {
+        if raw.byte(i2) == 46u8 { dpos = i2 }
+        i2 = i2 + 1u64
+    }
+    let digits: Vec<u8> = []
+    let i3: u64 = 0u64
+    while i3 < mlen {
+        let b: u8 = raw.byte(i3)
+        if b != 46u8 { digits.push(b - 48u8) }
+        i3 = i3 + 1u64
+    }
+    let lead: u64 = 0u64
+    while lead < digits.len() && digits[lead] == 0u8 { lead += 1u64 }
+    if lead > 0u64 { digits.drop_front(lead) }
+    let keep: u64 = digits.len()
+    while keep > 1u64 && digits[keep - 1u64] == 0u8 { keep = keep - 1u64 }
+    if keep < digits.len() { digits.truncate(keep) }
+    (digits, dpos.to_i64() + exp - lead.to_i64())
+}
+
+priv fn sd_parse_i64(s: str) -> i64 {
+    let neg: bool = s.len() > 0u64 && s.byte(0u64) == 45u8
+    let i: u64 = if neg { 1u64 } else { 0u64 }
+    let v: i64 = 0i64
+    while i < s.len() {
+        let b: u8 = s.byte(i)
+        if b >= 48u8 && b <= 57u8 { v = v * 10i64 + (b - 48u8).to_i64() }
+        i = i + 1u64
+    }
+    if neg { -v } else { v }
+}
+
+@overflow(wrap)
+priv fn sd_radix_layout(digits: Vec<u8>, n: i64, neg: bool) -> str {
+    let k: u64 = digits.len()
+    let out: str = std.text.with_capacity(k + 32u64)
+    if neg { out.push_byte(45u8) }
+    if n > 0i64 && n <= 21i64 {
+        let p: u64 = n.to_u64()
+        if k <= p {
+            for i in 0..k { out.push_byte(48u8 + digits[i] & 127u8) }
+            let z: u64 = p - k
+            for _i in 0..z { out.push_byte(48u8) }
+        } else {
+            for i in 0..p { out.push_byte(48u8 + digits[i] & 127u8) }
+            out.push_byte(46u8)
+            for i in p..k { out.push_byte(48u8 + digits[i] & 127u8) }
+        }
+    } else if n <= 0i64 && n > -6i64 {
+        out.push_byte(48u8)
+        out.push_byte(46u8)
+        let z: u64 = (0i64 - n).to_u64()
+        for _i in 0..z { out.push_byte(48u8) }
+        for i in 0..k { out.push_byte(48u8 + digits[i] & 127u8) }
+    } else {
+        out.push_byte(48u8 + digits[0] & 127u8)
+        if k > 1u64 {
+            out.push_byte(46u8)
+            for i in 1..k { out.push_byte(48u8 + digits[i] & 127u8) }
+        }
+        out.push_byte(101u8)
+        let e: i64 = n - 1i64
+        if e >= 0i64 { out.push_byte(43u8) }
+        out.push_i64(e)
+    }
+    out
+}
+
+priv fn val_f64_to_str(x: f64) -> str {
+    if std.f64.is_nan(x) { return "NaN" }
+    if x == std.f64.INFINITY { return "Infinity" }
+    if x == std.f64.NEG_INFINITY { return "-Infinity" }
+    if x == 0.0 { return "0" }
+    let a: f64 = if x < 0.0 { -x } else { x }
+    let raw: str = std.text.with_capacity(32u64)
+    raw.push_f64_shortest(a)
+    let (digits, n) = sd_shortest_parts(raw)
+    sd_radix_layout(digits, n, x < 0.0)
+}

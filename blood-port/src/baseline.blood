@@ -1,0 +1,607 @@
+namespace ps
+
+pub struct PsBaseline {
+    pub version: u64
+    pub files: Map<str, u64>
+}
+
+pub struct PsRenamePair {
+    pub from: str
+    pub to: str
+}
+
+pub struct PsReportRow {
+    pub path: str
+    pub violations: u64
+    pub baseline: u64
+    pub status: str
+}
+
+pub fn ps.baseline_sort_keys(files: Map<str, u64>) -> Vec<str> {
+    let keys = Vec.new<str>()
+    for k in files.keys_view() { keys.push(k.clone()) }
+    keys.sort_by { a, b => ps.cmp_str(a, b) }
+    keys
+}
+
+pub fn ps.serialize_baseline(doc: PsBaseline) -> str {
+    let keys = ps.baseline_sort_keys(doc.files)
+    let body = ""
+    loop (i: u64 = 0u64) {
+        if i >= keys.len() { break }
+        let key = keys[i]
+        let count = doc.files.get(key.clone()) catch { _ => 0u64 }
+        if count > 0u64 {
+            if body.len() > 0u64 { body.push(",\n") }
+            body.push("    ${ps.jstr(key.clone())}: ${count}")
+        }
+        continue(i + 1u64)
+    }
+    if body.len() == 0u64 {
+        "{\n  \"version\": 1,\n  \"files\": {}\n}\n"
+    } else {
+        "{\n  \"version\": 1,\n  \"files\": {\n${body}\n  }\n}\n"
+    }
+}
+
+pub fn ps.build_seed_baseline(counts: Map<str, u64>) -> PsBaseline {
+    let files = Map.new<str, u64>()
+    for k in counts.keys_view() {
+        let c = counts.get(k.clone()) catch { _ => 0u64 }
+        if c > 0u64 { files.insert(k.clone(), c) }
+    }
+    PsBaseline { version: 1u64, files: files }
+}
+
+pub fn ps.allowed_count(doc: Option<PsBaseline>, key: str) -> u64 {
+    match doc {
+        .Some(d) => match d.files.lookup(key) {
+            .Some(n) => n,
+            .None => 0u64
+        },
+        .None => 0u64
+    }
+}
+
+pub fn ps.prune_missing_keys(doc: PsBaseline, existing: Set<str>) -> PsBaseline {
+    let files = Map.new<str, u64>()
+    for k in doc.files.keys_view() {
+        if existing.contains(k.clone()) {
+            let c = doc.files.get(k.clone()) catch { _ => 0u64 }
+            files.insert(k.clone(), c)
+        }
+    }
+    PsBaseline { version: 1u64, files: files }
+}
+
+pub fn ps.shrink_baseline(doc: PsBaseline, rows: Vec<PsReportRow>, full_scan: bool) -> PsBaseline {
+    let files = doc.files.clone()
+    for row in rows {
+        let prev = files.lookup(row.path.clone())
+        if row.violations > 0u64 {
+            match prev {
+                .Some(p) => {
+                    if row.violations < p { files.insert(row.path.clone(), row.violations) }
+                }
+                .None => { files.insert(row.path.clone(), row.violations) }
+            }
+        } else {
+            match prev {
+                .Some(_) => { files.shift_remove(row.path.clone()) }
+                .None => {}
+            }
+        }
+    }
+    let next = PsBaseline { version: 1u64, files: files }
+    if full_scan {
+        let existing = Set.new<str>()
+        for row in rows { existing.insert(row.path.clone()) }
+        ps.prune_missing_keys(next, existing)
+    } else {
+        next
+    }
+}
+
+pub fn ps.read_baseline(path: str) -> (Option<PsBaseline>, Option<str>) needs { std.sys.Fs, std.sys.Env } {
+    if !ps.exists(path) { return (Option.None, Option.None) }
+    let raw: Option<str> = ps.read_opt(path)
+    match raw {
+        .None => (Option.None, Option.Some("baseline file: invalid JSON")),
+        .Some(text) => ps.parse_baseline_text(text)
+    }
+}
+
+pub fn ps.parse_baseline_text(text: str) -> (Option<PsBaseline>, Option<str>) needs { std.sys.Fs, std.sys.Env } {
+    if text.starts_with("\u{FEFF}") {
+        return (Option.None, Option.Some("baseline file: UTF-8 BOM is not allowed"))
+    }
+    let cur = std.json.Cursor.new(std.bytes.of_str(text))
+    let kind = try { cur.kind()? } catch { std.json.Bad { .. } => return (Option.None, Option.Some("baseline file: invalid JSON")) }
+    if kind != std.json.Kind.Object {
+        return (Option.None, Option.Some("baseline file: invalid shape"))
+    }
+    let ver_cur = try { cur.field("version")? } catch { std.json.Bad { .. } => return (Option.None, Option.Some("baseline file: unsupported version")) }
+    let ver = try { ver_cur.as_u64()? } catch { std.json.Bad { .. } => return (Option.None, Option.Some("baseline file: unsupported version")) }
+    if ver != 1u64 {
+        return (Option.None, Option.Some("baseline file: unsupported version"))
+    }
+    let files_cur = try { cur.field("files")? } catch { std.json.Bad { .. } => return (Option.None, Option.Some("baseline file: invalid files map")) }
+    let fkind = try { files_cur.kind()? } catch { std.json.Bad { .. } => return (Option.None, Option.Some("baseline file: invalid files map")) }
+    if fkind != std.json.Kind.Object {
+        return (Option.None, Option.Some("baseline file: invalid files map"))
+    }
+    let files = Map.new<str, u64>()
+    let fc = files_cur
+    loop {
+        let field = try { fc.next_field()? } catch { std.json.Bad { .. } => return (Option.None, Option.Some("baseline file: invalid files map")) }
+        match field {
+            .None => break,
+            .Some(f) => {
+                let key = try { f.key_str()? } catch { std.json.Bad { .. } => return (Option.None, Option.Some("baseline file: invalid key")) }
+                let nk = match ps.normalize_key(key.clone()) {
+                    .Some(v) => v,
+                    .None => return (Option.None, Option.Some("baseline file: invalid key ${key}"))
+                }
+                let ck = try { f.value.kind()? } catch { std.json.Bad { .. } => return (Option.None, Option.Some("baseline file: invalid count for ${key}")) }
+                if ck != std.json.Kind.Number {
+                    return (Option.None, Option.Some("baseline file: invalid count for ${key}"))
+                }
+                let count = try { f.value.as_u64()? } catch { std.json.Bad { .. } => return (Option.None, Option.Some("baseline file: invalid count for ${key}")) }
+                if count > 0u64 { files.insert(nk, count) }
+            }
+        }
+    }
+    (Option.Some(PsBaseline { version: 1u64, files: files }), Option.None)
+}
+
+pub fn ps.assert_baseline_absent(path: str) -> Option<str> needs { std.sys.Fs } {
+    if ps.exists(path) { Option.Some("baseline file already exists") } else { Option.None }
+}
+
+pub fn ps.assert_baseline_present(doc: Option<PsBaseline>) -> Option<str> {
+    match doc {
+        .Some(_) => Option.None,
+        .None => Option.Some("baseline file missing; run a full scan with --seed first")
+    }
+}
+
+pub fn ps.apply_renames(doc: PsBaseline, pairs: Vec<PsRenamePair>) -> (Option<PsBaseline>, Option<str>) needs { std.sys.Fs } {
+    let sorted = pairs.clone()
+    sorted.sort_by { a, b =>
+        ps.ordered_to(ps.cmp_str(a.to, b.to), ps.cmp_str(a.from, b.from))
+    }
+    let to_counts = Map.new<str, u64>()
+    for p in sorted {
+        let n = to_counts.get(p.to.clone()) catch { _ => 0u64 }
+        if n + 1u64 > 1u64 {
+            return (Option.None, Option.Some("rename map: duplicate to path"))
+        }
+        to_counts.insert(p.to.clone(), n + 1u64)
+    }
+    let remaining = sorted
+    let files = doc.files.clone()
+    loop {
+        if remaining.len() == 0u64 { break }
+        let from_set = Set.new<str>()
+        for p in remaining { from_set.insert(p.from.clone()) }
+        let ready = Vec.new<PsRenamePair>()
+        for p in remaining {
+            if !from_set.contains(p.to.clone()) { ready.push(p.clone()) }
+        }
+        if ready.len() == 0u64 {
+            return (Option.None, Option.Some("rename map contains a cycle"))
+        }
+        for pair in ready {
+            match ps.apply_rename_pair(mut files, pair) {
+                .Some(e) => return (Option.None, Option.Some(e)),
+                .None => {}
+            }
+            remaining = ps.remove_pair(remaining, pair)
+        }
+    }
+    (Option.Some(PsBaseline { version: 1u64, files: files }), Option.None)
+}
+
+fn ps.ordered_to(a: std.Ordering, b: std.Ordering) -> std.Ordering {
+    if a != std.Ordering.Equal { a } else { b }
+}
+
+fn ps.remove_pair(list: Vec<PsRenamePair>, pair: PsRenamePair) -> Vec<PsRenamePair> {
+    let out = Vec.new<PsRenamePair>()
+    let dropped = false
+    for p in list {
+        if !dropped && p.from == pair.from && p.to == pair.to {
+            dropped = true
+            continue
+        }
+        out.push(p.clone())
+    }
+    out
+}
+
+fn ps.apply_rename_pair(mut files: Map<str, u64>, pair: PsRenamePair) -> Option<str> needs { std.sys.Fs } {
+    if !ps.exists(pair.to.clone()) {
+        return Option.Some("rename map: to path does not exist: ${pair.to}")
+    }
+    if !files.contains(pair.from.clone()) { return Option.None }
+    if files.contains(pair.to.clone()) {
+        return Option.Some("rename map: to path already has a baseline key: ${pair.to}")
+    }
+    let carried = files.get(pair.from.clone()) catch { _ => { return Option.None } }
+    files.insert(pair.to.clone(), carried)
+    files.shift_remove(pair.from.clone())
+    Option.None
+}
+
+pub fn ps.build_report_rows(keys: Vec<str>, counts: Map<str, u64>, doc: Option<PsBaseline>) -> Vec<PsReportRow> {
+    let rows = Vec.new<PsReportRow>()
+    for key in keys {
+        let violations = counts.get(key.clone()) catch { _ => 0u64 }
+        let baseline = ps.allowed_count(doc, key.clone())
+        let status = if violations <= baseline { "ok" } else { "fail" }
+        rows.push(PsReportRow {
+            path: key.clone(),
+            violations: violations,
+            baseline: baseline,
+            status: status
+        })
+    }
+    rows
+}
+
+pub fn ps.build_quality_report(rows: Vec<PsReportRow>, exit_code: u8) -> str {
+    let sorted = rows.clone()
+    sorted.sort_by { a, b => ps.cmp_str(a.path, b.path) }
+    let failed = 0u64
+    let violations = 0u64
+    for r in rows {
+        violations += r.violations
+        if r.status == "fail" { failed += 1u64 }
+    }
+    let files = ""
+    loop (i: u64 = 0u64) {
+        if i >= sorted.len() { break }
+        let r = sorted[i]
+        if i > 0u64 { files.push(",") }
+        files.push("{\"path\":${ps.jstr(r.path)},\"violations\":${r.violations},\"baseline\":${r.baseline},\"status\":${ps.jstr(r.status)}}")
+        continue(i + 1u64)
+    }
+    "{\"schema\":\"ts-quality/quality-report/v1\",\"tool\":\"stepdown-rule\",\"exitCode\":${exit_code},\"ok\":${if exit_code == 0u8 { "true" } else { "false" }},\"files\":[${files}],\"totals\":{\"files\":${rows.len()},\"violations\":${violations},\"failed\":${failed}}}\n"
+}
+
+pub fn ps.read_path_lines(source: str, label: str) -> (Vec<str>, Option<str>) needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } {
+    let text: Option<str> = if source == "-" {
+        Option.Some(ps.read_stdin())
+    } else {
+        ps.read_opt(source)
+    }
+    match text {
+        .None => ([], Option.Some("${label}: cannot read ${source}")),
+        .Some(raw) => {
+            if raw.starts_with("\u{FEFF}") {
+                return ([], Option.Some("${label}: UTF-8 BOM is not allowed"))
+            }
+            if raw.contains("\0") {
+                return ([], Option.Some("${label}: contains NUL"))
+            }
+            let out = Vec.new<str>()
+            for line in raw.split("\n") {
+                let stripped = if line.ends_with("\r") { line[0u64..line.len() - 1u64].clone() } else { line.clone() }
+                if stripped.len() == 0u64 { continue }
+                match ps.normalize_key(stripped) {
+                    .Some(key) => out.push(key),
+                    .None => return ([], Option.Some("path contains invalid characters"))
+                }
+            }
+            (out, Option.None)
+        }
+    }
+}
+
+pub fn ps.read_rename_pairs(source: str, label: str) -> (Vec<PsRenamePair>, Option<str>) needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } {
+    let text: Option<str> = if source == "-" {
+        Option.Some(ps.read_stdin())
+    } else {
+        ps.read_opt(source)
+    }
+    match text {
+        .None => ([], Option.Some("${label}: cannot read ${source}")),
+        .Some(raw) => {
+            if raw.starts_with("\u{FEFF}") {
+                return ([], Option.Some("${label}: UTF-8 BOM is not allowed"))
+            }
+            let out = Vec.new<PsRenamePair>()
+            for line in raw.split("\n") {
+                let stripped = if line.ends_with("\r") { line[0u64..line.len() - 1u64].clone() } else { line.clone() }
+                if stripped.len() == 0u64 { continue }
+                let idx = stripped.find("\t") catch { _ => return ([], Option.Some("${label}: expected from<TAB>to on each line")) }
+                let rest = stripped[idx + 1u64..stripped.len()]
+                if rest.contains("\t") {
+                    return ([], Option.Some("${label}: expected from<TAB>to on each line"))
+                }
+                let from = match ps.normalize_key(stripped[0u64..idx].clone()) {
+                    .Some(v) => v,
+                    .None => return ([], Option.Some("path contains invalid characters"))
+                }
+                let to = match ps.normalize_key(rest.clone()) {
+                    .Some(v) => v,
+                    .None => return ([], Option.Some("path contains invalid characters"))
+                }
+                out.push(PsRenamePair { from: from, to: to })
+            }
+            (out, Option.None)
+        }
+    }
+}
+
+pub struct PsReportArgs {
+    pub command: str
+    pub patterns: Vec<str>
+    pub files: Vec<str>
+    pub filesFrom: str
+    pub renamesFrom: str
+    pub report: str
+    pub baseline: str
+    pub format: str
+    pub updateBaseline: bool
+    pub seed: bool
+    pub json: bool
+    pub verbose: bool
+    pub dryRun: bool
+    pub unknown: Vec<str>
+}
+
+pub fn ps.parse_report_args(args: Vec<str>) -> PsReportArgs {
+    let parsed = PsReportArgs {
+        command: "analyze",
+        patterns: [],
+        files: [],
+        filesFrom: "",
+        renamesFrom: "",
+        report: "",
+        baseline: "",
+        format: "",
+        updateBaseline: false,
+        seed: false,
+        json: false,
+        verbose: false,
+        dryRun: false,
+        unknown: []
+    }
+    let cmdSet = false
+    loop (i: u64 = 0u64) {
+        if i >= args.len() { break }
+        let arg = args[i]
+        if arg == "--" {
+            loop (j: u64 = i + 1u64) {
+                if j >= args.len() { break }
+                parsed.patterns.push(args[j].clone())
+                continue(j + 1u64)
+            }
+            break
+        }
+        if arg.starts_with("--") {
+            let eq = arg.find("=") catch { _ => arg.len() }
+            let name = if eq < arg.len() { arg[0u64..eq].clone() } else { arg.clone() }
+            let inline: Option<str> = if eq < arg.len() { Option.Some(arg[eq + 1u64..arg.len()].clone()) } else { Option.None }
+            let next: Option<str> = if inline.is_some() { inline } else if i + 1u64 < args.len() { Option.Some(args[i + 1u64].clone()) } else { Option.None }
+            let consumes = name == "--files" || name == "--files-from" || name == "--renames-from" ||
+                name == "--report" || name == "--baseline" || name == "--config" ||
+                name == "--rules" || name == "--format" || name == "--ignore" ||
+                name == "--explain" || name == "--undo" || name == "--before" || name == "--only" ||
+                name == "--since"
+            if consumes { match next { .Some(v) => { i += 1u64 }, .None => {} } }
+            match name {
+                "--files" => match next { .Some(v) => parsed.files.push(v), .None => {} },
+                "--files-from" => match next { .Some(v) => parsed.filesFrom = v, .None => {} },
+                "--renames-from" => match next { .Some(v) => parsed.renamesFrom = v, .None => {} },
+                "--report" => match next { .Some(v) => parsed.report = v, .None => {} },
+                "--baseline" => match next { .Some(v) => parsed.baseline = v, .None => {} },
+                "--format" => match next { .Some(v) => parsed.format = v, .None => {} },
+                "--seed" => parsed.seed = true,
+                "--update-baseline" => parsed.updateBaseline = true,
+                "--json" => parsed.json = true,
+                "--verbose" => parsed.verbose = true,
+                "--dry-run" => parsed.dryRun = true,
+                _ => parsed.unknown.push(arg.clone())
+            }
+            continue(i + 1u64)
+        }
+        if arg.starts_with("-") && arg.len() > 1u64 {
+            parsed.unknown.push(arg.clone())
+            continue(i + 1u64)
+        }
+        if !cmdSet && (arg == "analyze" || arg == "fix" || arg == "agents") {
+            parsed.command = arg.clone()
+            cmdSet = true
+        } else if cmdSet && (arg == "fix" || arg == "analyze" || arg == "agents") {
+            parsed.patterns.push(arg.clone())
+        } else {
+            parsed.patterns.push(arg.clone())
+        }
+        continue(i + 1u64)
+    }
+    parsed
+}
+
+pub fn ps.usage_err(msg: str) -> u8 needs { std.sys.Stdio } {
+    ps.err("stepdown-rule: ${msg}\n")
+    2u8
+}
+
+pub fn ps.cli_report(args: Vec<str>) -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys.Env } {
+    let a = ps.parse_report_args(args)
+    let reportJson = a.report == "json"
+
+    for p in a.patterns {
+        if p == "fix" || p == "analyze" || p == "agents" {
+            ps.err("Error: \"${p}\" looks like a subcommand, not a file pattern.\n")
+            ps.err("Usage: stepdown-rule ${p} <patterns...>\n")
+            return 2u8
+        }
+    }
+    if a.report.len() > 0u64 && a.report != "json" {
+        return ps.usage_err("unknown --report format: ${a.report}")
+    }
+    if reportJson && (a.json || a.format == "json" || a.format == "agents") {
+        return ps.usage_err("cannot combine --report json with --json or --format")
+    }
+    if a.seed && (a.files.len() > 0u64 || a.filesFrom.len() > 0u64 || a.patterns.len() > 0u64) {
+        return ps.usage_err("--seed requires a full scan with no file targeting")
+    }
+    if a.updateBaseline && a.seed {
+        return ps.usage_err("cannot combine --seed with --update-baseline")
+    }
+    if a.filesFrom == "-" && a.renamesFrom == "-" {
+        return ps.usage_err("cannot read --files-from and --renames-from from stdin at the same time")
+    }
+
+    let literalPaths = Vec.new<str>()
+    for f in a.files {
+        match ps.normalize_key(f) {
+            .Some(k) => literalPaths.push(k),
+            .None => return ps.usage_err("path contains invalid characters")
+        }
+    }
+    let filesFromEmpty = false
+    if a.filesFrom.len() > 0u64 {
+        let res = ps.read_path_lines(a.filesFrom.clone(), "--files-from")
+        match res.1 {
+            .Some(e) => return ps.usage_err(e),
+            .None => {}
+        }
+        for line in res.0 { literalPaths.push(line.clone()) }
+        filesFromEmpty = res.0.len() == 0u64
+    }
+    let renamePairs = Vec.new<PsRenamePair>()
+    if a.renamesFrom.len() > 0u64 {
+        let res = ps.read_rename_pairs(a.renamesFrom.clone(), "--renames-from")
+        match res.1 {
+            .Some(e) => return ps.usage_err(e),
+            .None => {}
+        }
+        for pair in res.0 { renamePairs.push(pair.clone()) }
+    }
+
+    let fullMode = (a.files.len() == 0u64 && a.filesFrom.len() == 0u64 && a.patterns.len() == 0u64) ||
+        (a.filesFrom.len() > 0u64 && a.files.len() == 0u64 && a.patterns.len() == 0u64 && filesFromEmpty)
+    let scanPatterns: Vec<str> = if fullMode { ["src/**/*.ts"].to_vec() } else if a.patterns.len() > 0u64 { a.patterns.clone() } else { ["src/**/*.ts"].to_vec() }
+    let reportKeys = Vec.new<str>()
+    if fullMode {
+        for k in ps.resolve_patterns(scanPatterns) { reportKeys.push(k.clone()) }
+    } else {
+        let raw = Set.new<str>()
+        for p in literalPaths { raw.insert(p.clone()) }
+        let legacyExpandedEmpty = false
+        if a.patterns.len() > 0u64 {
+            let expanded = ps.resolve_patterns(a.patterns.clone())
+            if expanded.len() == 0u64 && literalPaths.len() == 0u64 { legacyExpandedEmpty = true }
+            for f in expanded { raw.insert(f.clone()) }
+        }
+        if legacyExpandedEmpty {
+            ps.err("No files matched: ${std.text.join(a.patterns, ", ")}\n")
+            if reportJson { return 2u8 }
+            return 3u8
+        }
+        let scoped = Vec.new<str>()
+        for k in raw.items_view() {
+            let key = k.clone()
+            if !ps.is_explicit_ext(key.clone()) || ps.is_self_path(key.clone()) { continue }
+            if !ps.exists(key.clone()) { continue }
+            scoped.push(key)
+        }
+        scoped.sort_by { x, y => ps.cmp_str(x, y) }
+        for k in scoped { reportKeys.push(k.clone()) }
+    }
+
+    let baselinePath = if a.baseline.len() > 0u64 { a.baseline.clone() } else { ".quality/stepdown-rule-baseline.json" }
+    let counts = Map.new<str, u64>()
+    for key in reportKeys {
+        let src = ps.read_opt(key.clone()) ?? ""
+        counts.insert(key.clone(), ps.violation_count_for_file(src, key.clone()))
+    }
+
+    if a.seed {
+        match ps.assert_baseline_absent(baselinePath.clone()) {
+            .Some(e) => return ps.usage_err(e),
+            .None => {}
+        }
+        let res = ps.read_baseline(baselinePath.clone())
+        match res.1 {
+            .Some(e) => return ps.usage_err(e),
+            .None => {}
+        }
+        let seedDoc = ps.build_seed_baseline(counts)
+        match ps.write_if_changed(baselinePath.clone(), ps.serialize_baseline(seedDoc)) {
+            .Some(e) => return ps.usage_err(e),
+            .None => {}
+        }
+        if reportJson {
+            let rows = ps.build_report_rows(reportKeys, counts, Option.Some(seedDoc))
+            ps.out(ps.build_quality_report(rows, 0u8))
+            return 0u8
+        }
+        return 0u8
+    }
+
+    let diskRes = ps.read_baseline(baselinePath.clone())
+    match diskRes.1 {
+        .Some(e) => return ps.usage_err(e),
+        .None => {}
+    }
+    let baselineOnDisk = diskRes.0
+    if a.updateBaseline {
+        match ps.assert_baseline_present(baselineOnDisk) {
+            .Some(e) => return ps.usage_err(e),
+            .None => {}
+        }
+    }
+    let effective: Option<PsBaseline> = match baselineOnDisk {
+        .Some(d) => {
+            if renamePairs.len() == 0u64 {
+                Option.Some(d.clone())
+            } else {
+                let rres = ps.apply_renames(d.clone(), renamePairs)
+                match rres.1 {
+                    .Some(e) => return ps.usage_err(e),
+                    .None => rres.0
+                }
+            }
+        }
+        .None => Option.None
+    }
+    let rows = ps.build_report_rows(reportKeys, counts, effective)
+    let failed = false
+    for row in rows {
+        if row.status == "fail" { failed = true }
+    }
+    let exitCode = if failed { 1u8 } else { 0u8 }
+    if a.updateBaseline {
+        match effective {
+            .Some(d) => {
+                if !failed {
+                    let next = ps.shrink_baseline(d, rows.clone(), fullMode)
+                    match ps.write_if_changed(baselinePath.clone(), ps.serialize_baseline(next)) {
+                        .Some(e) => return ps.usage_err(e),
+                        .None => {}
+                    }
+                }
+            }
+            .None => {}
+        }
+    }
+    if reportJson {
+        ps.out(ps.build_quality_report(rows, exitCode))
+        return exitCode
+    }
+    match baselineOnDisk {
+        .Some(_) => exitCode,
+        .None => {
+            let any = false
+            for k in counts.keys_view() {
+                if (counts.get(k.clone()) catch { _ => 0u64 }) > 0u64 { any = true }
+            }
+            if any { 1u8 } else { 0u8 }
+        }
+    }
+}

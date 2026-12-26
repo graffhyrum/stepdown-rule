@@ -1,0 +1,2039 @@
+namespace ps
+
+// Flat AST arena, arena helpers, and the complete Pratt expression parser for
+// PsychoScript-in-Blood. Every AST node lives in one of the AstArena vectors and is
+// addressed by a u32 index; variable-length child lists are slices of id_pool (or of
+// props / var_decls / cases / quasis / import_specs) recorded as (start, len) pairs.
+//
+// AST layout this file guarantees (the compiler must agree with every line of this list):
+//   EXPR_NUM          num_val
+//   EXPR_BIGINT       str_val (digits)
+//   EXPR_STR          str_val (utf8), utf16_val, flag_b = has_utf16
+//   EXPR_BOOL         flag_a
+//   EXPR_NULL/THIS    -
+//   EXPR_IDENT        str_val
+//   EXPR_ARRAY        c = elems_start, d = elems_len      (id_pool of expr ids)
+//   EXPR_OBJECT       c = props_start, d = props_len      (props pool)
+//   EXPR_FUNC         str_val = name, b = params_start, d = params_len,
+//                     c = body_start, a = body_len, flag_a = async, flag_b = generator
+//   EXPR_ARROW        b = params_start, d = params_len, flag_a = async,
+//                     flag_b = expr_body; block body: c = body_start, a = body_len;
+//                     expression body: a = body_expr, c = AST_NONE
+//
+// Both function forms copy their parameter slice into id_pool only after the body
+// slice, so params_start is greater than body_start: take the parameter count from
+// d (params_len), never from body_start - params_start.
+//   EXPR_CLASS        str_val = name, b = heritage (or AST_NONE),
+//                     c = members_start, d = members_len  (props pool)
+//   EXPR_TEMPLATE     b = quasis_start, d = quasis_len, c = exprs_start, a = exprs_len
+//   EXPR_TAGGED_TEMPLATE  a = tag expr, b = quasis_start, d = quasis_len,
+//                     c = exprs_start (exprs_len is always quasis_len - 1)
+//   EXPR_REGEXP       str_val = pattern, raw_val = flags
+//   EXPR_MEMBER/OPT_MEMBER  a = object; computed: b = prop expr, flag_a = true, op = 1;
+//                     not computed: str_val = property name, b = AST_NONE
+//   EXPR_CALL/OPT_CALL/NEW/IMPORT_CALL  a = callee (AST_NONE for IMPORT_CALL),
+//                     c = args_start, d = args_len
+//   EXPR_UNARY        op = TOK_*, a = operand
+//   EXPR_UPDATE       op = TOK_PLUSPLUS/TOK_MINUSMINUS, flag_a = prefix, a = target expr
+//   EXPR_BINARY/LOGICAL  op = TOK_*, a = left, b = right
+//   EXPR_COND         a = test, b = consequent, c = alternate
+//   EXPR_ASSIGN       op = TOK_* assign op, a = TARGET PAT id, b = value expr
+//   EXPR_SEQ          c = exprs_start, d = exprs_len
+//   EXPR_AWAIT        a = argument
+//   EXPR_YIELD        a = argument (or AST_NONE), flag_a = delegate, op = 1 when delegate
+//   EXPR_SPREAD       a = argument
+//   EXPR_SUPER        -
+//   EXPR_UNSUPPORTED  str_val = rejected node name ("MetaProperty")
+//   EXPR_HOLE         -
+//
+// PAT_IDENT   str_val = name
+// PAT_ARRAY   a = elems_start, b = elems_len        (id_pool of pat ids; PAT_HOLE allowed)
+// PAT_OBJECT  a = props_start, b = props_len        (props pool; val_expr = pat id)
+// PAT_ASSIGN  a = inner pat, b = default expr (a parameter's or a nested element's default;
+//             a declarator's own `= init` lives in VarDeclNode.init instead)
+// PAT_REST    a = inner pat
+// PAT_EXPR    a = expr id (assignment targets such as a.b or a[i])
+// PAT_HOLE    -
+//
+// A parenthesized logical expression carries flag_a = true on its EXPR_LOGICAL node;
+// only the ?? / || / && mixing rule reads that bit.
+
+priv const AST_NONE: u32 = 0xffff_ffffu32
+priv const MAX_PARSE_DEPTH: u32 = 256u32
+
+// Expr kinds
+priv const EXPR_NUM: u8             = 0u8
+priv const EXPR_BIGINT: u8          = 1u8
+priv const EXPR_STR: u8             = 2u8
+priv const EXPR_BOOL: u8            = 3u8
+priv const EXPR_NULL: u8            = 4u8
+priv const EXPR_THIS: u8            = 5u8
+priv const EXPR_IDENT: u8           = 6u8
+priv const EXPR_ARRAY: u8           = 7u8
+priv const EXPR_OBJECT: u8          = 8u8
+priv const EXPR_FUNC: u8            = 9u8
+priv const EXPR_ARROW: u8           = 10u8
+priv const EXPR_CLASS: u8           = 11u8
+priv const EXPR_TEMPLATE: u8        = 12u8
+priv const EXPR_TAGGED_TEMPLATE: u8 = 13u8
+priv const EXPR_REGEXP: u8          = 14u8
+priv const EXPR_MEMBER: u8          = 15u8
+priv const EXPR_OPT_MEMBER: u8      = 16u8
+priv const EXPR_CALL: u8            = 17u8
+priv const EXPR_OPT_CALL: u8        = 18u8
+priv const EXPR_NEW: u8             = 19u8
+priv const EXPR_UNARY: u8           = 20u8
+priv const EXPR_UPDATE: u8          = 21u8
+priv const EXPR_BINARY: u8          = 22u8
+priv const EXPR_LOGICAL: u8         = 23u8
+priv const EXPR_COND: u8            = 24u8
+priv const EXPR_ASSIGN: u8          = 25u8
+priv const EXPR_SEQ: u8             = 26u8
+priv const EXPR_AWAIT: u8           = 27u8
+priv const EXPR_YIELD: u8           = 28u8
+priv const EXPR_SPREAD: u8          = 29u8
+priv const EXPR_SUPER: u8           = 30u8
+priv const EXPR_IMPORT_CALL: u8     = 31u8
+priv const EXPR_UNSUPPORTED: u8     = 32u8
+priv const EXPR_HOLE: u8            = 33u8
+priv const EXPR_IMPORT_META: u8     = 34u8
+
+// Stmt kinds
+priv const STMT_BLOCK: u8       = 0u8
+priv const STMT_EMPTY: u8       = 1u8
+priv const STMT_EXPR: u8        = 2u8
+priv const STMT_VAR: u8         = 3u8
+priv const STMT_FUNC: u8        = 4u8
+priv const STMT_CLASS: u8       = 5u8
+priv const STMT_IF: u8          = 6u8
+priv const STMT_WHILE: u8       = 7u8
+priv const STMT_DO_WHILE: u8    = 8u8
+priv const STMT_FOR: u8         = 9u8
+priv const STMT_FOR_IN: u8      = 10u8
+priv const STMT_FOR_OF: u8      = 11u8
+priv const STMT_SWITCH: u8      = 12u8
+priv const STMT_TRY: u8         = 13u8
+priv const STMT_THROW: u8       = 14u8
+priv const STMT_RETURN: u8      = 15u8
+priv const STMT_BREAK: u8       = 16u8
+priv const STMT_CONTINUE: u8    = 17u8
+priv const STMT_LABELED: u8     = 18u8
+priv const STMT_IMPORT: u8      = 19u8
+priv const STMT_UNSUPPORTED: u8 = 20u8
+priv const STMT_EXPORT: u8      = 21u8
+// STMT_EXPORT sub_kinds (matches parser_stmt.blood and esm.blood):
+//   0: export [async] function/class/const/let/var   a = inner_stmt_id
+//   1: export default ...                            a = inner_stmt_or_expr_id,
+//                                                    b = after_default_pos,
+//                                                    e = name_insert_pos if anon fn/class else 0,
+//                                                    flag_a = is_expr
+//   2: export { a, b as c } local list               c = import_specs start, d = count,
+//                                                    imported = local binding, local = exported name
+//   3: export { a, b as c } from "src"               c = start, d = count, str_val = src, flag_a = is_json
+//   4: export * from "src"                           str_val = src, flag_a = is_json
+//   5: export * as ns from "src"                     str_val = src, c = start, d = 1 with local = ns,
+//                                                    flag_a = is_json
+// STMT_IMPORT: flag_a = is_json (with { type: "json" } or assert { type: "json" });
+//   end_pos = exact byte end after optional ';' (never swallowing the next line's token).
+
+// Pat kinds
+priv const PAT_IDENT: u8  = 0u8
+priv const PAT_ARRAY: u8  = 1u8
+priv const PAT_OBJECT: u8 = 2u8
+priv const PAT_ASSIGN: u8 = 3u8
+priv const PAT_REST: u8   = 4u8
+priv const PAT_EXPR: u8   = 5u8
+priv const PAT_HOLE: u8   = 6u8
+
+priv const VAR_VAR: u8   = 0u8
+priv const VAR_LET: u8   = 1u8
+priv const VAR_CONST: u8 = 2u8
+
+// ObjProp / ClassMember kinds
+priv const PROP_KIND_INIT: u8   = 0u8
+priv const PROP_KIND_GET: u8    = 1u8
+priv const PROP_KIND_SET: u8    = 2u8
+priv const PROP_KIND_METHOD: u8 = 3u8
+priv const PROP_KIND_SPREAD: u8 = 4u8
+priv const PROP_KIND_FIELD: u8  = 5u8
+priv const PROP_KIND_CTOR: u8   = 6u8
+
+/// A class element the language refuses: key_str names it, and the class throws when it runs.
+priv const PROP_KIND_UNSUPPORTED: u8 = 7u8
+
+priv struct ExprNode {
+    kind: u8
+    pos: u32
+    end_pos: u32
+    op: u8
+    flag_a: bool
+    flag_b: bool
+    num_val: f64
+    str_val: str
+    raw_val: str
+    utf16_val: Vec<u16>
+    a: u32
+    b: u32
+    c: u32
+    d: u32
+}
+
+priv struct StmtNode {
+    kind: u8
+    pos: u32
+    end_pos: u32
+    sub_kind: u8
+    flag_a: bool
+    flag_b: bool
+    str_val: str
+    a: u32
+    b: u32
+    c: u32
+    d: u32
+    e: u32
+}
+
+priv struct PatNode {
+    kind: u8
+    pos: u32
+    str_val: str
+    a: u32
+    b: u32
+}
+
+priv struct ObjPropNode {
+    kind: u8
+    pos: u32
+    computed: bool
+    is_static: bool
+    shorthand: bool
+    key_str: str
+    key_expr: u32
+    val_expr: u32
+}
+
+@derive(Copy)
+priv struct VarDeclNode {
+    pos: u32
+    pat: u32
+    init: u32
+}
+
+@derive(Copy)
+priv struct SwitchCaseNode {
+    pos: u32
+    test_expr: u32
+    stmts_start: u32
+    stmts_len: u32
+}
+
+priv struct TemplateQuasiNode {
+    cooked: str
+    raw: str
+    utf16_val: Vec<u16>
+    has_utf16: bool
+    cooked_invalid: bool
+}
+
+priv struct ImportSpecNode {
+    imported: str
+    local: str
+    kind: u8
+}
+
+priv struct AstArena {
+    exprs: Vec<ExprNode>
+    stmts: Vec<StmtNode>
+    pats: Vec<PatNode>
+    props: Vec<ObjPropNode>
+    var_decls: Vec<VarDeclNode>
+    cases: Vec<SwitchCaseNode>
+    quasis: Vec<TemplateQuasiNode>
+    import_specs: Vec<ImportSpecNode>
+    id_pool: Vec<u32>
+}
+
+priv struct Parser {
+    lex: Lexer
+    arena: AstArena
+    depth: u32
+    has_err: bool
+    err: Diagnostic
+    in_async: bool
+    in_gen: bool
+    in_loop: u32
+    in_switch: u32
+    allow_in: bool
+    allow_esm: bool = false
+}
+
+priv struct ParseResult {
+    ok: bool
+    arena: AstArena
+    body_start: u32
+    body_len: u32
+    error: Diagnostic
+}
+
+// ---------------------------------------------------------------------------
+// Arena
+// ---------------------------------------------------------------------------
+
+priv fn ast_arena_new() -> AstArena {
+    return AstArena {
+        exprs: [],
+        stmts: [],
+        pats: [],
+        props: [],
+        var_decls: [],
+        cases: [],
+        quasis: [],
+        import_specs: [],
+        id_pool: [],
+    }
+}
+
+priv fn ast_push_expr(mut a: AstArena, move n: ExprNode) -> u32 {
+    let id: u32 = a.exprs.len().to_u32()
+    a.exprs.push(move n)
+    return id
+}
+
+priv fn ast_push_stmt(mut a: AstArena, move n: StmtNode) -> u32 {
+    let id: u32 = a.stmts.len().to_u32()
+    a.stmts.push(move n)
+    return id
+}
+
+priv fn ast_push_pat(mut a: AstArena, move n: PatNode) -> u32 {
+    let id: u32 = a.pats.len().to_u32()
+    a.pats.push(move n)
+    return id
+}
+
+/// Copy ids contiguously into a.id_pool and return its (start, len) slice.
+priv fn ast_push_ids(mut a: AstArena, ids: Vec<u32>) -> (u32, u32) {
+    let start: u32 = a.id_pool.len().to_u32()
+    let len: u32 = ids.len().to_u32()
+    let i: u64 = 0u64
+    while i < ids.len() {
+        a.id_pool.push(ids[i])
+        i = i + 1u64
+    }
+    return (start, len)
+}
+
+priv fn ast_push_props(mut a: AstArena, move props: Vec<ObjPropNode>) -> (u32, u32) {
+    let start: u32 = a.props.len().to_u32()
+    let len: u32 = props.len().to_u32()
+    for x in move props {
+        a.props.push(x)
+    }
+    return (start, len)
+}
+
+priv fn ast_push_decls(mut a: AstArena, move decls: Vec<VarDeclNode>) -> (u32, u32) {
+    let start: u32 = a.var_decls.len().to_u32()
+    let len: u32 = decls.len().to_u32()
+    for x in move decls {
+        a.var_decls.push(x)
+    }
+    return (start, len)
+}
+
+priv fn ast_push_cases(mut a: AstArena, move cases: Vec<SwitchCaseNode>) -> (u32, u32) {
+    let start: u32 = a.cases.len().to_u32()
+    let len: u32 = cases.len().to_u32()
+    for x in move cases {
+        a.cases.push(x)
+    }
+    return (start, len)
+}
+
+priv fn ast_push_quasis(mut a: AstArena, move quasis: Vec<TemplateQuasiNode>) -> (u32, u32) {
+    let start: u32 = a.quasis.len().to_u32()
+    let len: u32 = quasis.len().to_u32()
+    for x in move quasis {
+        a.quasis.push(x)
+    }
+    return (start, len)
+}
+
+priv fn ast_push_imports(mut a: AstArena, move specs: Vec<ImportSpecNode>) -> (u32, u32) {
+    let start: u32 = a.import_specs.len().to_u32()
+    let len: u32 = specs.len().to_u32()
+    for x in move specs {
+        a.import_specs.push(x)
+    }
+    return (start, len)
+}
+
+// ---------------------------------------------------------------------------
+// Node shells
+// ---------------------------------------------------------------------------
+
+priv fn pe_expr_shell(kind: u8, pos: u32) -> ExprNode {
+    return ExprNode {
+        kind: kind,
+        pos: pos,
+        end_pos: pos,
+        op: 0u8,
+        flag_a: false,
+        flag_b: false,
+        num_val: 0.0,
+        str_val: "",
+        raw_val: "",
+        utf16_val: [],
+        a: AST_NONE,
+        b: AST_NONE,
+        c: AST_NONE,
+        d: 0u32,
+    }
+}
+
+priv fn pe_pat_shell(kind: u8, pos: u32) -> PatNode {
+    return PatNode { kind: kind, pos: pos, str_val: "", a: AST_NONE, b: AST_NONE }
+}
+
+priv fn pe_prop_shell(kind: u8, pos: u32) -> ObjPropNode {
+    return ObjPropNode {
+        kind: kind,
+        pos: pos,
+        computed: false,
+        is_static: false,
+        shorthand: false,
+        key_str: "",
+        key_expr: AST_NONE,
+        val_expr: AST_NONE,
+    }
+}
+
+priv fn pe_tok_empty() -> Token {
+    return Token {
+        kind: TOK_EOF,
+        start: 0u32,
+        end: 0u32,
+        had_newline: false,
+        num_val: 0.0,
+        str_val: "",
+        raw_val: "",
+        utf16_val: [],
+        has_utf16: false,
+        cooked_invalid: false,
+        legacy_octal: false,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Errors and depth
+// ---------------------------------------------------------------------------
+
+/// Record the first parse error only; later errors are consequences of the first.
+priv fn pe_error(mut p: Parser, msg: str, pos: u32) {
+    if p.has_err { return }
+    p.has_err = true
+    let line: u32 = 1u32
+    let col: u32 = 1u32
+    let i: u64 = 0u64
+    let stop: u64 = pos.to_u64()
+    while i < stop && i < p.lex.src.len() {
+        let b: u8 = p.lex.src.byte(i)
+        if b == '\n' {
+            line = line + 1u32
+            col = 1u32
+        } else {
+            col = col + 1u32
+        }
+        i = i + 1u64
+    }
+    p.err = Diagnostic {
+        kind: DIAG_PARSE_ERROR,
+        host_kind: "",
+        message: msg.clone(),
+        has_loc: true,
+        line: line,
+        col: col,
+        suggestions: [],
+    }
+}
+
+priv fn pe_enter(mut p: Parser, pos: u32) -> bool {
+    if p.depth >= MAX_PARSE_DEPTH {
+        pe_error(mut p, "maximum parse depth exceeded", pos)
+        return false
+    }
+    p.depth = p.depth + 1u32
+    return true
+}
+
+priv fn pe_leave(mut p: Parser) {
+    if p.depth > 0u32 {
+        p.depth = p.depth - 1u32
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Token helpers
+// ---------------------------------------------------------------------------
+
+priv fn pe_take(mut p: Parser) -> Token {
+    let t: Token = lex_next(mut p.lex)
+    if t.kind == TOK_ERROR {
+        let lex_msg: str = p.lex.error.clone()
+        if lex_msg.len() > 0u64 {
+            pe_error(mut p, lex_msg, t.start)
+        } else {
+            pe_error(mut p, "invalid token", t.start)
+        }
+    }
+    return t
+}
+
+priv fn pe_peek_kind(mut p: Parser) -> u8 {
+    let t: Token = lex_peek(mut p.lex)
+    return t.kind
+}
+
+priv fn pe_expect(mut p: Parser, kind: u8) -> Token {
+    if p.lex.cur.kind == kind {
+        return pe_take(mut p)
+    }
+    let at: u32 = p.lex.cur.start
+    pe_error(mut p, "expected ${pe_kind_label(kind)}", at)
+    return pe_tok_empty()
+}
+
+priv fn pe_kind_label(kind: u8) -> str {
+    if kind == TOK_LPAREN { return "'('" }
+    if kind == TOK_RPAREN { return "')'" }
+    if kind == TOK_LBRACE { return "'{'" }
+    if kind == TOK_RBRACE { return "'}'" }
+    if kind == TOK_LBRACKET { return "'['" }
+    if kind == TOK_RBRACKET { return "']'" }
+    if kind == TOK_ARROW { return "'=>'" }
+    if kind == TOK_COMMA { return "','" }
+    if kind == TOK_COLON { return "':'" }
+    if kind == TOK_SEMI { return "';'" }
+    if kind == TOK_DOT { return "'.'" }
+    if kind == TOK_EOF { return "end of input" }
+    if kind == TOK_IDENT { return "an identifier" }
+    if kind == TOK_NUM { return "a number" }
+    if kind == TOK_STR { return "a string" }
+    return "a token"
+}
+
+/// Keyword spelling, for member names, object keys, and import specifiers.
+priv fn pe_kw_name(kind: u8) -> str {
+    if kind == TOK_KW_BREAK { return "break" }
+    if kind == TOK_KW_CASE { return "case" }
+    if kind == TOK_KW_CATCH { return "catch" }
+    if kind == TOK_KW_CLASS { return "class" }
+    if kind == TOK_KW_CONST { return "const" }
+    if kind == TOK_KW_CONTINUE { return "continue" }
+    if kind == TOK_KW_DEBUGGER { return "debugger" }
+    if kind == TOK_KW_DEFAULT { return "default" }
+    if kind == TOK_KW_DELETE { return "delete" }
+    if kind == TOK_KW_DO { return "do" }
+    if kind == TOK_KW_ELSE { return "else" }
+    if kind == TOK_KW_EXPORT { return "export" }
+    if kind == TOK_KW_EXTENDS { return "extends" }
+    if kind == TOK_KW_FALSE { return "false" }
+    if kind == TOK_KW_FINALLY { return "finally" }
+    if kind == TOK_KW_FOR { return "for" }
+    if kind == TOK_KW_FUNCTION { return "function" }
+    if kind == TOK_KW_IF { return "if" }
+    if kind == TOK_KW_IMPORT { return "import" }
+    if kind == TOK_KW_IN { return "in" }
+    if kind == TOK_KW_INSTANCEOF { return "instanceof" }
+    if kind == TOK_KW_NEW { return "new" }
+    if kind == TOK_KW_NULL { return "null" }
+    if kind == TOK_KW_RETURN { return "return" }
+    if kind == TOK_KW_SUPER { return "super" }
+    if kind == TOK_KW_SWITCH { return "switch" }
+    if kind == TOK_KW_THIS { return "this" }
+    if kind == TOK_KW_THROW { return "throw" }
+    if kind == TOK_KW_TRUE { return "true" }
+    if kind == TOK_KW_TRY { return "try" }
+    if kind == TOK_KW_TYPEOF { return "typeof" }
+    if kind == TOK_KW_VAR { return "var" }
+    if kind == TOK_KW_VOID { return "void" }
+    if kind == TOK_KW_WHILE { return "while" }
+    if kind == TOK_KW_WITH { return "with" }
+    if kind == TOK_KW_YIELD { return "yield" }
+    if kind == TOK_KW_AWAIT { return "await" }
+    if kind == TOK_KW_LET { return "let" }
+    return ""
+}
+
+/// A BigInt literal used as a property name is its decimal text, as `ToString` gives it.
+priv fn pe_bigint_key(digits: str) -> str {
+    match big_from_str(digits) {
+        .Some(big) => big_to_str(big, 10u32),
+        .None => digits.clone(),
+    }
+}
+
+/// The text of an identifier-like token: the lexer's str_val when it carries the
+/// spelling, otherwise the keyword table.
+priv fn pe_ident_text(move t: Token) -> str {
+    if t.str_val.len() > 0u64 {
+        return t.str_val
+    }
+    return pe_kw_name(t.kind)
+}
+
+priv fn pe_is_word(p: Parser, word: str) -> bool {
+    if p.lex.cur.kind != TOK_IDENT {
+        return false
+    }
+    return p.lex.cur.str_val == word
+}
+
+priv fn pe_bad_expr(mut p: Parser, pos: u32) -> u32 {
+    let n: ExprNode = pe_expr_shell(EXPR_UNSUPPORTED, pos)
+    n.str_val = "ParseError"
+    return ast_push_expr(mut p.arena, move n)
+}
+
+priv fn pe_bad_pat(mut p: Parser, pos: u32) -> u32 {
+    let n: PatNode = pe_pat_shell(PAT_IDENT, pos)
+    return ast_push_pat(mut p.arena, move n)
+}
+
+priv fn pe_expr_end(p: Parser, id: u32) -> u32 {
+    if id == AST_NONE { return 0u32 }
+    return p.arena.exprs[id].end_pos
+}
+
+priv fn pe_desc(k: u8) -> str {
+    if k == TOK_EOF { return "end of input" }
+    if k == TOK_ERROR { return "an invalid token" }
+    if k == TOK_IDENT { return "an identifier" }
+    if lex_tok_is_ident_like(k) {
+        return "the keyword '${pe_kw_name(k)}'"
+    }
+    return pe_kind_label(k)
+}
+// ---------------------------------------------------------------------------
+// Expression entry: comma (sequence) expression
+// ---------------------------------------------------------------------------
+
+priv fn pe_parse_expr(mut p: Parser) -> u32 {
+    let pos: u32 = p.lex.cur.start
+    let first: u32 = pe_parse_assign(mut p)
+    if p.has_err { return first }
+    if p.lex.cur.kind != TOK_COMMA { return first }
+    let ids: Vec<u32> = [first]
+    while p.lex.cur.kind == TOK_COMMA {
+        let _ = pe_take(mut p)
+        if p.lex.cur.kind == TOK_RPAREN { break }
+        ids.push(pe_parse_assign(mut p))
+        if p.has_err { break }
+    }
+    if ids.len() == 1u64 { return first }
+    let slice: (u32, u32) = ast_push_ids(mut p.arena, ids)
+    let n: ExprNode = pe_expr_shell(EXPR_SEQ, pos)
+    n.c = slice.0
+    n.d = slice.1
+    n.end_pos = p.lex.cur.start
+    return ast_push_expr(mut p.arena, move n)
+}
+
+// ---------------------------------------------------------------------------
+// Assignment / arrow / conditional
+// ---------------------------------------------------------------------------
+
+priv fn pe_parse_assign(mut p: Parser) -> u32 {
+    let pos: u32 = p.lex.cur.start
+    if p.has_err { return pe_bad_expr(mut p, pos) }
+    if p.lex.cur.kind == TOK_KW_YIELD && p.in_gen {
+        return pe_parse_yield(mut p)
+    }
+    if pe_async_ident_arrow(mut p) {
+        return pe_parse_async_ident_arrow(mut p)
+    }
+    let left: u32 = pe_parse_cond(mut p)
+    if p.has_err { return left }
+    if p.lex.cur.kind == TOK_ARROW {
+        return pe_parse_arrow_from(mut p, left, pos)
+    }
+    let k: u8 = p.lex.cur.kind
+    if !pe_is_assign_op(k) { return left }
+    if pe_enter(mut p, pos) == false { return pe_bad_expr(mut p, pos) }
+    let _ = pe_take(mut p)
+    let target: u32 = pe_expr_to_pat(mut p, left)
+    let value: u32 = pe_parse_assign(mut p)
+    pe_leave(mut p)
+    let apos: u32 = if left != AST_NONE { p.arena.exprs[left].pos } else { pos }
+    let n: ExprNode = pe_expr_shell(EXPR_ASSIGN, apos)
+    n.op = k
+    n.a = target
+    n.b = value
+    n.end_pos = p.lex.cur.start
+    return ast_push_expr(mut p.arena, move n)
+}
+
+priv fn pe_is_assign_op(k: u8) -> bool {
+    if k == TOK_EQ { return true }
+    if k >= TOK_PLUSEQ && k <= TOK_QQEQ { return true }
+    return false
+}
+
+priv fn pe_parse_yield(mut p: Parser) -> u32 {
+    let pos: u32 = p.lex.cur.start
+    let _ = pe_take(mut p)
+    let delegate: bool = false
+    if p.lex.cur.kind == TOK_STAR {
+        let _ = pe_take(mut p)
+        delegate = true
+    }
+    let arg: u32 = AST_NONE
+    if delegate || pe_starts_expr(p) {
+        // yield is right-recursive (yield yield 1), so its operand is bounded too.
+        if pe_enter(mut p, pos) == false {
+            arg = pe_bad_expr(mut p, pos)
+        } else {
+            arg = pe_parse_assign(mut p)
+            pe_leave(mut p)
+        }
+    }
+    let n: ExprNode = pe_expr_shell(EXPR_YIELD, pos)
+    n.flag_a = delegate
+    if delegate { n.op = 1u8 }
+    n.a = arg
+    n.end_pos = p.lex.cur.start
+    return ast_push_expr(mut p.arena, move n)
+}
+
+priv fn pe_starts_expr(p: Parser) -> bool {
+    let k: u8 = p.lex.cur.kind
+    if k == TOK_EOF || k == TOK_ERROR { return false }
+    if k == TOK_IDENT || k == TOK_NUM || k == TOK_BIGINT || k == TOK_STR { return true }
+    if k == TOK_NO_SUB_TMPL || k == TOK_TMPL_HEAD { return true }
+    if k == TOK_LPAREN || k == TOK_LBRACKET || k == TOK_LBRACE { return true }
+    if k == TOK_SLASH || k == TOK_SLASHEQ { return true }
+    if k == TOK_BANG || k == TOK_TILDE || k == TOK_PLUS || k == TOK_MINUS { return true }
+    if k == TOK_PLUSPLUS || k == TOK_MINUSMINUS { return true }
+    if k == TOK_ELLIPSIS { return true }
+    if k == TOK_KW_TYPEOF || k == TOK_KW_VOID || k == TOK_KW_DELETE { return true }
+    if k == TOK_KW_NEW || k == TOK_KW_FUNCTION || k == TOK_KW_CLASS { return true }
+    if k == TOK_KW_THIS || k == TOK_KW_SUPER || k == TOK_KW_IMPORT { return true }
+    if k == TOK_KW_TRUE || k == TOK_KW_FALSE || k == TOK_KW_NULL { return true }
+    if k == TOK_KW_AWAIT || k == TOK_KW_YIELD || k == TOK_KW_LET { return true }
+    return false
+}
+
+priv fn pe_parse_cond(mut p: Parser) -> u32 {
+    let pos: u32 = p.lex.cur.start
+    let test_expr: u32 = pe_parse_binary(mut p, 1u8)
+    if p.has_err { return test_expr }
+    if p.lex.cur.kind != TOK_QUESTION { return test_expr }
+    // The alternate arm of ?: is right-recursive: a?1:a?1:a?1:... nests once per
+    // ternary, so it is bounded like every other right-recursive form.
+    if pe_enter(mut p, pos) == false { return test_expr }
+    let _ = pe_take(mut p)
+    let consequent: u32 = pe_parse_assign(mut p)
+    let _ = pe_expect(mut p, TOK_COLON)
+    let alternate: u32 = pe_parse_assign(mut p)
+    pe_leave(mut p)
+    let cpos: u32 = if test_expr != AST_NONE { p.arena.exprs[test_expr].pos } else { pos }
+    let n: ExprNode = pe_expr_shell(EXPR_COND, cpos)
+    n.a = test_expr
+    n.b = consequent
+    n.c = alternate
+    n.end_pos = p.lex.cur.start
+    return ast_push_expr(mut p.arena, move n)
+}
+
+/// async x => ... : the only arrow form whose parameter list is not parenthesized.
+priv fn pe_async_ident_arrow(mut p: Parser) -> bool {
+    if p.lex.cur.kind != TOK_IDENT { return false }
+    if p.lex.cur.str_val != "async" { return false }
+    if p.lex.cur.had_newline { return false }
+    return pe_peek_kind(mut p) == TOK_IDENT
+}
+
+priv fn pe_parse_async_ident_arrow(mut p: Parser) -> u32 {
+    let pos: u32 = p.lex.cur.start
+    let _ = pe_take(mut p)
+    let t: Token = pe_take(mut p)
+    let pn: PatNode = pe_pat_shell(PAT_IDENT, pos)
+    pn.str_val = pe_ident_text(move t)
+    let pid: u32 = ast_push_pat(mut p.arena, move pn)
+    let ids: Vec<u32> = [pid]
+    if p.lex.cur.kind != TOK_ARROW {
+        pe_error(mut p, "expected '=>' after arrow parameters", pos)
+        return pe_bad_expr(mut p, pos)
+    }
+    return pe_parse_arrow_with_params(mut p, ids, true, pos)
+}
+
+/// Whether the parsed left-hand expression is async(...), i.e. an async arrow whose
+/// parameter list was parsed as a call.
+priv fn pe_is_async_callee(p: Parser, id: u32) -> bool {
+    if id == AST_NONE { return false }
+    if p.arena.exprs[id].kind != EXPR_CALL { return false }
+    let callee: u32 = p.arena.exprs[id].a
+    if callee == AST_NONE { return false }
+    if p.arena.exprs[callee].kind != EXPR_IDENT { return false }
+    return p.arena.exprs[callee].str_val == "async"
+}
+
+priv fn pe_parse_arrow_from(mut p: Parser, params_expr: u32, pos: u32) -> u32 {
+    let is_async: bool = pe_is_async_callee(p, params_expr)
+    let params: Vec<u32> = pe_params_of_expr(mut p, params_expr, is_async)
+    return pe_parse_arrow_with_params(mut p, params, is_async, pos)
+}
+
+/// Turn the already-parsed parameter source into the vector of pat ids.
+priv fn pe_params_of_expr(mut p: Parser, expr_id: u32, is_async: bool) -> Vec<u32> {
+    let ids: Vec<u32> = []
+    let is_list: bool = is_async || (expr_id != AST_NONE && p.arena.exprs[expr_id].kind == EXPR_SEQ)
+    if is_list && expr_id != AST_NONE {
+        let st: u32 = p.arena.exprs[expr_id].c
+        let ln: u32 = p.arena.exprs[expr_id].d
+        let i: u32 = 0u32
+        while i < ln {
+            let e: u32 = p.arena.id_pool[(st + i).to_u64()]
+            ids.push(pe_expr_to_pat(mut p, e))
+            i = i + 1u32
+        }
+        return ids
+    }
+    ids.push(pe_expr_to_pat(mut p, expr_id))
+    return ids
+}
+
+/// The parameter slice is copied into id_pool only after the body, so a function's
+/// params_start is never mistaken for the count of parameters by a slice difference.
+priv fn pe_parse_arrow_with_params(mut p: Parser, params: Vec<u32>, is_async: bool, pos: u32) -> u32 {
+    let _ = pe_expect(mut p, TOK_ARROW)
+    let old_async: bool = p.in_async
+    let old_gen: bool = p.in_gen
+    let old_in: bool = p.allow_in
+    p.in_async = is_async
+    p.in_gen = false
+    p.allow_in = true
+    let n: ExprNode = pe_expr_shell(EXPR_ARROW, pos)
+    n.flag_a = is_async
+    if p.lex.cur.kind == TOK_LBRACE {
+        let body: (u32, u32) = ps_parse_block_stmts(mut p)
+        n.c = body.0
+        n.a = body.1
+    } else {
+        n.flag_b = true
+        // An expression body is right-recursive: x => x => x => ... nests once per arrow.
+        let body_expr: u32 = AST_NONE
+        if pe_enter(mut p, pos) == false {
+            body_expr = pe_bad_expr(mut p, pos)
+        } else {
+            body_expr = pe_parse_assign(mut p)
+            pe_leave(mut p)
+        }
+        n.a = body_expr
+        n.c = AST_NONE
+    }
+    p.in_async = old_async
+    p.in_gen = old_gen
+    p.allow_in = old_in
+    let slice: (u32, u32) = ast_push_ids(mut p.arena, params)
+    n.b = slice.0
+    n.d = slice.1
+    n.end_pos = p.lex.cur.start
+    return ast_push_expr(mut p.arena, move n)
+}
+// ---------------------------------------------------------------------------
+// Precedence climbing
+// ---------------------------------------------------------------------------
+
+priv fn pe_bin_prec(k: u8) -> u8 {
+    if k == TOK_QQ { return 1u8 }
+    if k == TOK_PIPEPIPE { return 2u8 }
+    if k == TOK_AMPAMP { return 3u8 }
+    if k == TOK_PIPE { return 4u8 }
+    if k == TOK_CARET { return 5u8 }
+    if k == TOK_AMP { return 6u8 }
+    if k == TOK_EQEQ || k == TOK_BANGEQ || k == TOK_EQEQEQ || k == TOK_BANGEQEQ { return 7u8 }
+    if k == TOK_LT || k == TOK_LE || k == TOK_GT || k == TOK_GE { return 8u8 }
+    if k == TOK_KW_IN || k == TOK_KW_INSTANCEOF { return 8u8 }
+    if k == TOK_SHL || k == TOK_SHR || k == TOK_USHR { return 9u8 }
+    if k == TOK_PLUS || k == TOK_MINUS { return 10u8 }
+    if k == TOK_STAR || k == TOK_SLASH || k == TOK_PERCENT { return 11u8 }
+    if k == TOK_STARSTAR { return 12u8 }
+    return 0u8
+}
+
+/// 1 for a bare ?? chain, 2 for a bare &&/|| chain, 0 for anything else (including a
+/// parenthesized logical node, which flag_a marks).
+priv fn pe_logical_group(p: Parser, id: u32) -> u8 {
+    if id == AST_NONE { return 0u8 }
+    if p.arena.exprs[id].kind != EXPR_LOGICAL { return 0u8 }
+    if p.arena.exprs[id].flag_a { return 0u8 }
+    if p.arena.exprs[id].op == TOK_QQ { return 1u8 }
+    return 2u8
+}
+
+priv fn pe_parse_binary(mut p: Parser, min_prec: u8) -> u32 {
+    let left: u32 = pe_parse_unary(mut p)
+    if p.has_err { return left }
+    let group: u8 = pe_logical_group(p, left)
+    loop {
+        let k: u8 = p.lex.cur.kind
+        let prec: u8 = pe_bin_prec(k)
+        if prec == 0u8 { break }
+        if prec < min_prec { break }
+        if k == TOK_KW_IN && !p.allow_in { break }
+        let pos: u32 = p.lex.cur.start
+        if k == TOK_QQ || k == TOK_AMPAMP || k == TOK_PIPEPIPE {
+            if group == 1u8 && k != TOK_QQ {
+                pe_error(mut p, "cannot mix '??' with '&&' or '||' without parentheses", pos)
+                break
+            }
+            if group == 2u8 && k == TOK_QQ {
+                pe_error(mut p, "cannot mix '??' with '&&' or '||' without parentheses", pos)
+                break
+            }
+            let _ = pe_take(mut p)
+            let right: u32 = pe_parse_binary(mut p, prec + 1u8)
+            let rg: u8 = pe_logical_group(p, right)
+            if k == TOK_QQ && rg == 2u8 {
+                pe_error(mut p, "cannot mix '??' with '&&' or '||' without parentheses", pos)
+                break
+            }
+            let lpos: u32 = if left != AST_NONE { p.arena.exprs[left].pos } else { pos }
+            let n: ExprNode = pe_expr_shell(EXPR_LOGICAL, lpos)
+            n.op = k
+            n.a = left
+            n.b = right
+            n.end_pos = p.lex.cur.start
+            left = ast_push_expr(mut p.arena, move n)
+            group = if k == TOK_QQ { 1u8 } else { 2u8 }
+        } else {
+            let _ = pe_take(mut p)
+            let next_min: u8 = if k == TOK_STARSTAR { prec } else { prec + 1u8 }
+            // '**' alone is right-associative here, so 1**1**1**... recurses once per
+            // operator: bound it before the native stack runs out.
+            let entered: bool = false
+            if k == TOK_STARSTAR {
+                entered = pe_enter(mut p, pos)
+                if entered == false { break }
+            }
+            let right: u32 = pe_parse_binary(mut p, next_min)
+            if entered { pe_leave(mut p) }
+            let bpos: u32 = if left != AST_NONE { p.arena.exprs[left].pos } else { pos }
+            let n: ExprNode = pe_expr_shell(EXPR_BINARY, bpos)
+            n.op = k
+            n.a = left
+            n.b = right
+            n.end_pos = p.lex.cur.start
+            left = ast_push_expr(mut p.arena, move n)
+            group = 0u8
+        }
+        if p.has_err { break }
+    }
+    return left
+}
+
+// ---------------------------------------------------------------------------
+// Unary / postfix
+// ---------------------------------------------------------------------------
+
+priv fn pe_is_prefix_op(k: u8) -> bool {
+    if k == TOK_BANG || k == TOK_TILDE || k == TOK_PLUS || k == TOK_MINUS { return true }
+    if k == TOK_KW_TYPEOF || k == TOK_KW_VOID || k == TOK_KW_DELETE { return true }
+    return false
+}
+
+priv fn pe_parse_unary(mut p: Parser) -> u32 {
+    let pos: u32 = p.lex.cur.start
+    if p.has_err { return pe_bad_expr(mut p, pos) }
+    let k: u8 = p.lex.cur.kind
+    if pe_is_prefix_op(k) {
+        if pe_enter(mut p, pos) == false { return pe_bad_expr(mut p, pos) }
+        let _ = pe_take(mut p)
+        let arg: u32 = pe_parse_unary(mut p)
+        pe_leave(mut p)
+        let n: ExprNode = pe_expr_shell(EXPR_UNARY, pos)
+        n.op = k
+        n.a = arg
+        n.end_pos = p.lex.cur.start
+        return ast_push_expr(mut p.arena, move n)
+    }
+    if k == TOK_PLUSPLUS || k == TOK_MINUSMINUS {
+        if pe_enter(mut p, pos) == false { return pe_bad_expr(mut p, pos) }
+        let _ = pe_take(mut p)
+        let arg: u32 = pe_parse_unary(mut p)
+        pe_leave(mut p)
+        let n: ExprNode = pe_expr_shell(EXPR_UPDATE, pos)
+        n.op = k
+        n.flag_a = true
+        n.a = arg
+        n.end_pos = p.lex.cur.start
+        return ast_push_expr(mut p.arena, move n)
+    }
+    if k == TOK_KW_AWAIT && p.in_async {
+        if pe_enter(mut p, pos) == false { return pe_bad_expr(mut p, pos) }
+        let _ = pe_take(mut p)
+        let arg: u32 = pe_parse_unary(mut p)
+        pe_leave(mut p)
+        let n: ExprNode = pe_expr_shell(EXPR_AWAIT, pos)
+        n.a = arg
+        n.end_pos = p.lex.cur.start
+        return ast_push_expr(mut p.arena, move n)
+    }
+    return pe_parse_postfix(mut p)
+}
+
+/// A primary with its call, index, and optional-chain tail. Every nested operand of
+/// the tail (an argument, a computed key, a tagged template) re-enters here, so the
+/// level is bounded before `f(f(f(...)))` and `a[b[c[...]]]` can exhaust the stack.
+priv fn pe_parse_postfix(mut p: Parser) -> u32 {
+    let pos: u32 = p.lex.cur.start
+    if pe_enter(mut p, pos) == false { return pe_bad_expr(mut p, pos) }
+    let out: u32 = pe_parse_postfix_body(mut p)
+    pe_leave(mut p)
+    return out
+}
+
+priv fn pe_parse_postfix_body(mut p: Parser) -> u32 {
+    let expr: u32 = pe_parse_primary(mut p)
+    loop {
+        if p.has_err { break }
+        let k: u8 = p.lex.cur.kind
+        if k == TOK_DOT {
+            let obj_pos: u32 = if expr != AST_NONE { p.arena.exprs[expr].pos } else { p.lex.cur.start }
+            let _ = pe_take(mut p)
+            let name: str = pe_parse_prop_name(mut p)
+            let n: ExprNode = pe_expr_shell(EXPR_MEMBER, obj_pos)
+            n.a = expr
+            n.str_val = name
+            n.end_pos = p.lex.cur.start
+            expr = ast_push_expr(mut p.arena, move n)
+        } else if k == TOK_LBRACKET {
+            let obj_pos: u32 = if expr != AST_NONE { p.arena.exprs[expr].pos } else { p.lex.cur.start }
+            let _ = pe_take(mut p)
+            let prop: u32 = pe_parse_expr(mut p)
+            let _ = pe_expect(mut p, TOK_RBRACKET)
+            let n: ExprNode = pe_expr_shell(EXPR_MEMBER, obj_pos)
+            n.a = expr
+            n.b = prop
+            n.flag_a = true
+            n.op = 1u8
+            n.end_pos = p.lex.cur.start
+            expr = ast_push_expr(mut p.arena, move n)
+        } else if k == TOK_QDOT {
+            let obj_pos: u32 = if expr != AST_NONE { p.arena.exprs[expr].pos } else { p.lex.cur.start }
+            let _ = pe_take(mut p)
+            let nk: u8 = p.lex.cur.kind
+            if nk == TOK_LPAREN {
+                let args: (u32, u32) = pe_parse_args(mut p)
+                let n: ExprNode = pe_expr_shell(EXPR_OPT_CALL, obj_pos)
+                n.a = expr
+                n.c = args.0
+                n.d = args.1
+                n.end_pos = p.lex.cur.start
+                expr = ast_push_expr(mut p.arena, move n)
+            } else if nk == TOK_LBRACKET {
+                let _ = pe_take(mut p)
+                let prop: u32 = pe_parse_expr(mut p)
+                let _ = pe_expect(mut p, TOK_RBRACKET)
+                let n: ExprNode = pe_expr_shell(EXPR_OPT_MEMBER, obj_pos)
+                n.a = expr
+                n.b = prop
+                n.flag_a = true
+                n.op = 1u8
+                n.end_pos = p.lex.cur.start
+                expr = ast_push_expr(mut p.arena, move n)
+            } else {
+                let name: str = pe_parse_prop_name(mut p)
+                let n: ExprNode = pe_expr_shell(EXPR_OPT_MEMBER, obj_pos)
+                n.a = expr
+                n.str_val = name
+                n.end_pos = p.lex.cur.start
+                expr = ast_push_expr(mut p.arena, move n)
+            }
+        } else if k == TOK_LPAREN {
+            let call_pos: u32 = if expr != AST_NONE { p.arena.exprs[expr].pos } else { p.lex.cur.start }
+            let args: (u32, u32) = pe_parse_args(mut p)
+            let n: ExprNode = pe_expr_shell(EXPR_CALL, call_pos)
+            n.a = expr
+            n.c = args.0
+            n.d = args.1
+            n.end_pos = p.lex.cur.start
+            expr = ast_push_expr(mut p.arena, move n)
+        } else if k == TOK_NO_SUB_TMPL || k == TOK_TMPL_HEAD {
+            expr = pe_parse_tagged(mut p, expr)
+        } else if (k == TOK_PLUSPLUS || k == TOK_MINUSMINUS) && !p.lex.cur.had_newline {
+            let up_pos: u32 = if expr != AST_NONE { p.arena.exprs[expr].pos } else { p.lex.cur.start }
+            let _ = pe_take(mut p)
+            let n: ExprNode = pe_expr_shell(EXPR_UPDATE, up_pos)
+            n.op = k
+            n.flag_a = false
+            n.a = expr
+            n.end_pos = p.lex.cur.start
+            expr = ast_push_expr(mut p.arena, move n)
+        } else {
+            break
+        }
+    }
+    return expr
+}
+
+priv fn pe_parse_prop_name(mut p: Parser) -> str {
+    if lex_tok_is_ident_like(p.lex.cur.kind) {
+        let t: Token = pe_take(mut p)
+        return pe_ident_text(move t)
+    }
+    let at: u32 = p.lex.cur.start
+    pe_error(mut p, "expected a property name", at)
+    return ""
+}
+
+/// Argument list of a call or new expression: (start, len) of expr ids.
+priv fn pe_parse_args(mut p: Parser) -> (u32, u32) {
+    let _ = pe_expect(mut p, TOK_LPAREN)
+    let ids: Vec<u32> = []
+    loop {
+        if p.lex.cur.kind == TOK_RPAREN || p.has_err { break }
+        if p.lex.cur.kind == TOK_ELLIPSIS {
+            let pos: u32 = p.lex.cur.start
+            let _ = pe_take(mut p)
+            let arg: u32 = pe_parse_assign(mut p)
+            let n: ExprNode = pe_expr_shell(EXPR_SPREAD, pos)
+            n.a = arg
+            n.end_pos = p.lex.cur.start
+            ids.push(ast_push_expr(mut p.arena, move n))
+        } else {
+            ids.push(pe_parse_assign(mut p))
+        }
+        if p.lex.cur.kind == TOK_COMMA {
+            let _ = pe_take(mut p)
+        } else {
+            break
+        }
+    }
+    let _ = pe_expect(mut p, TOK_RPAREN)
+    return ast_push_ids(mut p.arena, ids)
+}
+// ---------------------------------------------------------------------------
+// Primary expressions
+// ---------------------------------------------------------------------------
+
+priv fn pe_parse_primary(mut p: Parser) -> u32 {
+    let pos: u32 = p.lex.cur.start
+    if p.has_err { return pe_bad_expr(mut p, pos) }
+    if pe_enter(mut p, pos) == false { return pe_bad_expr(mut p, pos) }
+    let id: u32 = pe_parse_primary_inner(mut p)
+    pe_leave(mut p)
+    return id
+}
+
+priv fn pe_parse_primary_inner(mut p: Parser) -> u32 {
+    let pos: u32 = p.lex.cur.start
+    let k: u8 = p.lex.cur.kind
+    if k == TOK_NUM {
+        let t: Token = pe_take(mut p)
+        let n: ExprNode = pe_expr_shell(EXPR_NUM, pos)
+        n.num_val = t.num_val
+        n.flag_a = t.legacy_octal
+        n.end_pos = t.end
+        return ast_push_expr(mut p.arena, move n)
+    }
+    if k == TOK_BIGINT {
+        let t: Token = pe_take(mut p)
+        let end: u32 = t.end
+        let n: ExprNode = pe_expr_shell(EXPR_BIGINT, pos)
+        n.str_val = t.str_val
+        n.end_pos = end
+        return ast_push_expr(mut p.arena, move n)
+    }
+    if k == TOK_STR {
+        let t: Token = pe_take(mut p)
+        let end: u32 = t.end
+        let wide: bool = t.has_utf16
+        let n: ExprNode = pe_expr_shell(EXPR_STR, pos)
+        n.str_val = t.str_val
+        n.utf16_val = t.utf16_val
+        n.flag_b = wide
+        n.end_pos = end
+        return ast_push_expr(mut p.arena, move n)
+    }
+    if k == TOK_KW_TRUE || k == TOK_KW_FALSE {
+        let t: Token = pe_take(mut p)
+        let n: ExprNode = pe_expr_shell(EXPR_BOOL, pos)
+        n.flag_a = t.kind == TOK_KW_TRUE
+        n.end_pos = t.end
+        return ast_push_expr(mut p.arena, move n)
+    }
+    if k == TOK_KW_NULL {
+        let t: Token = pe_take(mut p)
+        let n: ExprNode = pe_expr_shell(EXPR_NULL, pos)
+        n.end_pos = t.end
+        return ast_push_expr(mut p.arena, move n)
+    }
+    if k == TOK_KW_THIS {
+        let t: Token = pe_take(mut p)
+        let n: ExprNode = pe_expr_shell(EXPR_THIS, pos)
+        n.end_pos = t.end
+        return ast_push_expr(mut p.arena, move n)
+    }
+    if k == TOK_KW_SUPER {
+        let t: Token = pe_take(mut p)
+        let n: ExprNode = pe_expr_shell(EXPR_SUPER, pos)
+        n.end_pos = t.end
+        return ast_push_expr(mut p.arena, move n)
+    }
+    if k == TOK_IDENT {
+        let t: Token = pe_take(mut p)
+        let end: u32 = t.end
+        let name: str = t.str_val
+        if name == "async" && p.lex.cur.kind == TOK_KW_FUNCTION && !p.lex.cur.had_newline {
+            return pe_parse_func_expr(mut p, true)
+        }
+        let n: ExprNode = pe_expr_shell(EXPR_IDENT, pos)
+        n.str_val = name
+        n.end_pos = end
+        return ast_push_expr(mut p.arena, move n)
+    }
+    if k == TOK_KW_AWAIT || k == TOK_KW_YIELD || k == TOK_KW_LET {
+        let t: Token = pe_take(mut p)
+        let n: ExprNode = pe_expr_shell(EXPR_IDENT, pos)
+        n.str_val = pe_kw_name(t.kind)
+        n.end_pos = t.end
+        return ast_push_expr(mut p.arena, move n)
+    }
+    if k == TOK_LPAREN {
+        return pe_parse_paren(mut p)
+    }
+    if k == TOK_LBRACKET {
+        return pe_parse_array_lit(mut p)
+    }
+    if k == TOK_LBRACE {
+        return pe_parse_object_lit(mut p)
+    }
+    if k == TOK_NO_SUB_TMPL || k == TOK_TMPL_HEAD {
+        return pe_parse_template_lit(mut p)
+    }
+    if k == TOK_SLASH || k == TOK_SLASHEQ {
+        let t: Token = lex_scan_regex(mut p.lex)
+        let end: u32 = t.end
+        let n: ExprNode = pe_expr_shell(EXPR_REGEXP, pos)
+        n.str_val = t.str_val
+        n.raw_val = t.raw_val
+        n.end_pos = end
+        return ast_push_expr(mut p.arena, move n)
+    }
+    if k == TOK_KW_FUNCTION {
+        return pe_parse_func_expr(mut p, false)
+    }
+    if k == TOK_KW_CLASS {
+        return pe_parse_class_expr(mut p)
+    }
+    if k == TOK_KW_NEW {
+        return pe_parse_new(mut p)
+    }
+    if k == TOK_KW_IMPORT {
+        return pe_parse_import(mut p)
+    }
+    if k == TOK_ELLIPSIS {
+        let _ = pe_take(mut p)
+        let arg: u32 = pe_parse_assign(mut p)
+        let n: ExprNode = pe_expr_shell(EXPR_SPREAD, pos)
+        n.a = arg
+        n.end_pos = p.lex.cur.start
+        return ast_push_expr(mut p.arena, move n)
+    }
+    pe_error(mut p, "unexpected ${pe_desc(k)} in an expression", pos)
+    return pe_bad_expr(mut p, pos)
+}
+
+/// Parenthesized expression or arrow parameter list.
+priv fn pe_parse_paren(mut p: Parser) -> u32 {
+    let pos: u32 = p.lex.cur.start
+    let _ = pe_take(mut p)
+    if p.lex.cur.kind == TOK_RPAREN {
+        let _ = pe_take(mut p)
+        if p.lex.cur.kind != TOK_ARROW {
+            pe_error(mut p, "empty parentheses are only valid before '=>'", pos)
+            return pe_bad_expr(mut p, pos)
+        }
+        let empty: Vec<u32> = []
+        return pe_parse_arrow_with_params(mut p, empty, false, pos)
+    }
+    let inner: u32 = pe_parse_expr(mut p)
+    let _ = pe_expect(mut p, TOK_RPAREN)
+    if p.has_err { return inner }
+    if p.lex.cur.kind == TOK_ARROW {
+        return pe_parse_arrow_from(mut p, inner, pos)
+    }
+    if inner != AST_NONE && p.arena.exprs[inner].kind == EXPR_LOGICAL {
+        p.arena.exprs[inner].flag_a = true
+    }
+    return inner
+}
+
+priv fn pe_parse_array_lit(mut p: Parser) -> u32 {
+    let pos: u32 = p.lex.cur.start
+    let _ = pe_take(mut p)
+    let ids: Vec<u32> = []
+    loop {
+        if p.lex.cur.kind == TOK_RBRACKET || p.has_err { break }
+        if p.lex.cur.kind == TOK_COMMA {
+            let hole_pos: u32 = p.lex.cur.start
+            let h: ExprNode = pe_expr_shell(EXPR_HOLE, hole_pos)
+            ids.push(ast_push_expr(mut p.arena, move h))
+            let _ = pe_take(mut p)
+            continue
+        }
+        if p.lex.cur.kind == TOK_ELLIPSIS {
+            let sp: u32 = p.lex.cur.start
+            let _ = pe_take(mut p)
+            let arg: u32 = pe_parse_assign(mut p)
+            let n: ExprNode = pe_expr_shell(EXPR_SPREAD, sp)
+            n.a = arg
+            n.end_pos = p.lex.cur.start
+            ids.push(ast_push_expr(mut p.arena, move n))
+        } else {
+            ids.push(pe_parse_assign(mut p))
+        }
+        if p.lex.cur.kind == TOK_COMMA {
+            let _ = pe_take(mut p)
+        } else {
+            break
+        }
+    }
+    let _ = pe_expect(mut p, TOK_RBRACKET)
+    let slice: (u32, u32) = ast_push_ids(mut p.arena, ids)
+    let n: ExprNode = pe_expr_shell(EXPR_ARRAY, pos)
+    n.c = slice.0
+    n.d = slice.1
+    n.end_pos = p.lex.cur.start
+    return ast_push_expr(mut p.arena, move n)
+}
+
+priv fn pe_parse_object_lit(mut p: Parser) -> u32 {
+    let pos: u32 = p.lex.cur.start
+    let _ = pe_take(mut p)
+    let props: Vec<ObjPropNode> = []
+    loop {
+        if p.lex.cur.kind == TOK_RBRACE || p.has_err { break }
+        props.push(pe_parse_object_prop(mut p))
+        if p.lex.cur.kind == TOK_COMMA {
+            let _ = pe_take(mut p)
+        } else {
+            break
+        }
+    }
+    let _ = pe_expect(mut p, TOK_RBRACE)
+    let slice: (u32, u32) = ast_push_props(mut p.arena, move props)
+    let n: ExprNode = pe_expr_shell(EXPR_OBJECT, pos)
+    n.c = slice.0
+    n.d = slice.1
+    n.end_pos = p.lex.cur.start
+    return ast_push_expr(mut p.arena, move n)
+}
+
+/// True when the token after async can start a method name or a star.
+priv fn pe_modifier_follows(mut p: Parser) -> bool {
+    let pk: u8 = pe_peek_kind(mut p)
+    if pk == TOK_STAR || pk == TOK_STR || pk == TOK_NUM || pk == TOK_BIGINT || pk == TOK_LBRACKET { return true }
+    return lex_tok_is_ident_like(pk)
+}
+
+/// True when the token after get / set is a property name (an accessor, not a field).
+priv fn pe_accessor_follows(mut p: Parser) -> bool {
+    let pk: u8 = pe_peek_kind(mut p)
+    if pk == TOK_STR || pk == TOK_NUM || pk == TOK_BIGINT || pk == TOK_LBRACKET { return true }
+    if pk == TOK_LPAREN || pk == TOK_COLON || pk == TOK_COMMA || pk == TOK_RBRACE { return false }
+    return lex_tok_is_ident_like(pk)
+}
+
+priv fn pe_parse_object_prop(mut p: Parser) -> ObjPropNode {
+    let pos: u32 = p.lex.cur.start
+    if p.lex.cur.kind == TOK_ELLIPSIS {
+        let _ = pe_take(mut p)
+        let e: u32 = pe_parse_assign(mut p)
+        let pr: ObjPropNode = pe_prop_shell(PROP_KIND_SPREAD, pos)
+        pr.val_expr = e
+        return pr
+    }
+    let kind: u8 = PROP_KIND_INIT
+    let is_async: bool = false
+    let is_gen: bool = false
+    if pe_is_word(p, "async") && pe_modifier_follows(mut p) {
+        let _ = pe_take(mut p)
+        is_async = true
+        if p.lex.cur.kind == TOK_STAR {
+            let _ = pe_take(mut p)
+            is_gen = true
+        }
+    } else if (pe_is_word(p, "get") || pe_is_word(p, "set")) && pe_accessor_follows(mut p) {
+        if pe_is_word(p, "get") { kind = PROP_KIND_GET } else { kind = PROP_KIND_SET }
+        let _ = pe_take(mut p)
+    } else if p.lex.cur.kind == TOK_STAR {
+        let _ = pe_take(mut p)
+        is_gen = true
+    }
+    let computed: bool = false
+    let key_str: str = ""
+    let key_expr: u32 = AST_NONE
+    if p.lex.cur.kind == TOK_LBRACKET {
+        let _ = pe_take(mut p)
+        key_expr = pe_parse_assign(mut p)
+        let _ = pe_expect(mut p, TOK_RBRACKET)
+        computed = true
+    } else if p.lex.cur.kind == TOK_STR {
+        let t: Token = pe_take(mut p)
+        key_str = t.str_val
+    } else if p.lex.cur.kind == TOK_NUM {
+        let t: Token = pe_take(mut p)
+        key_str = val_f64_to_str(t.num_val)
+    } else if p.lex.cur.kind == TOK_BIGINT {
+        let t: Token = pe_take(mut p)
+        key_str = pe_bigint_key(t.str_val)
+    } else if lex_tok_is_ident_like(p.lex.cur.kind) {
+        let t: Token = pe_take(mut p)
+        key_str = pe_ident_text(move t)
+    } else {
+        pe_error(mut p, "expected an object property name", pos)
+        return pe_prop_shell(PROP_KIND_INIT, pos)
+    }
+    if p.lex.cur.kind == TOK_LPAREN {
+        // A shorthand method is a method, not an initializer; accessors keep their kind.
+        let mkind: u8 = if kind == PROP_KIND_INIT { PROP_KIND_METHOD } else { kind }
+        let f: u32 = pe_parse_method_value(mut p, pos, key_str, is_async, is_gen)
+        let pr: ObjPropNode = pe_prop_shell(mkind, pos)
+        pr.computed = computed
+        pr.key_str = key_str
+        pr.key_expr = key_expr
+        pr.val_expr = f
+        return pr
+    }
+    if p.lex.cur.kind == TOK_COLON {
+        let _ = pe_take(mut p)
+        let v: u32 = pe_parse_assign(mut p)
+        let pr: ObjPropNode = pe_prop_shell(PROP_KIND_INIT, pos)
+        pr.computed = computed
+        pr.key_str = key_str
+        pr.key_expr = key_expr
+        pr.val_expr = v
+        return pr
+    }
+    if p.lex.cur.kind == TOK_EQ && !computed {
+        let _ = pe_take(mut p)
+        let def: u32 = pe_parse_assign(mut p)
+        let pn: PatNode = pe_pat_shell(PAT_IDENT, pos)
+        pn.str_val = key_str.clone()
+        let pid: u32 = ast_push_pat(mut p.arena, move pn)
+        let en: ExprNode = pe_expr_shell(EXPR_ASSIGN, pos)
+        en.op = TOK_EQ
+        en.a = pid
+        en.b = def
+        en.end_pos = p.lex.cur.start
+        let eid: u32 = ast_push_expr(mut p.arena, move en)
+        let pr: ObjPropNode = pe_prop_shell(PROP_KIND_INIT, pos)
+        pr.shorthand = true
+        pr.key_str = key_str
+        pr.val_expr = eid
+        return pr
+    }
+    if !computed && kind == PROP_KIND_INIT && !is_async && !is_gen {
+        let en: ExprNode = pe_expr_shell(EXPR_IDENT, pos)
+        en.str_val = key_str.clone()
+        en.end_pos = pos
+        let eid: u32 = ast_push_expr(mut p.arena, move en)
+        let pr: ObjPropNode = pe_prop_shell(PROP_KIND_INIT, pos)
+        pr.shorthand = true
+        pr.key_str = key_str
+        pr.val_expr = eid
+        return pr
+    }
+    pe_error(mut p, "expected ':' or '(' after an object property name", pos)
+    return pe_prop_shell(PROP_KIND_INIT, pos)
+}
+
+/// A method body: (params) { ... }, returned as an EXPR_FUNC node. `op = 1` marks a
+/// method definition: unlike a named function expression, a method binds no name of
+/// its own inside its body, so the compiler skips that binding for these nodes.
+priv fn pe_parse_method_value(mut p: Parser, pos: u32, name: str, is_async: bool, is_gen: bool) -> u32 {
+    let params: Vec<u32> = pe_parse_params_vec(mut p)
+    let old_async: bool = p.in_async
+    let old_gen: bool = p.in_gen
+    let old_in: bool = p.allow_in
+    p.in_async = is_async
+    p.in_gen = is_gen
+    p.allow_in = true
+    let body: (u32, u32) = ps_parse_block_stmts(mut p)
+    p.in_async = old_async
+    p.in_gen = old_gen
+    p.allow_in = old_in
+    let slice: (u32, u32) = ast_push_ids(mut p.arena, params)
+    let n: ExprNode = pe_expr_shell(EXPR_FUNC, pos)
+    n.str_val = name.clone()
+    n.op = 1u8
+    n.flag_a = is_async
+    n.flag_b = is_gen
+    n.b = slice.0
+    n.d = slice.1
+    n.c = body.0
+    n.a = body.1
+    n.end_pos = p.lex.cur.start
+    return ast_push_expr(mut p.arena, move n)
+}
+
+priv fn pe_parse_func_expr(mut p: Parser, is_async: bool) -> u32 {
+    let pos: u32 = p.lex.cur.start
+    let _ = pe_take(mut p)
+    let is_gen: bool = false
+    if p.lex.cur.kind == TOK_STAR {
+        let _ = pe_take(mut p)
+        is_gen = true
+    }
+    let name: str = ""
+    if p.lex.cur.kind == TOK_IDENT {
+        let t: Token = pe_take(mut p)
+        name = t.str_val
+    }
+    let params: Vec<u32> = pe_parse_params_vec(mut p)
+    let old_async: bool = p.in_async
+    let old_gen: bool = p.in_gen
+    let old_in: bool = p.allow_in
+    p.in_async = is_async
+    p.in_gen = is_gen
+    p.allow_in = true
+    let body: (u32, u32) = ps_parse_block_stmts(mut p)
+    p.in_async = old_async
+    p.in_gen = old_gen
+    p.allow_in = old_in
+    let slice: (u32, u32) = ast_push_ids(mut p.arena, params)
+    let n: ExprNode = pe_expr_shell(EXPR_FUNC, pos)
+    n.str_val = name.clone()
+    n.flag_a = is_async
+    n.flag_b = is_gen
+    n.b = slice.0
+    n.d = slice.1
+    n.c = body.0
+    n.a = body.1
+    n.end_pos = p.lex.cur.start
+    return ast_push_expr(mut p.arena, move n)
+}
+
+priv fn pe_parse_class_expr(mut p: Parser) -> u32 {
+    let pos: u32 = p.lex.cur.start
+    let _ = pe_take(mut p)
+    let name: str = ""
+    if p.lex.cur.kind == TOK_IDENT {
+        let t: Token = pe_take(mut p)
+        name = t.str_val
+    }
+    let heritage: u32 = AST_NONE
+    if p.lex.cur.kind == TOK_KW_EXTENDS {
+        let _ = pe_take(mut p)
+        heritage = pe_parse_postfix(mut p)
+    }
+    let old_async: bool = p.in_async
+    let old_gen: bool = p.in_gen
+    let old_in: bool = p.allow_in
+    p.in_async = false
+    p.in_gen = false
+    p.allow_in = true
+    let members: (u32, u32) = ps_parse_class_members(mut p)
+    p.in_async = old_async
+    p.in_gen = old_gen
+    p.allow_in = old_in
+    let n: ExprNode = pe_expr_shell(EXPR_CLASS, pos)
+    n.str_val = name.clone()
+    n.b = heritage
+    n.c = members.0
+    n.d = members.1
+    n.end_pos = p.lex.cur.start
+    return ast_push_expr(mut p.arena, move n)
+}
+
+/// `new a.b()`, and `new new A()` for any length of `new` prefixes. The chain is
+/// counted and then folded from the inside out, so its depth costs no native stack.
+priv fn pe_parse_new(mut p: Parser) -> u32 {
+    let pos: u32 = p.lex.cur.start
+    let positions: Vec<u32> = []
+    loop {
+        if p.lex.cur.kind != TOK_KW_NEW { break }
+        if positions.len() >= MAX_PARSE_DEPTH.to_u64() {
+            pe_error(mut p, "maximum parse depth exceeded", p.lex.cur.start)
+            return pe_bad_expr(mut p, pos)
+        }
+        let at: u32 = p.lex.cur.start
+        positions.push(at)
+        let _ = pe_take(mut p)
+        if p.lex.cur.kind == TOK_DOT {
+            let _ = pe_take(mut p)
+            if lex_tok_is_ident_like(p.lex.cur.kind) {
+                let _ = pe_take(mut p)
+            }
+            let n: ExprNode = pe_expr_shell(EXPR_UNSUPPORTED, at)
+            n.str_val = "MetaProperty"
+            n.end_pos = p.lex.cur.start
+            return ast_push_expr(mut p.arena, move n)
+        }
+        if p.has_err { return pe_bad_expr(mut p, pos) }
+    }
+    if positions.len() == 0u64 { return pe_bad_expr(mut p, pos) }
+    let callee: u32 = pe_parse_member_no_call(mut p)
+    let args: (u32, u32) = if p.lex.cur.kind == TOK_LPAREN {
+        pe_parse_args(mut p)
+    } else {
+        (0u32, 0u32)
+    }
+    // The innermost `new` owns the argument list; every outer one is bare.
+    let last: u64 = positions.len() - 1u64
+    let inner: ExprNode = pe_expr_shell(EXPR_NEW, positions[last])
+    inner.a = callee
+    inner.c = args.0
+    inner.d = args.1
+    inner.end_pos = p.lex.cur.start
+    let expr: u32 = ast_push_expr(mut p.arena, move inner)
+    let i: u64 = last
+    while i > 0u64 {
+        i = i - 1u64
+        let n: ExprNode = pe_expr_shell(EXPR_NEW, positions[i])
+        n.a = expr
+        n.c = 0u32
+        n.d = 0u32
+        n.end_pos = p.lex.cur.start
+        expr = ast_push_expr(mut p.arena, move n)
+    }
+    return expr
+}
+
+/// A member chain without a trailing call, the callee of new.
+priv fn pe_parse_member_no_call(mut p: Parser) -> u32 {
+    let expr: u32 = pe_parse_primary(mut p)
+    loop {
+        if p.has_err { break }
+        let k: u8 = p.lex.cur.kind
+        if k == TOK_DOT {
+            let mpos: u32 = if expr != AST_NONE { p.arena.exprs[expr].pos } else { p.lex.cur.start }
+            let _ = pe_take(mut p)
+            let name: str = pe_parse_prop_name(mut p)
+            let n: ExprNode = pe_expr_shell(EXPR_MEMBER, mpos)
+            n.a = expr
+            n.str_val = name
+            n.end_pos = p.lex.cur.start
+            expr = ast_push_expr(mut p.arena, move n)
+        } else if k == TOK_LBRACKET {
+            let mpos: u32 = if expr != AST_NONE { p.arena.exprs[expr].pos } else { p.lex.cur.start }
+            let _ = pe_take(mut p)
+            let prop: u32 = pe_parse_expr(mut p)
+            let _ = pe_expect(mut p, TOK_RBRACKET)
+            let n: ExprNode = pe_expr_shell(EXPR_MEMBER, mpos)
+            n.a = expr
+            n.b = prop
+            n.flag_a = true
+            n.op = 1u8
+            n.end_pos = p.lex.cur.start
+            expr = ast_push_expr(mut p.arena, move n)
+        } else {
+            break
+        }
+    }
+    return expr
+}
+
+priv fn pe_parse_import(mut p: Parser) -> u32 {
+    let pos: u32 = p.lex.cur.start
+    let _ = pe_take(mut p)
+    if p.lex.cur.kind == TOK_DOT {
+        let _ = pe_take(mut p)
+        if p.allow_esm && p.lex.cur.kind == TOK_IDENT && p.lex.cur.str_val == "meta" && p.lex.cur.end - p.lex.cur.start == 4u32 {
+            let mt: Token = pe_take(mut p)
+            let n: ExprNode = pe_expr_shell(EXPR_IMPORT_META, pos)
+            n.end_pos = mt.end
+            return ast_push_expr(mut p.arena, move n)
+        }
+        if lex_tok_is_ident_like(p.lex.cur.kind) {
+            let _ = pe_take(mut p)
+        }
+        let n: ExprNode = pe_expr_shell(EXPR_UNSUPPORTED, pos)
+        n.str_val = "MetaProperty"
+        n.end_pos = p.lex.cur.start
+        return ast_push_expr(mut p.arena, move n)
+    }
+    if p.lex.cur.kind == TOK_LPAREN {
+        let args: (u32, u32) = pe_parse_args(mut p)
+        let n: ExprNode = pe_expr_shell(EXPR_IMPORT_CALL, pos)
+        n.c = args.0
+        n.d = args.1
+        n.end_pos = p.lex.cur.start
+        return ast_push_expr(mut p.arena, move n)
+    }
+    pe_error(mut p, "expected '(' after 'import'", pos)
+    return pe_bad_expr(mut p, pos)
+}
+// ---------------------------------------------------------------------------
+// Template literals
+// ---------------------------------------------------------------------------
+
+priv fn pe_quasi_of(move t: Token) -> TemplateQuasiNode {
+    return TemplateQuasiNode {
+        cooked: t.str_val,
+        raw: t.raw_val,
+        utf16_val: t.utf16_val,
+        has_utf16: t.has_utf16,
+        cooked_invalid: t.cooked_invalid,
+    }
+}
+
+/// (quasis_start, quasis_len, exprs_start, exprs_len); the current token is the template
+/// head, or a substitution-free template.
+priv fn pe_parse_template_parts(mut p: Parser) -> (u32, u32, u32, u32) {
+    let quasis: Vec<TemplateQuasiNode> = []
+    let exprs: Vec<u32> = []
+    let k: u8 = p.lex.cur.kind
+    if k == TOK_NO_SUB_TMPL {
+        let t: Token = pe_take(mut p)
+        quasis.push(pe_quasi_of(move t))
+    } else if k == TOK_TMPL_HEAD {
+        let head: Token = pe_take(mut p)
+        quasis.push(pe_quasi_of(move head))
+        loop {
+            if p.has_err || p.lex.cur.kind == TOK_EOF { break }
+            let e: u32 = pe_parse_expr(mut p)
+            exprs.push(e)
+            if p.lex.cur.kind != TOK_RBRACE {
+                let at: u32 = p.lex.cur.start
+                pe_error(mut p, "expected '}' closing a template substitution", at)
+                break
+            }
+            let t: Token = lex_continue_template(mut p.lex)
+            if t.kind == TOK_TMPL_MID {
+                quasis.push(pe_quasi_of(move t))
+                continue
+            }
+            if t.kind == TOK_TMPL_TAIL {
+                quasis.push(pe_quasi_of(move t))
+                break
+            }
+            pe_error(mut p, "unterminated template literal", t.start)
+            break
+        }
+    } else {
+        let at: u32 = p.lex.cur.start
+        pe_error(mut p, "expected a template literal", at)
+    }
+    let qs: (u32, u32) = ast_push_quasis(mut p.arena, move quasis)
+    let es: (u32, u32) = ast_push_ids(mut p.arena, exprs)
+    return (qs.0, qs.1, es.0, es.1)
+}
+
+priv fn pe_parse_template_lit(mut p: Parser) -> u32 {
+    let pos: u32 = p.lex.cur.start
+    let parts: (u32, u32, u32, u32) = pe_parse_template_parts(mut p)
+    let qs_start: u32 = parts.0
+    let qs_len: u32 = parts.1
+    let es_start: u32 = parts.2
+    let es_len: u32 = parts.3
+    let n: ExprNode = pe_expr_shell(EXPR_TEMPLATE, pos)
+    n.b = qs_start
+    n.d = qs_len
+    n.c = es_start
+    n.a = es_len
+    n.end_pos = p.lex.cur.start
+    return ast_push_expr(mut p.arena, move n)
+}
+
+priv fn pe_parse_tagged(mut p: Parser, tag: u32) -> u32 {
+    let pos: u32 = pe_expr_end(p, tag)
+    let parts: (u32, u32, u32, u32) = pe_parse_template_parts(mut p)
+    let qs_start: u32 = parts.0
+    let qs_len: u32 = parts.1
+    let es_start: u32 = parts.2
+    let n: ExprNode = pe_expr_shell(EXPR_TAGGED_TEMPLATE, pos)
+    n.a = tag
+    n.b = qs_start
+    n.d = qs_len
+    n.c = es_start
+    n.end_pos = p.lex.cur.start
+    return ast_push_expr(mut p.arena, move n)
+}
+
+// ---------------------------------------------------------------------------
+// Binding patterns
+// ---------------------------------------------------------------------------
+
+/// Whether `name` is forbidden as a binding identifier in the parser's current goal
+/// (unconditional reserved words everywhere, plus strict-mode/module reserved words in ESM).
+priv fn pe_is_forbidden_binding(p: Parser, name: str) -> bool {
+    return lex_is_reserved_word(name) || (p.allow_esm && lex_is_strict_binding_reserved(name))
+}
+
+priv fn pe_parse_pat(mut p: Parser, defaults: bool) -> u32 {
+    let pos: u32 = p.lex.cur.start
+    if p.has_err { return pe_bad_pat(mut p, pos) }
+    // `var [[[[...]]]]` and `var {{{{...}}}}` nest once per bracket, so they are
+    // bounded before the native stack runs out.
+    if pe_enter(mut p, pos) == false { return pe_bad_pat(mut p, pos) }
+    let k: u8 = p.lex.cur.kind
+    if k == TOK_ELLIPSIS {
+        let _ = pe_take(mut p)
+        let inner: u32 = pe_parse_pat(mut p, false)
+        pe_leave(mut p)
+        let n: PatNode = pe_pat_shell(PAT_REST, pos)
+        n.a = inner
+        return ast_push_pat(mut p.arena, move n)
+    }
+    if k == TOK_LBRACKET {
+        let out: u32 = pe_parse_array_pat(mut p, defaults)
+        pe_leave(mut p)
+        return out
+    }
+    if k == TOK_LBRACE {
+        let out: u32 = pe_parse_object_pat(mut p, defaults)
+        pe_leave(mut p)
+        return out
+    }
+    if k == TOK_IDENT || k == TOK_KW_AWAIT || k == TOK_KW_YIELD || k == TOK_KW_LET {
+        // `await`, `yield`, and sloppy-mode `let` are ordinary names wherever allowed.
+        let t: Token = pe_take(mut p)
+        let name: str = pe_ident_text(move t)
+        if pe_is_forbidden_binding(p, name) {
+            pe_error(mut p, "expected a valid binding identifier", pos)
+            pe_leave(mut p)
+            return pe_bad_pat(mut p, pos)
+        }
+        let n: PatNode = pe_pat_shell(PAT_IDENT, pos)
+        n.str_val = name
+        let base: u32 = ast_push_pat(mut p.arena, move n)
+        let out: u32 = base
+        if defaults { out = pe_pat_default(mut p, base, pos) }
+        pe_leave(mut p)
+        return out
+    }
+    pe_error(mut p, "expected a binding name or pattern", pos)
+    pe_leave(mut p)
+    return pe_bad_pat(mut p, pos)
+}
+
+/// pat = default tail, shared by parameter and destructuring patterns.
+priv fn pe_pat_default(mut p: Parser, base: u32, pos: u32) -> u32 {
+    if p.lex.cur.kind != TOK_EQ { return base }
+    let _ = pe_take(mut p)
+    let def: u32 = pe_parse_assign(mut p)
+    let n: PatNode = pe_pat_shell(PAT_ASSIGN, pos)
+    n.a = base
+    n.b = def
+    return ast_push_pat(mut p.arena, move n)
+}
+
+priv fn pe_parse_array_pat(mut p: Parser, defaults: bool) -> u32 {
+    let pos: u32 = p.lex.cur.start
+    if pe_enter(mut p, pos) == false { return pe_bad_pat(mut p, pos) }
+    let _ = pe_take(mut p)
+    let ids: Vec<u32> = []
+    loop {
+        if p.lex.cur.kind == TOK_RBRACKET || p.has_err { break }
+        if p.lex.cur.kind == TOK_COMMA {
+            let hole_pos: u32 = p.lex.cur.start
+            let h: PatNode = pe_pat_shell(PAT_HOLE, hole_pos)
+            ids.push(ast_push_pat(mut p.arena, move h))
+            let _ = pe_take(mut p)
+            continue
+        }
+        ids.push(pe_parse_pat(mut p, true))
+        if p.lex.cur.kind == TOK_COMMA {
+            let _ = pe_take(mut p)
+        } else {
+            break
+        }
+    }
+    let _ = pe_expect(mut p, TOK_RBRACKET)
+    let slice: (u32, u32) = ast_push_ids(mut p.arena, ids)
+    let n: PatNode = pe_pat_shell(PAT_ARRAY, pos)
+    n.a = slice.0
+    n.b = slice.1
+    let base: u32 = ast_push_pat(mut p.arena, move n)
+    let out: u32 = base
+    if defaults { out = pe_pat_default(mut p, base, pos) }
+    pe_leave(mut p)
+    return out
+}
+
+priv fn pe_parse_object_pat(mut p: Parser, defaults: bool) -> u32 {
+    let pos: u32 = p.lex.cur.start
+    if pe_enter(mut p, pos) == false { return pe_bad_pat(mut p, pos) }
+    let _ = pe_take(mut p)
+    let props: Vec<ObjPropNode> = []
+    loop {
+        if p.lex.cur.kind == TOK_RBRACE || p.has_err { break }
+        let ppos: u32 = p.lex.cur.start
+        if p.lex.cur.kind == TOK_ELLIPSIS {
+            let _ = pe_take(mut p)
+            let inner: u32 = pe_parse_pat(mut p, false)
+            let pr: ObjPropNode = pe_prop_shell(PROP_KIND_SPREAD, ppos)
+            pr.val_expr = inner
+            props.push(pr)
+        } else {
+            let computed: bool = false
+            let shorthand_ok: bool = false
+            let key_str: str = ""
+            let key_expr: u32 = AST_NONE
+            if p.lex.cur.kind == TOK_LBRACKET {
+                let _ = pe_take(mut p)
+                key_expr = pe_parse_assign(mut p)
+                let _ = pe_expect(mut p, TOK_RBRACKET)
+                computed = true
+            } else if p.lex.cur.kind == TOK_STR {
+                let t: Token = pe_take(mut p)
+                key_str = t.str_val
+            } else if p.lex.cur.kind == TOK_NUM {
+                let t: Token = pe_take(mut p)
+                key_str = val_f64_to_str(t.num_val)
+            } else if p.lex.cur.kind == TOK_BIGINT {
+                let t: Token = pe_take(mut p)
+                key_str = pe_bigint_key(t.str_val)
+            } else if lex_tok_is_ident_like(p.lex.cur.kind) {
+                let k: u8 = p.lex.cur.kind
+                let t: Token = pe_take(mut p)
+                key_str = pe_ident_text(move t)
+                shorthand_ok = k == TOK_IDENT || k == TOK_KW_AWAIT || k == TOK_KW_YIELD || k == TOK_KW_LET
+            } else {
+                pe_error(mut p, "expected a property name in the pattern", ppos)
+                break
+            }
+            let pr: ObjPropNode = pe_prop_shell(PROP_KIND_INIT, ppos)
+            pr.computed = computed
+            pr.key_str = key_str.clone()
+            pr.key_expr = key_expr
+            if p.lex.cur.kind == TOK_COLON {
+                let _ = pe_take(mut p)
+                pr.val_expr = pe_parse_pat(mut p, true)
+            } else {
+                if !shorthand_ok {
+                    pe_error(mut p, "expected ':' after property name in pattern", p.lex.cur.start)
+                    break
+                }
+                if pe_is_forbidden_binding(p, key_str) {
+                    pe_error(mut p, "expected a valid binding identifier", ppos)
+                    break
+                }
+                pr.shorthand = true
+                let n: PatNode = pe_pat_shell(PAT_IDENT, ppos)
+                n.str_val = key_str.clone()
+                let base: u32 = ast_push_pat(mut p.arena, move n)
+                pr.val_expr = pe_pat_default(mut p, base, ppos)
+            }
+            props.push(pr)
+        }
+        if p.lex.cur.kind == TOK_COMMA {
+            let _ = pe_take(mut p)
+        } else {
+            break
+        }
+    }
+    let _ = pe_expect(mut p, TOK_RBRACE)
+    let slice: (u32, u32) = ast_push_props(mut p.arena, move props)
+    let n: PatNode = pe_pat_shell(PAT_OBJECT, pos)
+    n.a = slice.0
+    n.b = slice.1
+    let base: u32 = ast_push_pat(mut p.arena, move n)
+    let out: u32 = base
+    if defaults { out = pe_pat_default(mut p, base, pos) }
+    pe_leave(mut p)
+    return out
+}
+
+/// `(a, b = 1, ...rest)` parameter patterns, collected but not yet copied to id_pool.
+priv fn pe_parse_params_vec(mut p: Parser) -> Vec<u32> {
+    let _ = pe_expect(mut p, TOK_LPAREN)
+    let ids: Vec<u32> = []
+    loop {
+        if p.lex.cur.kind == TOK_RPAREN || p.has_err { break }
+        ids.push(pe_parse_pat(mut p, true))
+        if p.lex.cur.kind == TOK_COMMA {
+            let _ = pe_take(mut p)
+        } else {
+            break
+        }
+    }
+    let _ = pe_expect(mut p, TOK_RPAREN)
+    return ids
+}
+
+priv fn pe_parse_func_params(mut p: Parser) -> (u32, u32) {
+    let ids: Vec<u32> = pe_parse_params_vec(mut p)
+    return ast_push_ids(mut p.arena, ids)
+}
+
+// ---------------------------------------------------------------------------
+// Expression -> pattern conversion (arrow parameters, destructuring assignment)
+// ---------------------------------------------------------------------------
+
+priv fn pe_expr_to_pat(mut p: Parser, expr_id: u32) -> u32 {
+    if expr_id == AST_NONE { return pe_bad_pat(mut p, 0u32) }
+    let kind: u8 = p.arena.exprs[expr_id].kind
+    let pos: u32 = p.arena.exprs[expr_id].pos
+    if kind == EXPR_IDENT {
+        let name: str = p.arena.exprs[expr_id].str_val.clone()
+        let n: PatNode = pe_pat_shell(PAT_IDENT, pos)
+        n.str_val = name
+        return ast_push_pat(mut p.arena, move n)
+    }
+    if kind == EXPR_ARRAY {
+        let st: u32 = p.arena.exprs[expr_id].c
+        let ln: u32 = p.arena.exprs[expr_id].d
+        let ids: Vec<u32> = []
+        let i: u32 = 0u32
+        while i < ln {
+            let e: u32 = p.arena.id_pool[(st + i).to_u64()]
+            if e != AST_NONE && p.arena.exprs[e].kind == EXPR_HOLE {
+                let hpos: u32 = p.arena.exprs[e].pos
+                let h: PatNode = pe_pat_shell(PAT_HOLE, hpos)
+                ids.push(ast_push_pat(mut p.arena, move h))
+            } else {
+                ids.push(pe_expr_to_pat(mut p, e))
+            }
+            i = i + 1u32
+        }
+        let slice: (u32, u32) = ast_push_ids(mut p.arena, ids)
+        let n: PatNode = pe_pat_shell(PAT_ARRAY, pos)
+        n.a = slice.0
+        n.b = slice.1
+        return ast_push_pat(mut p.arena, move n)
+    }
+    if kind == EXPR_OBJECT {
+        let st: u32 = p.arena.exprs[expr_id].c
+        let ln: u32 = p.arena.exprs[expr_id].d
+        let i: u32 = 0u32
+        while i < ln {
+            let idx: u64 = (st + i).to_u64()
+            let v: u32 = p.arena.props[idx].val_expr
+            let np: u32 = pe_expr_to_pat(mut p, v)
+            p.arena.props[idx].val_expr = np
+            i = i + 1u32
+        }
+        let n: PatNode = pe_pat_shell(PAT_OBJECT, pos)
+        n.a = st
+        n.b = ln
+        return ast_push_pat(mut p.arena, move n)
+    }
+    if kind == EXPR_ASSIGN {
+        let left: u32 = p.arena.exprs[expr_id].a
+        let right: u32 = p.arena.exprs[expr_id].b
+        let n: PatNode = pe_pat_shell(PAT_ASSIGN, pos)
+        n.a = left
+        n.b = right
+        return ast_push_pat(mut p.arena, move n)
+    }
+    if kind == EXPR_SPREAD {
+        let inner_expr: u32 = p.arena.exprs[expr_id].a
+        let inner: u32 = pe_expr_to_pat(mut p, inner_expr)
+        let n: PatNode = pe_pat_shell(PAT_REST, pos)
+        n.a = inner
+        return ast_push_pat(mut p.arena, move n)
+    }
+    if kind == EXPR_HOLE {
+        let n: PatNode = pe_pat_shell(PAT_HOLE, pos)
+        return ast_push_pat(mut p.arena, move n)
+    }
+    let n: PatNode = pe_pat_shell(PAT_EXPR, pos)
+    n.a = expr_id
+    return ast_push_pat(mut p.arena, move n)
+}

@@ -1,0 +1,882 @@
+namespace ps
+
+pub struct PsDoctorOpts {
+    pub mode: str
+    pub fix: bool
+    pub dryRun: bool
+    pub json: bool
+    pub robot: bool
+    pub explain: str
+    pub undo: str
+    pub gcBefore: str
+    pub gcYes: bool
+    pub quick: bool
+    pub online: bool
+    pub only: Vec<str>
+    pub positional: Vec<str>
+}
+
+pub struct PsFinding {
+    pub id: str
+    pub fmId: str
+    pub severity: str
+    pub subsystem: str
+    pub title: str
+    pub detail: str
+    pub evidence: str
+    pub fixable: bool
+    pub fixHint: str
+}
+
+pub struct PsFixOutcome {
+    pub findingId: str
+    pub fmId: str
+    pub fixed: bool
+    pub skipped: bool
+    pub reason: str
+    pub hasAction: bool
+    pub actionPath: str
+    pub actionOp: str
+    pub beforeHash: str
+    pub afterHash: str
+    pub timestamp: str
+    pub runId: str
+}
+
+pub struct PsRunPaths {
+    pub runId: str
+    pub runDir: str
+    pub backupsDir: str
+    pub actionsPath: str
+    pub reportJsonPath: str
+    pub reportMdPath: str
+}
+
+pub fn ps.cwd_str() -> str needs { std.sys.Env } {
+    std.os.env("PWD") catch { _ => "." }
+}
+
+pub fn ps.abs_path(rel: str) -> str needs { std.sys.Env } {
+    if std.path.is_abs(rel) { rel.clone() } else { "${ps.cwd_str()}/${rel}" }
+}
+
+pub fn ps.doctor_uses_contract_flag(args: Vec<str>) -> bool {
+    let prefixes = ["--files", "--files-from", "--renames-from", "--report", "--baseline", "--update-baseline", "--seed"]
+    for a in args {
+        for p in prefixes {
+            if a == p || a.starts_with("${p}=") { return true }
+        }
+    }
+    false
+}
+
+pub fn ps.parse_doctor_args(args: Vec<str>) -> PsDoctorOpts {
+    let o = PsDoctorOpts {
+        mode: "diagnose",
+        fix: false,
+        dryRun: false,
+        json: false,
+        robot: false,
+        explain: "",
+        undo: "",
+        gcBefore: "",
+        gcYes: false,
+        quick: false,
+        online: false,
+        only: [],
+        positional: []
+    }
+    let capabilities = false
+    let health = false
+    let robotDocs = false
+    let ls = false
+    let gc = false
+    let robotTriage = false
+    let start: u64 = 0u64
+    if args.len() > 0u64 && args[0] == "doctor" {
+        start = 1u64
+    }
+    loop (i: u64 = start) {
+        if i >= args.len() { break }
+        let arg = args[i]
+        if arg.starts_with("--") {
+            let eq = arg.find("=") catch { _ => arg.len() }
+            let name = if eq < arg.len() { arg[0u64..eq].clone() } else { arg.clone() }
+            let inline: Option<str> = if eq < arg.len() { Option.Some(arg[eq + 1u64..arg.len()].clone()) } else { Option.None }
+            let next: Option<str> = if inline.is_some() { inline } else if i + 1u64 < args.len() { Option.Some(args[i + 1u64].clone()) } else { Option.None }
+            if name == "--explain" || name == "--undo" || name == "--before" || name == "--only" || name == "--since" {
+                match next { .Some(_) => { i += 1u64 }, .None => {} }
+            }
+            match name {
+                "--fix" => o.fix = true,
+                "--dry-run" => o.dryRun = true,
+                "--json" => o.json = true,
+                "--robot" => o.robot = true,
+                "--capabilities" => capabilities = true,
+                "--health" => health = true,
+                "--robot-docs" => robotDocs = true,
+                "--ls" => ls = true,
+                "--gc" => gc = true,
+                "--yes" => o.gcYes = true,
+                "--robot-triage" => robotTriage = true,
+                "--quick" => o.quick = true,
+                "--online" => o.online = true,
+                "--explain" => match next { .Some(v) => o.explain = v, .None => {} },
+                "--undo" => match next { .Some(v) => o.undo = v, .None => {} },
+                "--before" => match next { .Some(v) => o.gcBefore = v, .None => {} },
+                "--only" => match next {
+                    .Some(v) => {
+                        for part in v.split(",") { o.only.push(part.trim().clone()) }
+                    }
+                    .None => {}
+                },
+                _ => {}
+            }
+            continue(i + 1u64)
+        }
+        o.positional.push(arg.clone())
+        continue(i + 1u64)
+    }
+    let a0 = if o.positional.len() > 0u64 { o.positional[0].lower() } else { "" }
+    let a1: str = if o.positional.len() > 1u64 { o.positional[1].clone() } else { "" }
+    if a0 == "capabilities" || capabilities { o.mode = "capabilities" }
+    else if a0 == "health" || health { o.mode = "health" }
+    else if a0 == "robot-docs" || robotDocs { o.mode = "robot-docs" }
+    else if a0 == "ls" || ls { o.mode = "ls" }
+    else if a0 == "gc" || gc { o.mode = "gc" }
+    else if a0 == "undo" || o.undo.len() > 0u64 { o.mode = "undo" }
+    else if a0 == "explain" || o.explain.len() > 0u64 { o.mode = "explain" }
+    else if a0 == "robot-triage" || robotTriage { o.mode = "robot-triage" }
+    else { o.mode = "diagnose" }
+    if a0 == "undo" && o.undo.len() == 0u64 {
+        o.undo = if a1.len() > 0u64 { a1.clone() } else { "latest" }
+    }
+    if a0 == "explain" && o.explain.len() == 0u64 {
+        o.explain = a1.clone()
+    }
+    if a0 == "gc" && o.gcBefore.len() == 0u64 && a1.len() > 0u64 {
+        o.gcBefore = a1.clone()
+    }
+    o
+}
+
+pub fn ps.doctor_detect(o: PsDoctorOpts) -> Vec<PsFinding> needs { std.sys.Fs, std.sys.Env } {
+    let findings = Vec.new<PsFinding>()
+    let cwd = ps.cwd_str()
+    let nodeModules = ps.is_dir("node_modules")
+    if !nodeModules {
+        findings.push(PsFinding {
+            id: "node_modules_missing-${findings.len()}",
+            fmId: "node_modules_missing",
+            severity: "high",
+            subsystem: "dependencies",
+            title: "node_modules directory is missing",
+            detail: "Dependencies are not installed; the CLI cannot run.",
+            evidence: "",
+            fixable: false,
+            fixHint: "Run 'bun install' (or 'npm install') in the project root."
+        })
+    }
+    if !ps.exists("dist/cli.js") {
+        findings.push(PsFinding {
+            id: "build_artifact_missing-${findings.len()}",
+            fmId: "build_artifact_missing",
+            severity: "medium",
+            subsystem: "build",
+            title: "dist/cli.js is missing",
+            detail: "The compiled CLI entry point is absent; 'bun run build' has not been run.",
+            evidence: "",
+            fixable: false,
+            fixHint: "Run 'bun run build'."
+        })
+    }
+    let configError = ps.doctor_config_error(".stepdownrc.json")
+    let configPath = "${cwd}/.stepdownrc.json"
+    if ps.exists(".stepdownrc.json") {
+        match configError {
+            .Some(e) => findings.push(PsFinding {
+                id: "config_invalid-${findings.len()}",
+                fmId: "config_invalid",
+                severity: "high",
+                subsystem: "config",
+                title: "Invalid .stepdownrc.json",
+                detail: e,
+                evidence: configPath,
+                fixable: false,
+                fixHint: "Fix the JSON or schema errors in .stepdownrc.json."
+            }),
+            .None => {}
+        }
+    }
+    let gitignorePath = "${cwd}/.gitignore"
+    let gitignoreContent = ps.read_opt(".gitignore") ?? ""
+    if !gitignoreContent.contains(".doctor/") {
+        findings.push(PsFinding {
+            id: "gitignore_doctor_missing-${findings.len()}",
+            fmId: "gitignore_doctor_missing",
+            severity: "medium",
+            subsystem: "vcs",
+            title: ".doctor/ is not gitignored",
+            detail: "Per-run doctor artifacts would be committed unless .doctor/ is ignored.",
+            evidence: gitignorePath,
+            fixable: true,
+            fixHint: "Append '.doctor/' to .gitignore."
+        })
+    }
+    if !o.quick {
+        let patterns = ["src/**/*.ts"]
+        let resErr = ps.resolve_glob_error("src/**/*.ts")
+        match resErr {
+            .Some(e) => findings.push(PsFinding {
+                id: "file_resolution_error-${findings.len()}",
+                fmId: "file_resolution_error",
+                severity: "high",
+                subsystem: "files",
+                title: "File resolution failed",
+                detail: e,
+                evidence: "",
+                fixable: false,
+                fixHint: ""
+            }),
+            .None => {
+                let files = ps.resolve_patterns(patterns.to_vec())
+                if files.len() == 0u64 {
+                    findings.push(PsFinding {
+                        id: "no_files_matched-${findings.len()}",
+                        fmId: "no_files_matched",
+                        severity: "medium",
+                        subsystem: "files",
+                        title: "No files matched the given patterns",
+                        detail: "Patterns: src/**/*.ts",
+                        evidence: "",
+                        fixable: false,
+                        fixHint: "Quote globs for the shell, e.g. 'src/**/*.ts'."
+                    })
+                }
+                for f in files.slice(0u64, if files.len() < 50u64 { files.len() } else { 50u64 }) {
+                    match ps.read_opt(f.clone()) {
+                        .Some(_) => {},
+                        .None => findings.push(PsFinding {
+                            id: "parse_error-${findings.len()}",
+                            fmId: "parse_error",
+                            severity: "high",
+                            subsystem: "files",
+                            title: "Failed to parse ${f}",
+                            detail: "ENOENT: no such file or directory, open '${f}'",
+                            evidence: f.clone(),
+                            fixable: false,
+                            fixHint: ""
+                        })
+                    }
+                }
+            }
+        }
+    }
+    if ps.is_dir(".doctor/runs") {
+        let runs = ps.doctor_list_dir_names(".doctor/runs")
+        if runs.len() > 20u64 {
+            findings.push(PsFinding {
+                id: "stale_runs-${findings.len()}",
+                fmId: "stale_runs",
+                severity: "low",
+                subsystem: "doctor",
+                title: "Many stale doctor runs accumulate",
+                detail: "${runs.len()} runs in .doctor/runs/.",
+                evidence: "",
+                fixable: true,
+                fixHint: "Run 'stepdown-rule doctor gc --before <date> --yes'."
+            })
+        }
+    }
+    if o.only.len() > 0u64 {
+        let filtered = Vec.new<PsFinding>()
+        for f in findings {
+            if o.only.contains(f.subsystem.clone()) || o.only.contains(f.fmId.clone()) {
+                filtered.push(f.clone())
+            }
+        }
+        filtered
+    } else {
+        findings
+    }
+}
+
+fn ps.resolve_glob_error(pattern: str) -> Option<str> needs { std.sys.Fs } {
+    let segs = pattern.split("/")
+    let parts = Vec.new<str>()
+    loop (i: u64 = 0u64) {
+        if i >= segs.len() { break }
+        if segs[i].contains("*") || segs[i].contains("?") { break }
+        parts.push(segs[i].clone())
+        continue(i + 1u64)
+    }
+    if parts.len() == 0u64 { return Option.None }
+    let base = std.text.join(parts, "/")
+    if ps.exists(base.clone()) && !ps.is_dir(base.clone()) {
+        return Option.Some("ENOTDIR: not a directory, scandir '${base}'")
+    }
+    Option.None
+}
+
+fn ps.doctor_config_error(path: str) -> Option<str> needs { std.sys.Fs } {
+    let text = ps.read_opt(path) ?? ""
+    let cur = std.json.Cursor.new(std.bytes.of_str(text))
+    let kind = try { cur.kind()? } catch { std.json.Bad { .. } => return Option.Some("Invalid JSON in config file: Unexpected token") }
+    if kind != std.json.Kind.Object {
+        return Option.Some("Config validation failed: must be an object")
+    }
+    let fields: Option<std.json.Cursor> = try { Option.Some(cur.field("ignore")?) }
+        catch { std.json.Bad { .. } => Option.None }
+    match fields {
+        .None => Option.None,
+        .Some(fc) => {
+            let fk = try { fc.kind()? } catch { std.json.Bad { .. } => return Option.Some("Config validation failed: invalid ignore") }
+            if fk != std.json.Kind.Array {
+                return Option.Some("Config validation failed: ignore must be an array of strings")
+            }
+            let arr = fc
+            loop {
+                let item = try { arr.next_elem()? } catch { std.json.Bad { .. } => return Option.Some("Config validation failed: invalid ignore") }
+                match item {
+                    .None => break,
+                    .Some(v) => {
+                        let vk = try { v.kind()? } catch { std.json.Bad { .. } => return Option.Some("Config validation failed: invalid ignore") }
+                        if vk != std.json.Kind.Str {
+                            return Option.Some("Config validation failed: ignore must be an array of strings")
+                        }
+                    }
+                }
+            }
+            Option.None
+        }
+    }
+}
+
+pub fn ps.doctor_list_dir_names(dir: str) -> Vec<str> needs { std.sys.Fs } {
+    let entries = try { std.sys.Fs.list(dir)? } catch { std.sys.IoError { .. } => return [] }
+    let out = Vec.new<str>()
+    for e in entries { out.push(e.name.clone()) }
+    out.sort_by { a, b => ps.cmp_str(a, b) }
+    out
+}
+
+pub fn ps.doctor_list_runs() -> Vec<str> needs { std.sys.Fs } {
+    let names = ps.doctor_list_dir_names(".doctor/runs")
+    let rows = Vec.new<(str, i64)>()
+    for name in names {
+        let st = try { std.sys.Fs.stat(".doctor/runs/${name}")? } catch { std.sys.IoError { .. } => continue }
+        rows.push((name.clone(), st.modified.ns / 1000000i64))
+    }
+    rows.sort_by { a, b => if b.1 > a.1 { std.Ordering.Greater } else if b.1 < a.1 { std.Ordering.Less } else { std.Ordering.Equal } }
+    let out = Vec.new<str>()
+    for r in rows { out.push(r.0.clone()) }
+    out
+}
+
+pub fn ps.doctor_run_paths(runId: str) -> PsRunPaths needs { std.sys.Env } {
+    let runDir = ps.abs_path(".doctor/runs/${runId}")
+    PsRunPaths {
+        runId: runId.clone(),
+        runDir: runDir.clone(),
+        backupsDir: "${runDir}/backups",
+        actionsPath: "${runDir}/actions.jsonl",
+        reportJsonPath: "${runDir}/report.json",
+        reportMdPath: "${runDir}/report.md"
+    }
+}
+
+pub fn ps.doctor_create_run(runId: str) -> PsRunPaths needs { std.sys.Fs, std.sys.Env } {
+    let run = ps.doctor_run_paths(runId)
+    match ps.make_dir(run.runDir.clone()) { .Some(_) => {}, .None => {} }
+    match ps.make_dir(run.backupsDir.clone()) { .Some(_) => {}, .None => {} }
+    match ps.ensure_file(run.actionsPath.clone()) { .Some(_) => {}, .None => {} }
+    let latest = ps.abs_path(".doctor/latest")
+    let st: Option<std.sys.Stat> = try { Option.Some(std.sys.Fs.lstat(latest.clone())?) }
+        catch { std.sys.IoError { .. } => Option.None }
+    match st {
+        .Some(s) => {
+            if s.kind == std.sys.FileKind.Symlink || s.kind == std.sys.FileKind.File {
+                try { std.sys.Fs.remove(latest.clone())? } catch { std.sys.IoError { .. } => {} }
+            }
+        }
+        .None => {}
+    }
+    try { std.sys.Fs.symlink(run.runDir.clone(), latest)? } catch { std.sys.IoError { .. } => {} }
+    run
+}
+
+pub fn ps.doctor_read_actions(runDir: str) -> Vec<str> needs { std.sys.Fs } {
+    let path = "${runDir}/actions.jsonl"
+    let text = ps.read_opt(path) ?? ""
+    let out = Vec.new<str>()
+    for line in text.split("\n") {
+        if line.trim().len() == 0u64 { continue }
+        let cur = std.json.Cursor.new(std.bytes.of_str(line))
+        let kind = try { cur.kind()? } catch { std.json.Bad { .. } => continue }
+        if kind == std.json.Kind.Object { out.push(line.clone()) }
+    }
+    out
+}
+
+pub fn ps.iso_js() -> str needs { std.sys.Fs } {
+    let iso = std.time.format_rfc3339(std.time.Timestamp { ns: ps.now_ns() })
+    let head = iso[0u64..23u64].clone()
+    "${head}Z"
+}
+
+pub fn ps.jstr_array(items: Vec<str>, ind: str) -> str {
+    if items.len() == 0u64 { return "[]" }
+    let inner = "${ind}  "
+    let body = ""
+    loop (i: u64 = 0u64) {
+        if i >= items.len() { break }
+        if i > 0u64 { body.push(",\n") }
+        body.push("${inner}${items[i]}")
+        continue(i + 1u64)
+    }
+    "[\n${body}\n${ind}]"
+}
+
+pub fn ps.jstr_list(items: Vec<str>, ind: str) -> str {
+    let quoted = Vec.new<str>()
+    for item in items {
+        quoted.push(ps.jstr(item))
+    }
+    ps.jstr_array(quoted, ind)
+}
+
+pub fn ps.jfinding(f: PsFinding, ind: str) -> str {
+    let k = "${ind}  "
+    let s = "{\n${k}\"id\": ${ps.jstr(f.id)},\n${k}\"fmId\": ${ps.jstr(f.fmId)},\n${k}\"severity\": ${ps.jstr(f.severity)},\n${k}\"subsystem\": ${ps.jstr(f.subsystem)},\n${k}\"title\": ${ps.jstr(f.title)},\n${k}\"detail\": ${ps.jstr(f.detail)},\n"
+    let s2 = if f.evidence.len() > 0u64 {
+        "${s}${k}\"evidence\": ${ps.jstr(f.evidence)},\n"
+    } else {
+        s.clone()
+    }
+    let s3 = "${s2}${k}\"fixable\": ${if f.fixable { "true" } else { "false" }}\n"
+    if f.fixHint.len() > 0u64 {
+        "${s2}${k}\"fixable\": ${if f.fixable { "true" } else { "false" }},\n${k}\"fixHint\": ${ps.jstr(f.fixHint)}\n${ind}}"
+    } else {
+        "${s3}${ind}}"
+    }
+}
+
+pub fn ps.jfindings(findings: Vec<PsFinding>, ind: str) -> str {
+    let items = Vec.new<str>()
+    for f in findings { items.push(ps.jfinding(f, "${ind}  ")) }
+    ps.jstr_array(items, ind)
+}
+
+pub fn ps.joutcome(o: PsFixOutcome, ind: str) -> str {
+    let k = "${ind}  "
+    let head = "{\n${k}\"findingId\": ${ps.jstr(o.findingId)},\n${k}\"fmId\": ${ps.jstr(o.fmId)},\n${k}\"fixed\": ${if o.fixed { "true" } else { "false" }},\n${k}\"skipped\": ${if o.skipped { "true" } else { "false" }}"
+    let reasonPart = if o.reason.len() > 0u64 {
+        ",\n${k}\"reason\": ${ps.jstr(o.reason)}"
+    } else {
+        ""
+    }
+    let actionPart = if o.hasAction {
+        ",\n${k}\"action\": ${ps.jaction(o, "${ind}  ")}"
+    } else {
+        ""
+    }
+    "${head}${reasonPart}${actionPart}\n${ind}}"
+}
+
+pub fn ps.jaction(o: PsFixOutcome, ind: str) -> str {
+    let k = "${ind}  "
+    "{\n${k}\"path\": ${ps.jstr(o.actionPath)},\n${k}\"op\": ${ps.jstr(o.actionOp)},\n${k}\"beforeHash\": ${ps.jstr(o.beforeHash)},\n${k}\"afterHash\": ${ps.jstr(o.afterHash)},\n${k}\"timestamp\": ${ps.jstr(o.timestamp)},\n${k}\"runId\": ${ps.jstr(o.runId)}\n${ind}}"
+}
+
+pub fn ps.joutcomes(outcomes: Vec<PsFixOutcome>, ind: str) -> str {
+    let items = Vec.new<str>()
+    for o in outcomes { items.push(ps.joutcome(o, "${ind}  ")) }
+    ps.jstr_array(items, ind)
+}
+
+pub fn ps.doctor_capabilities_json() -> str {
+    let detectors = ps.jstr_list([
+        "node_modules_missing", "build_artifact_missing", "config_invalid",
+        "gitignore_doctor_missing", "no_files_matched", "parse_error", "stale_runs"
+    ].to_vec(), "  ")
+    let fixers = ps.jstr_list(["gitignore_doctor_missing"].to_vec(), "  ")
+    let exit_codes = "{\n    \"0\": \"healthy\",\n    \"1\": \"findings present (no --fix)\",\n    \"2\": \"fix attempted, partial\",\n    \"3\": \"fix failed and rolled back\",\n    \"4\": \"refused unsafe\",\n    \"5\": \"concurrency lost (lock held)\",\n    \"6\": \"online required\",\n    \"64\": \"usage error\",\n    \"66\": \"no input\",\n    \"73\": \"cannot create output\",\n    \"74\": \"I/O error\"\n  }"
+    let env_vars = ps.jstr_list(["NO_COLOR", "FORCE_COLOR"].to_vec(), "  ")
+    let files = ps.jstr_list([
+        "report.json", "report.md", "actions.jsonl", "backups/", "stdout.json", "stderr.log", "undo.sh"
+    ].to_vec(), "    ")
+    "{\n  \"tool\": \"stepdown-rule\",\n  \"toolVersion\": \"1.1.0\",\n  \"doctorVersion\": \"0.1.0\",\n  \"doctorContractVersion\": 1,\n  \"schemaVersion\": 1,\n  \"detectors\": ${detectors},\n  \"fixers\": ${fixers},\n  \"exitCodes\": ${exit_codes},\n  \"envVars\": ${env_vars},\n  \"runArtifactSchema\": {\n    \"runDir\": \".doctor/runs/<run-id>/\",\n    \"files\": ${files}\n  }\n}"
+}
+
+pub fn ps.doctor_robot_docs() -> str {
+    "# stepdown-rule doctor \u{2014} agent handbook\n\nRead-only by default. Never mutates unless --fix is passed.\nExit codes: 0 healthy, 1 findings, 2 partial fix, 3 fix failed/rolled back, 4 refused unsafe, 5 concurrency lost, 6 online required, 64 usage, 66 no input, 73 cannot create output, 74 I/O error.\n\nCommands:\n  stepdown-rule doctor                      diagnose (read-only)\n  stepdown-rule doctor --fix                repair with backups\n  stepdown-rule doctor --dry-run --fix      print plan, no execution\n  stepdown-rule doctor --explain <id>       expand one finding\n  stepdown-rule doctor undo <run-id|latest> restore from backup\n  stepdown-rule doctor capabilities --json  contract + detectors + fixers\n  stepdown-rule doctor health              one-line liveness\n  stepdown-rule doctor robot-docs          this text\n  stepdown-rule doctor ls                  list runs\n  stepdown-rule doctor --robot-triage     mega-command: {summary, findings, actions_planned, recommended_command, capabilities_url}\n  stepdown-rule doctor --quick            cheap detectors only\n  stepdown-rule doctor --json|--robot     stable schema, stdout data only\n  stepdown-rule doctor --online           opt-in network probes\n  stepdown-rule doctor --only=<subs,...>  scope detectors\n  stepdown-rule doctor gc --before <date> --yes  prune old runs\n\nAll diagnostics go to stderr for progress; stdout is data. NO_COLOR=1 disables color.\n"
+}
+
+pub fn ps.doctor_envelope_json(runId: str, exitCode: u8, findings: Vec<PsFinding>, outcomes: Vec<PsFixOutcome>) -> str {
+    let fj = ps.jfindings(findings, "  ")
+    let oj = ps.joutcomes(outcomes, "  ")
+    "{\n  \"schemaVersion\": 1,\n  \"runId\": ${ps.jstr(runId)},\n  \"exitCode\": ${exitCode},\n  \"findings\": ${fj},\n  \"fixes\": ${oj}\n}"
+}
+
+pub fn ps.doctor_report_md(runId: str, count: u64, exitCode: u8) -> str {
+    "# Doctor run ${runId}\n\nFindings: ${count}\nExit: ${exitCode}\n"
+}
+
+pub fn ps.doctor_write_report(run: PsRunPaths, findings: Vec<PsFinding>, exitCode: u8, outcomes: Vec<PsFixOutcome>) -> Option<str> needs { std.sys.Fs } {
+    let json = ps.doctor_envelope_json(run.runId.clone(), exitCode, findings.clone(), outcomes)
+    match ps.write_if_changed(run.reportJsonPath.clone(), json) {
+        .Some(e) => return Option.Some(e),
+        .None => {}
+    }
+    match ps.write_if_changed(run.reportMdPath.clone(), ps.doctor_report_md(run.runId.clone(), findings.len(), exitCode)) {
+        .Some(e) => return Option.Some(e),
+        .None => {}
+    }
+    Option.None
+}
+
+pub fn ps.doctor_emit_human(runId: str, findings: Vec<PsFinding>, outcomes: Vec<PsFixOutcome>) needs { std.sys.Stdio } {
+    ps.out("doctor run ${runId}: ${findings.len()} findings\n")
+    for f in findings {
+        ps.out("  [${f.severity}] ${f.id}: ${f.title}\n")
+        if f.fixHint.len() > 0u64 {
+            ps.out("      hint: ${f.fixHint}\n")
+        }
+    }
+    if outcomes.len() > 0u64 {
+        let applied = 0u64
+        for o in outcomes {
+            if o.fixed { applied += 1u64 }
+        }
+        ps.out("fixes: ${applied} applied\n")
+    }
+}
+
+pub fn ps.doctor_acquire_lock() -> bool needs { std.sys.Fs } {
+    match ps.make_dir(".doctor") { .Some(_) => return false, .None => {} }
+    let fd: Option<std.os.Fd> = try { Option.Some(std.sys.Fs.open(".doctor/doctor.lock", std.sys.OpenHow.CreateNew)?) }
+        catch { std.sys.IoError { .. } => Option.None }
+    match fd {
+        .None => false,
+        .Some(f) => {
+            try { std.sys.Fs.close(f)? } catch { std.sys.IoError { .. } => {} }
+            match ps.write_if_changed(".doctor/doctor.lock", "${std.os.current_pid()}") {
+                .Some(_) => {
+                    try { std.sys.Fs.remove(".doctor/doctor.lock")? } catch { std.sys.IoError { .. } => {} }
+                    false
+                }
+                .None => true
+            }
+        }
+    }
+}
+
+pub fn ps.doctor_release_lock() needs { std.sys.Fs } {
+    let pid = "${std.os.current_pid()}"
+    let owner = ps.read_opt(".doctor/doctor.lock") ?? ""
+    if owner.trim() == pid {
+        try { std.sys.Fs.remove(".doctor/doctor.lock")? } catch { std.sys.IoError { .. } => {} }
+    }
+}
+
+pub fn ps.doctor_fix_gitignore(run: PsRunPaths) -> PsFixOutcome needs { std.sys.Fs, std.sys.Env } {
+    let target = ps.abs_path(".gitignore")
+    let current = ps.read_opt(target.clone()) ?? ""
+    let beforeHash = ps.sha256_hex(current.clone())
+    let backupPath = "${run.backupsDir}/.gitignore"
+    match ps.write_if_changed(backupPath, current.clone()) {
+        .Some(_) => {}
+        .None => {}
+    }
+    let base = if current.ends_with("\n") || current.len() == 0u64 { current.clone() } else { "${current}\n" }
+    let next = "${base}.doctor/\n"
+    let afterHash = ps.sha256_hex(next.clone())
+    let ts = ps.iso_js()
+    let record = "{\"path\":${ps.jstr(target.clone())},\"op\":\"append_gitignore_doctor\",\"beforeHash\":${ps.jstr(beforeHash.clone())},\"afterHash\":${ps.jstr(afterHash.clone())},\"timestamp\":${ps.jstr(ts.clone())},\"runId\":${ps.jstr(run.runId.clone())}}\n"
+    let actions = ps.read_opt(run.actionsPath.clone()) ?? ""
+    match ps.write_if_changed(run.actionsPath.clone(), "${actions}${record}") {
+        .Some(_) => {}
+        .None => {}
+    }
+    match ps.write_if_changed(target, next) {
+        .Some(_) => {}
+        .None => {}
+    }
+    PsFixOutcome {
+        findingId: "", fmId: "gitignore_doctor_missing", fixed: true, skipped: false, reason: "",
+        hasAction: true, actionPath: target, actionOp: "append_gitignore_doctor",
+        beforeHash: beforeHash, afterHash: afterHash, timestamp: ts, runId: run.runId.clone()
+    }
+}
+
+pub fn ps.doctor_apply_fixes(run: PsRunPaths, findings: Vec<PsFinding>, dryRun: bool) -> Vec<PsFixOutcome> needs { std.sys.Fs, std.sys.Env } {
+    let outcomes = Vec.new<PsFixOutcome>()
+    for f in findings {
+        if !f.fixable {
+            outcomes.push(PsFixOutcome {
+                findingId: f.id.clone(), fmId: f.fmId.clone(), fixed: false, skipped: true,
+                reason: "not auto-fixable", hasAction: false, actionPath: "", actionOp: "",
+                beforeHash: "", afterHash: "", timestamp: "", runId: ""
+            })
+            continue
+        }
+        if f.fmId == "gitignore_doctor_missing" {
+            if dryRun {
+                outcomes.push(PsFixOutcome {
+                    findingId: f.id.clone(), fmId: f.fmId.clone(), fixed: false, skipped: true,
+                    reason: "dry-run: would append .doctor/ to .gitignore", hasAction: false,
+                    actionPath: "", actionOp: "", beforeHash: "", afterHash: "", timestamp: "", runId: ""
+                })
+                continue
+            }
+            let outcome = ps.doctor_fix_gitignore(run)
+            outcomes.push(PsFixOutcome {
+                findingId: f.id.clone(), fmId: f.fmId.clone(), fixed: true, skipped: false,
+                reason: "", hasAction: outcome.hasAction, actionPath: outcome.actionPath,
+                actionOp: outcome.actionOp, beforeHash: outcome.beforeHash,
+                afterHash: outcome.afterHash, timestamp: outcome.timestamp, runId: outcome.runId
+            })
+        } else if f.fmId == "stale_runs" {
+            outcomes.push(PsFixOutcome {
+                findingId: f.id.clone(), fmId: f.fmId.clone(), fixed: false, skipped: true,
+                reason: "use 'doctor gc --before <date> --yes'", hasAction: false,
+                actionPath: "", actionOp: "", beforeHash: "", afterHash: "", timestamp: "", runId: ""
+            })
+        } else {
+            outcomes.push(PsFixOutcome {
+                findingId: f.id.clone(), fmId: f.fmId.clone(), fixed: false, skipped: true,
+                reason: "no fixer implemented", hasAction: false,
+                actionPath: "", actionOp: "", beforeHash: "", afterHash: "", timestamp: "", runId: ""
+            })
+        }
+    }
+    outcomes
+}
+
+pub fn ps.doctor_triage_json(findings: Vec<PsFinding>) -> str {
+    let fixable = Vec.new<str>()
+    let first = ""
+    for f in findings {
+        if f.fixable { fixable.push(ps.jstr(f.fmId)) }
+        if first.len() == 0u64 { first = f.subsystem.clone() }
+    }
+    let planned = ps.jstr_array(fixable, "  ")
+    let rec = if first.len() > 0u64 {
+        "stepdown-rule doctor --fix --only=${first}"
+    } else {
+        "stepdown-rule doctor"
+    }
+    let fj = ps.jfindings(findings, "  ")
+    "{\n  \"summary\": {\n    \"total\": ${findings.len()},\n    \"fixable\": ${fixable.len()}\n  },\n  \"findings\": ${fj},\n  \"actions_planned\": ${planned},\n  \"recommended_command\": ${ps.jstr(rec)},\n  \"capabilities_url\": \"stepdown-rule doctor capabilities --json\"\n}"
+}
+
+pub fn ps.doctor_ls_json(opts: PsDoctorOpts) -> str needs { std.sys.Fs, std.sys.Env } {
+    let runs = ps.doctor_list_runs()
+    let rows = Vec.new<str>()
+    for runId in runs {
+        let dir = ".doctor/runs/${runId}"
+        let actions = ps.doctor_read_actions(ps.abs_path(dir.clone()))
+        let rep = ps.read_opt("${dir}/report.json") ?? ""
+        let exitCode = 0u64
+        let cur = std.json.Cursor.new(std.bytes.of_str(rep))
+        let ec: Option<std.json.Cursor> = try { Option.Some(cur.field("exitCode")?) }
+            catch { std.json.Bad { .. } => Option.None }
+        match ec {
+            .Some(v) => {
+                let n = try { v.as_u64()? } catch { std.json.Bad { .. } => 0u64 }
+                exitCode = n
+            }
+            .None => {}
+        }
+        rows.push("{\n    \"runId\": ${ps.jstr(runId)},\n    \"actionCount\": ${actions.len()},\n    \"exitCode\": ${exitCode}\n  }")
+    }
+    ps.jstr_array(rows, "")
+}
+
+pub fn ps.doctor_gc(opts: PsDoctorOpts) -> u8 needs { std.sys.Stdio, std.sys.Fs } {
+    if opts.gcBefore.len() == 0u64 || !opts.gcYes {
+        ps.err("gc requires --before <date> and --yes\n")
+        return 64u8
+    }
+    let cutoff = ps.parse_date_ms(opts.gcBefore.clone()) ?? -1i64
+    if cutoff < 0i64 {
+        ps.err("gc refused: missing or invalid args\n")
+        return 64u8
+    }
+    if !ps.doctor_acquire_lock() {
+        ps.err("concurrency lost: another doctor --fix is running\n")
+        return 5u8
+    }
+    let removed = Vec.new<str>()
+    if ps.is_dir(".doctor/runs") {
+        for name in ps.doctor_list_dir_names(".doctor/runs") {
+            let full = ".doctor/runs/${name}"
+            let st: Option<std.sys.Stat> = try { Option.Some(std.sys.Fs.stat(full.clone())?) }
+                catch { std.sys.IoError { .. } => Option.None }
+            match st {
+                .Some(s) => {
+                    if s.kind == std.sys.FileKind.Dir && (s.modified.ns / 1000000i64) < cutoff {
+                        if !opts.dryRun {
+                            match ps.remove_tree(full) { .Some(_) => {}, .None => {} }
+                        }
+                        removed.push(name.clone())
+                    }
+                }
+                .None => {}
+            }
+        }
+    }
+    ps.doctor_release_lock()
+    let key = if opts.dryRun { "wouldRemove" } else { "removed" }
+    let list = ps.jstr_array(removed, "  ")
+    ps.out("{\n  \"${key}\": ${list}\n}\n")
+    0u8
+}
+
+pub fn ps.doctor_undo(opts: PsDoctorOpts) -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys.Env } {
+    let runId = opts.undo.clone()
+    if runId == "latest" {
+        let runs = ps.doctor_list_runs()
+        if runs.len() == 0u64 {
+            ps.err("no runs available\n")
+            return 1u8
+        }
+        runId = runs[0].clone()
+    }
+    let runDir = ps.abs_path(".doctor/runs/${runId}")
+    if !ps.is_dir(runDir.clone()) {
+        ps.err("run not found: ${runId}\n")
+        return 66u8
+    }
+    let actions = ps.doctor_read_actions(runDir.clone())
+    let refused = 0u8
+    loop (i: u64 = actions.len()) {
+        if i == 0u64 { break }
+        let line = actions[i - 1u64]
+        let cur = std.json.Cursor.new(std.bytes.of_str(line))
+        let target = try { cur.field("path")?.as_str()? } catch { std.json.Bad { .. } => continue(i - 1u64) }
+        let beforeHash = try { cur.field("beforeHash")?.as_str()? } catch { std.json.Bad { .. } => continue(i - 1u64) }
+        let afterHash = try { cur.field("afterHash")?.as_str()? } catch { std.json.Bad { .. } => continue(i - 1u64) }
+        let backupRel = if target.starts_with(ps.cwd_str()) {
+            target[ps.cwd_str().len() + 1u64..target.len()].clone()
+        } else {
+            target.clone()
+        }
+        let backupPath = "${runDir}/backups/${backupRel}"
+        if !ps.exists(backupPath.clone()) { continue(i - 1u64) }
+        let current = ps.read_opt(target.clone()) ?? ""
+        let currentHash = ps.sha256_hex(current)
+        if currentHash == beforeHash { continue(i - 1u64) }
+        if currentHash != afterHash {
+            ps.err("refused: ${target} changed after the fix; left as is\n")
+            refused += 1u8
+            continue(i - 1u64)
+        }
+        if opts.dryRun {
+            ps.out("would restore ${target}\n")
+        } else {
+            let backupText = ps.read_opt(backupPath.clone()) ?? ""
+            match ps.write_if_changed(target, backupText) { .Some(_) => {}, .None => {} }
+        }
+        continue(i - 1u64)
+    }
+    if refused > 0u8 { return 4u8 }
+    if opts.dryRun {
+        ps.out("dry-run: nothing restored for run ${runId}\n")
+    } else {
+        ps.out("undone run ${runId}\n")
+    }
+    0u8
+}
+
+pub fn ps.cli_doctor(args: Vec<str>) -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys.Env } {
+    if ps.doctor_uses_contract_flag(args.clone()) {
+        ps.err("stepdown-rule: file-scoped flags are not supported with doctor\n")
+        return 2u8
+    }
+    let opts = ps.parse_doctor_args(args)
+    match opts.mode {
+        "capabilities" => { ps.out("${ps.doctor_capabilities_json()}\n"); return 0u8 },
+        "robot-docs" => { ps.out(ps.doctor_robot_docs()); return 0u8 },
+        "health" => {
+            let findings = ps.doctor_detect(opts)
+            let unhealthy = false
+            for f in findings {
+                if f.severity == "high" || f.severity == "critical" { unhealthy = true }
+            }
+            if unhealthy { ps.out("unhealthy: ${findings.len()} findings\n"); return 1u8 }
+            ps.out("healthy\n")
+            return 0u8
+        },
+        "ls" => { ps.out("${ps.doctor_ls_json(opts)}\n"); return 0u8 },
+        "gc" => return ps.doctor_gc(opts),
+        "undo" => return ps.doctor_undo(opts),
+        "explain" => {
+            let findings = ps.doctor_detect(opts)
+            for f in findings {
+                if f.id == opts.explain {
+                    ps.out("${ps.jfinding(f, "")}\n")
+                    return 0u8
+                }
+            }
+            let label = if opts.explain.len() == 0u64 { "undefined" } else { opts.explain }
+            ps.err("finding not found: ${label}\n")
+            return 66u8
+        },
+        _ => {}
+    }
+
+    let runId = ps.compute_run_id()
+    let run = ps.doctor_create_run(runId.clone())
+    let findings = ps.doctor_detect(opts)
+    let needsLock = opts.fix && !opts.dryRun
+    if needsLock && !ps.doctor_acquire_lock() {
+        ps.err("concurrency lost: another doctor --fix is running\n")
+        return 5u8
+    }
+    let outcomes = Vec.new<PsFixOutcome>()
+    let exitCode = 0u8
+    if opts.fix {
+        for o in ps.doctor_apply_fixes(run, findings.clone(), opts.dryRun) {
+            outcomes.push(o.clone())
+        }
+    }
+    if opts.mode == "robot-triage" {
+        exitCode = if findings.len() > 0u64 { 1u8 } else { 0u8 }
+        ps.out("${ps.doctor_triage_json(findings.clone())}\n")
+        match ps.doctor_write_report(run, findings, exitCode, outcomes) { .Some(_) => {}, .None => {} }
+        if needsLock { ps.doctor_release_lock() }
+        return exitCode
+    }
+    if !opts.fix {
+        exitCode = if findings.len() > 0u64 { 1u8 } else { 0u8 }
+    } else if opts.dryRun {
+        exitCode = 0u8
+    } else {
+        let failed = false
+        let fixedAny = false
+        for o in outcomes {
+            if !o.fixed && !o.skipped { failed = true }
+            if o.fixed { fixedAny = true }
+        }
+        if failed {
+            exitCode = 3u8
+        } else if fixedAny {
+            let remaining = ps.doctor_detect(opts)
+            exitCode = if remaining.len() > 0u64 { 2u8 } else { 0u8 }
+        } else {
+            exitCode = if findings.len() > 0u64 { 1u8 } else { 0u8 }
+        }
+    }
+    match ps.doctor_write_report(run, findings.clone(), exitCode, outcomes.clone()) {
+        .Some(e) => { ps.err("stepdown-rule: ${e}\n"); if needsLock { ps.doctor_release_lock() }; return 74u8 },
+        .None => {}
+    }
+    if opts.json || opts.robot {
+        ps.out("${ps.doctor_envelope_json(runId.clone(), exitCode, findings.clone(), outcomes.clone())}\n")
+    } else {
+        ps.doctor_emit_human(runId.clone(), findings, outcomes)
+    }
+    if needsLock { ps.doctor_release_lock() }
+    exitCode
+}
