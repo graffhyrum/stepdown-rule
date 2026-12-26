@@ -1,6 +1,25 @@
-import { statSync } from "node:fs";
 import { resolve } from "node:path";
-import { listRuns } from "../run-store";
+import { RUNS_DIR } from "../../mutate/paths";
+import { listRuns, readActions } from "../run-store";
+import { printJson } from "./format";
+
+export async function runLs() {
+	const runs = await listRuns();
+
+	const rows = await Promise.all(runs.map(describeRun));
+
+	printJson(rows);
+
+	return 0;
+}
+
+async function describeRun(runId: string) {
+	const dir = resolve(RUNS_DIR, runId);
+
+	const actions = await readActions(dir);
+
+	return { runId, actionCount: actions.length, exitCode: await exitCodeAt(dir) };
+}
 
 export async function exitCodeAt(dir: string) {
 	const reportPath = resolve(dir, "report.json");
@@ -16,9 +35,9 @@ export async function exitCodeAt(dir: string) {
 	}
 }
 
-export function directoryExists(runDir: string) {
+export async function directoryExists(runDir: string) {
 	try {
-		return statSync(runDir).isDirectory();
+		return (await Bun.file(runDir).stat()).isDirectory();
 	} catch {
 		return false;
 	}

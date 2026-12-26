@@ -60,15 +60,15 @@ function reorderFunctions(
 
 	const { leafNames, remaining } = findAndRemoveLeafFunctions(rawDependencies, sourceOrder);
 
-	const leafFunctions = leafNames
-		.map((name) => nameToFunc.get(name))
-		.filter((f): f is FunctionNode => f !== undefined);
+	const leafFunctions = leafNames.map((name) => nameToFunc.get(name)).filter(isFunctionNode);
 
 	const sorted = sortTopologically(remaining, sourceOrder).reverse();
 
-	const sortedFunctions = sorted
-		.map((name) => nameToFunc.get(name))
-		.filter((f): f is FunctionNode => f !== undefined);
+	const sortedFunctions = sorted.map((name) => nameToFunc.get(name)).filter(isFunctionNode);
 
 	return [...sortedFunctions, ...leafFunctions];
+}
+
+function isFunctionNode(f: FunctionNode | undefined): f is FunctionNode {
+	return f !== undefined;
 }

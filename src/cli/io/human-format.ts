@@ -5,21 +5,7 @@ import { formatFixChanges } from "./change-format";
 import type { AnalysisResult } from "../../engine/types/violations";
 import type { CallSite, FunctionInfo } from "../../engine/types/functions";
 import type { FixResult } from "../../engine/types/fixes";
-
-export function countAnalysisResults(results: AnalysisResult[]) {
-	let violationCount = 0;
-	let circularCount = 0;
-
-	for (const result of results) {
-		violationCount +=
-			readOwned_src_engine_types(result, "violations").length +
-			readOwned_src_engine_types(result, "nestedFunctionViolations").length;
-
-		circularCount += readOwned_src_engine_types(result, "circularDependencies").length;
-	}
-
-	return { violationCount, totalFiles: results.length, circularCount };
-}
+import type { AgentsAnalyzeSummary } from "./output/types";
 
 export function printFormattedResults(results: AnalysisResult[], verbose: boolean) {
 	for (const result of results) {
@@ -100,12 +86,12 @@ function formatCircularDependency(file: string, cycle: string[]) {
 	return picocolors.red(`${file} - Circular dependency: ${cycle.join(" → ")}`);
 }
 
-export function printAnalysisSummary(counts: ReturnType<typeof countAnalysisResults>) {
-	const { violationCount, totalFiles, circularCount } = counts;
+export function printAnalysisSummary(counts: AgentsAnalyzeSummary) {
+	const { violations, files, circularDependencies } = counts;
 
-	if (violationCount === 0 && circularCount === 0) {
+	if (violations === 0 && circularDependencies === 0) {
 		console.log(
-			picocolors.green(`✓ ${totalFiles} file${totalFiles === 1 ? "" : "s"} analyzed, no violations`)
+			picocolors.green(`✓ ${files} file${files === 1 ? "" : "s"} analyzed, no violations`)
 		);
 
 		return;
@@ -113,13 +99,14 @@ export function printAnalysisSummary(counts: ReturnType<typeof countAnalysisResu
 
 	const parts: string[] = [];
 
-	if (violationCount > 0)
-		parts.push(`${violationCount} violation${violationCount === 1 ? "" : "s"}`);
+	if (violations > 0) parts.push(`${violations} violation${violations === 1 ? "" : "s"}`);
 
-	if (circularCount > 0)
-		parts.push(`${circularCount} circular dependenc${circularCount === 1 ? "y" : "ies"}`);
+	if (circularDependencies > 0)
+		parts.push(
+			`${circularDependencies} circular dependenc${circularDependencies === 1 ? "y" : "ies"}`
+		);
 
-	console.log(picocolors.yellow(`\nFound ${parts.join(" and ")} in ${totalFiles} files`));
+	console.log(picocolors.yellow(`\nFound ${parts.join(" and ")} in ${files} files`));
 }
 
 export function outputFixResults(results: FixResult[], dryRun: boolean) {

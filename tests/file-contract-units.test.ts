@@ -5,7 +5,8 @@ import path from "node:path";
 import { allowedCount, applyRenamesInMemory, buildSeedBaseline, pruneMissingKeys, serializeBaseline } from "../src/file-contract/baseline/model";
 import { assertBaselineAbsent, assertBaselinePresent, readBaselineFile, writeBaselineIfChanged } from "../src/file-contract/baseline/io";
 import { evaluateAgainstBaseline, exitCodeWithoutBaseline, type EvaluateOptions } from "../src/file-contract/report/evaluate";
-import { normalizeBaselineKey, UsageError } from "../src/file-contract/scan/path-key";
+import { comparePath, normalizeBaselineKey, UsageError } from "../src/file-contract/scan/path-key";
+import { argvUsesContractFlags } from "../src/file-contract/run/contract-usage";
 import { buildQualityReport, printQualityReport } from "../src/file-contract/report/quality-report";
 import { pathExists, readPathLines, readRenamePairs } from "../src/file-contract/scan/read-inputs";
 import {
@@ -417,6 +418,24 @@ describe("selection", () => {
 		const keys = await discoverFullScanKeys(["src/**/*.ts", absolute], service);
 		expect([...keys].sort()).toEqual(["src/a.ts", "src/sub/b.ts", "src/abs.ts"].sort());
 		expect(await discoverFullScanKeys([], service)).toEqual([]);
+	});
+});
+
+describe("comparePath", () => {
+	test("orders strings by UTF-16 code unit", () => {
+		expect(comparePath("src/B.ts", "src/_x.ts")).toBe(-1);
+		expect(comparePath("src/_x.ts", "src/a.ts")).toBe(-1);
+		expect(comparePath("src/a.ts", "src/a.ts")).toBe(0);
+		expect(comparePath("src/a.ts", "src/B.ts")).toBe(1);
+	});
+});
+
+describe("argvUsesContractFlags", () => {
+	test("detects contract flags in bare and equals form", () => {
+		expect(argvUsesContractFlags(["analyze", "--files", "src/a.ts"])).toBe(true);
+		expect(argvUsesContractFlags(["analyze", "--report=json"])).toBe(true);
+		expect(argvUsesContractFlags(["doctor", "--seed"])).toBe(true);
+		expect(argvUsesContractFlags(["analyze", "src/**/*.ts", "--json"])).toBe(false);
 	});
 });
 

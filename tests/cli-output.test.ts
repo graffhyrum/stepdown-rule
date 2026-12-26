@@ -1,9 +1,11 @@
 import { expect, test } from "bun:test";
+import { countAnalysisSummary } from "../src/cli/io/output/analyze";
 import { boundedPreview, ruleDescription } from "../src/cli/io/output/text";
 import { exitCodeFromErrors } from "../src/cli/io/output/exit";
 import { fixResultsIndicateFailure, toAgentsFixResults } from "../src/cli/io/output/results";
 import { ExitConfig, ExitInternal, ExitNoFiles, ExitUsage } from "../src/engine/rules/shared/exit-codes";
-import { createHumanReporter } from "../src/engine/rules/shared/reporter";
+import { createHumanReporter } from "../src/cli/reporter";
+import type { AnalysisResult } from "../src/engine/types/violations";
 import type { FixResult } from "../src/index";
 import { withCapturedIo } from "../test-support/cli-harness.test-utils";
 
@@ -18,6 +20,57 @@ function fixResult(partial: Partial<FixResult>): FixResult {
 		...partial,
 	};
 }
+
+function analysisResult(partial: Partial<AnalysisResult> = {}): AnalysisResult {
+	return {
+		file: "x.ts",
+		violations: [],
+		nestedFunctionViolations: [],
+		circularDependencies: [],
+		totalFunctions: 0,
+		dependencyGraph: new Map(),
+		...partial,
+	};
+}
+
+const sampleViolation = {
+	kind: "stepdown" as const,
+	function: {
+		name: "high",
+		kind: "declaration" as const,
+		position: { line: 2, column: 1, start: 0, end: 1 },
+		isExported: false,
+		parentFunction: null,
+	},
+	dependency: {
+		name: "low",
+		kind: "declaration" as const,
+		position: { line: 1, column: 1, start: 0, end: 1 },
+		isExported: false,
+		parentFunction: null,
+	},
+	message: "Stepdown violation: high calls low which appears above it",
+	callSite: { line: 2, column: 10 },
+};
+
+const sampleNested = {
+	kind: "nested" as const,
+	parent: {
+		name: "outer",
+		kind: "declaration" as const,
+		position: { line: 1, column: 1, start: 0, end: 1 },
+		isExported: false,
+		parentFunction: null,
+	},
+	nested: {
+		name: "inner",
+		kind: "declaration" as const,
+		position: { line: 2, column: 2, start: 0, end: 1 },
+		isExported: false,
+		parentFunction: "outer",
+	},
+	message: "Nested function should appear after all logic",
+};
 
 test("clean no-op fix results are not failures", () => {
 	expect(fixResultsIndicateFailure([fixResult({ fixed: false })])).toBe(false);
@@ -106,4 +159,51 @@ test("human reporter prints fix failures", async () => {
 	expect(code).toBe(1);
 	expect(stdout).toMatch(/Failed: bad\.ts/);
 	expect(stdout).toContain("disk full");
+});
+
+test("analysis summary counts nested violations and circular dependencies", () => {
+	const results = [
+		analysisResult({
+			file: "a.ts",
+			violations: [sampleViolation],
+			nestedFunctionViolations: [sampleNested],
+			circularDependencies: [["a", "b", "a"]],
+		}),
+		analysisResult({ file: "b.ts", circularDependencies: [["c", "c"]] }),
+	];
+	expect(countAnalysisSummary(results)).toEqual({
+		files: 2,
+		violations: 2,
+		circularDependencies: 2,
+	});
+});
+
+test("human reporter prints a clean-file summary", async () => {
+	const { result: code, stdout } = await withCapturedIo(() =>
+		createHumanReporter().reportAnalyze([analysisResult()]),
+	);
+	expect(code).toBe(0);
+	expect(stdout).toContain("1 file analyzed, no violations");
+});
+
+test("human reporter counts nested violations in the summary", async () => {
+	const { result: code, stdout } = await withCapturedIo(() =>
+		createHumanReporter().reportAnalyze([
+			analysisResult({ nestedFunctionViolations: [sampleNested] }),
+		]),
+	);
+	expect(code).toBe(1);
+	expect(stdout).toContain("Found 1 violation in 1 files");
+});
+
+test("human reporter treats circular-only results as success", async () => {
+	const { result: code, stdout } = await withCapturedIo(() =>
+		createHumanReporter().reportAnalyze(
+			[analysisResult({ circularDependencies: [["a", "b", "a"]] })],
+			{ verbose: true },
+		),
+	);
+	expect(code).toBe(0);
+	expect(stdout).toContain("Circular dependency");
+	expect(stdout).toContain("Found 1 circular dependency in 1 files");
 });

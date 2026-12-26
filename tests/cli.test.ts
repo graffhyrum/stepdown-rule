@@ -87,6 +87,57 @@ test("fix --help documents --dry-run", async () => {
 	expect(result.stdout).toContain("Preview changes without writing files");
 });
 
+const sharedContractFlags = [
+	"--ignore",
+	"--config",
+	"--rules",
+	"--files",
+	"--files-from",
+	"--renames-from",
+	"--report",
+	"--baseline",
+	"--update-baseline",
+	"--seed",
+];
+
+for (const argv of [
+	["analyze", "--help"],
+	["fix", "--help"],
+	["agents", "analyze", "--help"],
+	["agents", "fix", "--help"],
+] as const) {
+	test(`${argv.join(" ")} lists shared contract flags`, async () => {
+		const result = await runCli([...argv]);
+		expect(result.exitCode).toBe(0);
+		for (const flag of sharedContractFlags) {
+			expect(result.stdout).toContain(flag);
+		}
+	});
+}
+
+test("analyze --help documents json, format, and verbose", async () => {
+	const result = await runCli(["analyze", "--help"]);
+	expect(result.exitCode).toBe(0);
+	expect(result.stdout).toContain("--json");
+	expect(result.stdout).toContain("--format");
+	expect(result.stdout).toContain("--verbose");
+	expect(result.stdout).not.toContain("--dry-run");
+});
+
+test("agents analyze --help documents --include-graph", async () => {
+	const result = await runCli(["agents", "analyze", "--help"]);
+	expect(result.exitCode).toBe(0);
+	expect(result.stdout).toContain("--include-graph");
+	expect(result.stdout).not.toContain("--json");
+});
+
+test("agents fix --help documents --include-content and --dry-run", async () => {
+	const result = await runCli(["agents", "fix", "--help"]);
+	expect(result.exitCode).toBe(0);
+	expect(result.stdout).toContain("--include-content");
+	expect(result.stdout).toContain("--dry-run");
+});
+
 test("fix --dry-run prints diffs and does not write", async () => {
 	const original = await Bun.file(NESTED_FIXTURE).text();
 	await withTempFile(original, async (file) => {
@@ -218,7 +269,6 @@ for (const command of ["analyze", "fix"] as const) {
 test("config file ignore patterns are respected", async () => {
 	const dirName = `config-ignore-${Date.now()}`;
 	const dir = createTempDir(dirName);
-	const relDir = `tests/${dirName}`;
 	try {
 		await Bun.write(`${dir}/keep.ts`, "export const keep = 1;\n");
 		await Bun.write(`${dir}/skip.ts`, "export const skip = 2;\n");
@@ -229,9 +279,9 @@ test("config file ignore patterns are respected", async () => {
 
 		const result = await runCli([
 			"analyze",
-			`${relDir}/*.ts`,
+			`${dir}/*.ts`,
 			"--config",
-			`${relDir}/.stepdownrc.json`,
+			`${dir}/.stepdownrc.json`,
 		]);
 		expect(result.exitCode).toBe(0);
 		expect(result.stdout).toContain("1 file analyzed");
@@ -243,7 +293,6 @@ test("config file ignore patterns are respected", async () => {
 test("config file basename ignore patterns are respected", async () => {
 	const dirName = `config-basename-ignore-${Date.now()}`;
 	const dir = createTempDir(dirName);
-	const relDir = `tests/${dirName}`;
 	try {
 		await Bun.write(`${dir}/keep.ts`, "export const keep = 1;\n");
 		await Bun.write(`${dir}/foo.test.ts`, "export const testValue = 2;\n");
@@ -254,9 +303,9 @@ test("config file basename ignore patterns are respected", async () => {
 
 		const result = await runCli([
 			"analyze",
-			`${relDir}/*.ts`,
+			`${dir}/*.ts`,
 			"--config",
-			`${relDir}/.stepdownrc.json`,
+			`${dir}/.stepdownrc.json`,
 		]);
 		expect(result.exitCode).toBe(0);
 		expect(result.stdout).toContain("1 file analyzed");
@@ -268,7 +317,6 @@ test("config file basename ignore patterns are respected", async () => {
 test("agents analyze config file ignore patterns are respected", async () => {
 	const dirName = `config-agents-ignore-${Date.now()}`;
 	const dir = createTempDir(dirName);
-	const relDir = `tests/${dirName}`;
 	try {
 		await Bun.write(`${dir}/keep.ts`, "export const keep = 1;\n");
 		await Bun.write(`${dir}/skip.ts`, "export const skip = 2;\n");
@@ -280,9 +328,9 @@ test("agents analyze config file ignore patterns are respected", async () => {
 		const result = await runCli([
 			"agents",
 			"analyze",
-			`${relDir}/*.ts`,
+			`${dir}/*.ts`,
 			"--config",
-			`${relDir}/.stepdownrc.json`,
+			`${dir}/.stepdownrc.json`,
 		]);
 		expect(result.exitCode).toBe(0);
 		const envelope = JSON.parse(result.stdout) as { summary: { files: number } };

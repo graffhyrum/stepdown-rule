@@ -1,3 +1,7 @@
+import { nsToMs } from "../policy/time";
+
+export { nsToMs };
+
 export function formatDuration(ms: number) {
 	const clamped = Number.isFinite(ms) && ms > 0 ? ms : 0;
 	const roundedMs = Math.round(clamped);
@@ -9,10 +13,6 @@ export function formatDuration(ms: number) {
 	const totalSeconds = Math.floor(clamped / 1000);
 
 	return `${Math.floor(totalSeconds / 60)}m ${String(totalSeconds % 60).padStart(2, "0")}s`;
-}
-
-export function nsToMs(ns: number) {
-	return ns <= 0 ? 0 : ns / 1_000_000;
 }
 
 export function clampText(text: string, maxWidth: number) {

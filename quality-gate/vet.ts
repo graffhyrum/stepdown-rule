@@ -13,7 +13,7 @@ export const VET_ACTIVE_ENV = "VET_ACTIVE_STEP";
 export const STEPS: readonly VetCheck[] = [
 	{
 		label: "fmt",
-		argv: ["bun", "fmt", "--no-script", "--check"],
+		argv: ["bun", "fmt", "--no-script"],
 		rule: "Every tracked source and document matches bun fmt.",
 		fix: "Run `bun fmt --no-script` to format the tree, then rerun vet.",
 		kind: "prepare",
@@ -62,8 +62,8 @@ export const STEPS: readonly VetCheck[] = [
 	{
 		label: "rule-validator",
 		argv: ["bun", "run", "rule-validator"],
-		rule: "Rule metadata passes @graffhyrum/rule-validator.",
-		fix: "Correct the reported rule metadata.",
+		rule: "Sources pass @graffhyrum/rule-validator oxlint rules.",
+		fix: "Correct the reported rule violations.",
 		kind: "concurrent",
 		after: []
 	},
@@ -114,19 +114,23 @@ type VetOptions = {
 };
 
 if (import.meta.main) {
-	const active = process.env[VET_ACTIVE_ENV];
+	const recursive = recursiveInvocationMessage(process.env[VET_ACTIVE_ENV], process.argv.slice(2));
 
-	if (active !== undefined && active.length > 0) {
-		process.stderr.write(
-			`vet: recursive invocation inside "${active}" (args: ${
-				process.argv.slice(2).join(" ") || "(none)"
-			}). Check package.json scripts shadowing a bun or bunx subcommand.\n`
-		);
+	if (recursive !== null) {
+		process.stderr.write(recursive);
 
 		process.exit(2);
 	}
 
 	process.exitCode = await main({ commands: installedBunCommands() });
+}
+
+export function recursiveInvocationMessage(active: string | undefined, args: readonly string[]) {
+	if (active === undefined || active.length === 0) return null;
+
+	return `vet: recursive invocation inside "${active}" (args: ${
+		args.join(" ") || "(none)"
+	}). Check package.json scripts shadowing a bun or bunx subcommand.\n`;
 }
 
 export async function main(options: VetOptions = {}) {

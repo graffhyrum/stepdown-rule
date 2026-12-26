@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { handleUnexpectedError } from "../src/cli/handlers";
 import { ExitInternal } from "../src/engine/rules/shared/exit-codes";
-import { createReporter } from "../src/engine/rules/shared/reporter";
+import { createReporter } from "../src/cli/reporter";
 import { withCapturedIo } from "../test-support/cli-harness.test-utils";
 
 test("handleUnexpectedError sets INTERNAL exit for human", async () => {

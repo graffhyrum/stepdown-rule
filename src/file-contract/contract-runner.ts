@@ -1,5 +1,5 @@
 import { executeContractRun } from "./run/contract-execute";
-import { guardContractUsage } from "./run/contract-guard";
+import { guardContractUsage } from "./run/contract-usage";
 import { prepareContractRun } from "./run/contract-prepare";
 import type { ContractInvocation } from "./types/contract";
 

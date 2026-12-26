@@ -1,9 +1,8 @@
-import { readOwned_src_doctor_types } from "./types";
-import { statSync } from "node:fs";
+import { readOwned_src_doctor_types } from "./support/types";
 import { resolve } from "node:path";
 import { loadConfig } from "../services/config/loader";
 import { FileService } from "../services/FileService";
-import type { Finding } from "./types";
+import type { DoctorOptions, Finding } from "./support/types";
 
 export interface DetectContext {
 	cwd: string;
@@ -15,12 +14,33 @@ export interface DetectContext {
 
 const RUNS_DIR = ".doctor/runs";
 
+export async function runHealth(options: DoctorOptions) {
+	const findings = await detectAll({
+		cwd: process.cwd(),
+		patterns: ["src/**/*.ts"],
+		quick: true,
+		online: readOwned_src_doctor_types(options, "online")
+	});
+
+	const unhealthy = findings.some(isBlockingSeverity);
+
+	console.log(unhealthy ? `unhealthy: ${findings.length} findings` : "healthy");
+
+	return unhealthy ? 1 : 0;
+}
+
+function isBlockingSeverity(finding: Finding) {
+	const severity = readOwned_src_doctor_types(finding, "severity");
+
+	return severity === "high" || severity === "critical";
+}
+
 export async function detectAll(ctx: DetectContext) {
 	const findings: Finding[] = [];
 	let nodeModulesExists = false;
 
 	try {
-		nodeModulesExists = statSync(resolve(ctx.cwd, "node_modules")).isDirectory();
+		nodeModulesExists = (await Bun.file(resolve(ctx.cwd, "node_modules")).stat()).isDirectory();
 	} catch {
 		nodeModulesExists = false;
 	}
@@ -97,65 +117,13 @@ export async function detectAll(ctx: DetectContext) {
 	}
 
 	if (!ctx.quick) {
-		try {
-			const fs = new FileService();
-
-			const files = await fs.resolveFiles(ctx.patterns);
-
-			if (files.length === 0) {
-				findings.push({
-					id: makeId("no_files_matched", findings.length),
-					fmId: "no_files_matched",
-					severity: "medium",
-					subsystem: "files",
-					title: "No files matched the given patterns",
-					detail: `Patterns: ${ctx.patterns.join(", ")}`,
-					fixable: false,
-					fixHint: "Quote globs for the shell, e.g. 'src/**/*.ts'."
-				});
-			}
-		} catch (e) {
-			findings.push({
-				id: makeId("file_resolution_error", findings.length),
-				fmId: "file_resolution_error",
-				severity: "high",
-				subsystem: "files",
-				title: "File resolution failed",
-				detail: e instanceof Error ? e.message : String(e),
-				fixable: false
-			});
-		}
-	}
-
-	if (!ctx.quick) {
-		try {
-			const fs = new FileService();
-
-			const files = await fs.resolveFiles(ctx.patterns);
-
-			for (const f of files.slice(0, 50)) {
-				try {
-					await fs.parseFile(f);
-				} catch (e) {
-					findings.push({
-						id: makeId("parse_error", findings.length),
-						fmId: "parse_error",
-						severity: "high",
-						subsystem: "files",
-						title: `Failed to parse ${f}`,
-						detail: e instanceof Error ? e.message : String(e),
-						evidence: f,
-						fixable: false
-					});
-				}
-			}
-		} catch {}
+		await scanSourceFiles(ctx, findings);
 	}
 
 	let staleRunsDirExists = false;
 
 	try {
-		staleRunsDirExists = statSync(resolve(ctx.cwd, RUNS_DIR)).isDirectory();
+		staleRunsDirExists = (await Bun.file(resolve(ctx.cwd, RUNS_DIR)).stat()).isDirectory();
 	} catch {
 		staleRunsDirExists = false;
 	}
@@ -190,6 +158,58 @@ export async function detectAll(ctx: DetectContext) {
 	}
 
 	return findings;
+}
+
+async function scanSourceFiles(ctx: DetectContext, findings: Finding[]) {
+	const fs = new FileService();
+
+	let files: string[];
+
+	try {
+		files = await fs.resolveFiles(ctx.patterns);
+	} catch (e) {
+		findings.push({
+			id: makeId("file_resolution_error", findings.length),
+			fmId: "file_resolution_error",
+			severity: "high",
+			subsystem: "files",
+			title: "File resolution failed",
+			detail: e instanceof Error ? e.message : String(e),
+			fixable: false
+		});
+
+		return;
+	}
+
+	if (files.length === 0) {
+		findings.push({
+			id: makeId("no_files_matched", findings.length),
+			fmId: "no_files_matched",
+			severity: "medium",
+			subsystem: "files",
+			title: "No files matched the given patterns",
+			detail: `Patterns: ${ctx.patterns.join(", ")}`,
+			fixable: false,
+			fixHint: "Quote globs for the shell, e.g. 'src/**/*.ts'."
+		});
+	}
+
+	for (const f of files.slice(0, 50)) {
+		try {
+			await fs.parseFile(f);
+		} catch (e) {
+			findings.push({
+				id: makeId("parse_error", findings.length),
+				fmId: "parse_error",
+				severity: "high",
+				subsystem: "files",
+				title: `Failed to parse ${f}`,
+				detail: e instanceof Error ? e.message : String(e),
+				evidence: f,
+				fixable: false
+			});
+		}
+	}
 }
 
 function makeId(fmId: string, idx: number) {

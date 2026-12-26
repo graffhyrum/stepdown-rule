@@ -1,3 +1,9 @@
+export function runRobotDocs() {
+	process.stdout.write(robotDocs());
+
+	return 0;
+}
+
 export function robotDocs() {
 	return `# stepdown-rule doctor — agent handbook
 

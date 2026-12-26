@@ -1,5 +1,3 @@
-import { writeFileSync } from "node:fs";
-
 import { join } from "node:path";
 
 const RUN_ID = "20261224T204439Z";
@@ -56,7 +54,7 @@ export function beginSpan() {
 }
 
 export function closeBoundarySpan(name: string) {
-	if (!boundaryOpen || boundaryOpen.name !== name) return;
+	if (boundaryOpen?.name !== name) return;
 
 	const { startNs } = boundaryOpen;
 
@@ -92,7 +90,7 @@ export function installFlushHook() {
 	process.on("exit", flush);
 }
 
-function flush() {
+async function flush() {
 	if (flushed) return;
 
 	flushed = true;
@@ -116,21 +114,25 @@ function flush() {
 
 	const durationSec = (Bun.nanoseconds() - STARTED_NS) / 1e9;
 
-	writeFileSync(join(OUTPUT_DIR, "span_summary.json"), `${JSON.stringify(rows, null, "\t")}\n`);
+	await Bun.write(join(OUTPUT_DIR, "span_summary.json"), `${JSON.stringify(rows, null, "\t")}\n`, {
+		createPath: false
+	});
 
-	writeFileSync(
+	await Bun.write(
 		join(OUTPUT_DIR, "trace_events.json"),
-		`${JSON.stringify({ traceEvents }, null, "\t")}\n`
+		`${JSON.stringify({ traceEvents }, null, "\t")}\n`,
+		{ createPath: false }
 	);
 
-	writeFileSync(
+	await Bun.write(
 		join(OUTPUT_DIR, "perf.profile.jsonl"),
 		renderJsonl(rows, {
 			hypothesisVerdict,
 			hypothesisEvidence,
 			artifactsWritten,
 			durationSec
-		})
+		}),
+		{ createPath: false }
 	);
 }
 
@@ -158,7 +160,7 @@ function summarizeSpans() {
 			p50_us: roundUs(quantile(sorted, 0.5)),
 			p95_us: roundUs(quantile(sorted, 0.95)),
 			cumulative_us: roundUs(sorted.reduce((sum, value) => sum + value, 0)),
-			max_us: roundUs(sorted[sorted.length - 1] ?? 0)
+			max_us: roundUs(sorted.at(-1) ?? 0)
 		});
 	}
 
@@ -203,23 +205,24 @@ function renderJsonl(
 		});
 	}
 
-	lines.push({
-		event: "perf.profile.hypothesis_evaluated",
-		run_id: RUN_ID,
-		scenario: SCENARIO,
-		name: "parse_content_exceeds_50pct_of_pipeline_run",
-		verdict: context.hypothesisVerdict ? "supports" : "rejects",
-		evidence: `${context.hypothesisEvidence}; see span_summary.json`
-	});
-
-	lines.push({
-		event: "perf.profile.run_complete",
-		run_id: RUN_ID,
-		scenario: SCENARIO,
-		duration_sec: Math.round(context.durationSec * 1000) / 1000,
-		span_count: spans.length,
-		artifacts_written: context.artifactsWritten
-	});
+	lines.push(
+		{
+			event: "perf.profile.hypothesis_evaluated",
+			run_id: RUN_ID,
+			scenario: SCENARIO,
+			name: "parse_content_exceeds_50pct_of_pipeline_run",
+			verdict: context.hypothesisVerdict ? "supports" : "rejects",
+			evidence: `${context.hypothesisEvidence}; see span_summary.json`
+		},
+		{
+			event: "perf.profile.run_complete",
+			run_id: RUN_ID,
+			scenario: SCENARIO,
+			duration_sec: Math.round(context.durationSec * 1000) / 1000,
+			span_count: spans.length,
+			artifacts_written: context.artifactsWritten
+		}
+	);
 
 	return `${lines.map((line) => JSON.stringify(line)).join("\n")}\n`;
 }

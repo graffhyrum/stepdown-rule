@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import { readdirSync, statSync, symlinkSync, lstatSync } from "node:fs";
+import { lstatSync, readdirSync, symlinkSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { ensureDir } from "../mutate/files";
 import { RUNS_DIR } from "../mutate/paths";
-import type { RunPaths } from "../types";
+import type { RunPaths } from "./types";
 
 export function computeRunId(targetSha: string) {
 	const iso = new Date().toISOString().replace(/[:.]/g, "");
@@ -67,13 +67,19 @@ export async function listRuns() {
 		return [];
 	}
 
-	const withMtime = entries.map((name) => {
-		const st = statSync(resolve(RUNS_DIR, name));
+	return (
+		await Promise.all(
+			entries.map(async (name) => {
+				const path = resolve(RUNS_DIR, name);
 
-		return { name, mtime: st.mtimeMs };
-	});
+				const st = await Bun.file(path).stat();
 
-	return withMtime.sort((a, b) => b.mtime - a.mtime).map((x) => x.name);
+				return { name, mtime: st.mtimeMs };
+			})
+		)
+	)
+		.sort((a, b) => b.mtime - a.mtime)
+		.map((x) => x.name);
 }
 
 export async function readActions(runDir: string) {

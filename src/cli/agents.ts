@@ -4,19 +4,8 @@ import { emitCliError, type CliErrorPayload } from "./io/errors";
 import { exitCodeFromErrors } from "./io/output/exit";
 import { ruleDescription } from "./io/output/text";
 import { dryRunOption } from "./dry-run";
-import { configOption, rulesOption } from "./options/config";
-import { ignoreOption, patternsArgument } from "./options/scan";
-import {
-	baselineOption,
-	reportOption,
-	seedOption,
-	updateBaselineOption
-} from "../file-contract/contract-options/report";
-import {
-	filesFromOption,
-	makeFilesOption,
-	renamesFromOption
-} from "../file-contract/contract-options/files";
+import { rulesOption } from "./options/config";
+import { addContractTargetingOptions, addSharedScanOptions } from "./options/register";
 import { runContractCommand } from "../file-contract/contract-runner";
 import {
 	AgentsAnalyzeEnvelopeJsonSchema,
@@ -25,7 +14,7 @@ import {
 import { FileConfigJsonSchema } from "../services/config/schema/file";
 import { ExitUsage } from "../engine/rules/shared/exit-codes";
 import { list as listRules } from "../engine/registry";
-import { createReporter } from "../engine/rules/shared/reporter";
+import { createReporter } from "./reporter";
 
 const schemaTargetArgument = new Argument(
 	"<target>",
@@ -41,19 +30,15 @@ export function registerAgentsCommand(program: Command) {
 
 	const analyzeCmd = new Command("analyze");
 
+	analyzeCmd.description("Analyze files; stdout is a single JSON envelope");
+
+	addSharedScanOptions(analyzeCmd);
+
+	analyzeCmd.addOption(rulesOption);
+
+	addContractTargetingOptions(analyzeCmd);
+
 	analyzeCmd
-		.description("Analyze files; stdout is a single JSON envelope")
-		.addArgument(patternsArgument)
-		.addOption(ignoreOption)
-		.addOption(configOption)
-		.addOption(rulesOption)
-		.addOption(makeFilesOption().default([]))
-		.addOption(filesFromOption)
-		.addOption(renamesFromOption)
-		.addOption(reportOption)
-		.addOption(baselineOption)
-		.addOption(updateBaselineOption)
-		.addOption(seedOption)
 		.addOption(
 			new Option("--include-graph", "Include dependencyGraph in each file result").default(false)
 		)
@@ -71,20 +56,15 @@ export function registerAgentsCommand(program: Command) {
 
 	const fixCmd = new Command("fix");
 
+	fixCmd.description("Fix violations; stdout is a single JSON envelope");
+
+	addSharedScanOptions(fixCmd);
+
+	fixCmd.addOption(rulesOption).addOption(dryRunOption);
+
+	addContractTargetingOptions(fixCmd);
+
 	fixCmd
-		.description("Fix violations; stdout is a single JSON envelope")
-		.addArgument(patternsArgument)
-		.addOption(ignoreOption)
-		.addOption(configOption)
-		.addOption(rulesOption)
-		.addOption(dryRunOption)
-		.addOption(makeFilesOption().default([]))
-		.addOption(filesFromOption)
-		.addOption(renamesFromOption)
-		.addOption(reportOption)
-		.addOption(baselineOption)
-		.addOption(updateBaselineOption)
-		.addOption(seedOption)
 		.addOption(
 			new Option(
 				"--include-content",

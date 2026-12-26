@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import "./engine/rules/shared/register-default-rules";
 import { createProgram } from "./cli/program";
-import { argvUsesContractFlags } from "./file-contract/run/contract-flags";
+import { argvUsesContractFlags } from "./file-contract/run/contract-usage";
 import { ExitUsage } from "./engine/rules/shared/exit-codes";
 
 const argv = process.argv;

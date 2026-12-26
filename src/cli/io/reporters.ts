@@ -1,22 +1,14 @@
-import { readOwned_src_engine_types } from "../../types/access";
-import type { CliErrorPayload } from "../../../cli/io/errors";
-import {
-	countAnalysisResults,
-	outputFixResults,
-	printAnalysisSummary,
-	printFormattedResults
-} from "../../../cli/io/human-format";
-import { sanitizeForJson } from "../../../cli/io/json";
-import {
-	buildAnalyzeEnvelope,
-	buildFixEnvelope,
-	emitAgentsJson
-} from "../../../cli/io/output/envelopes";
-import { exitCodeFromErrors } from "../../../cli/io/output/exit";
-import { fixResultsIndicateFailure, toAgentsFixResults } from "../../../cli/io/output/results";
-import type { AnalysisResult } from "../../types/violations";
-import { ExitSuccess, ExitViolationsOrFixErrors } from "./exit-codes";
-import type { Reporter } from "./reporter";
+import { readOwned_src_engine_types } from "../../engine/types/access";
+import type { CliErrorPayload } from "./errors";
+import { outputFixResults, printAnalysisSummary, printFormattedResults } from "./human-format";
+import { sanitizeForJson } from "./json";
+import { countAnalysisSummary } from "./output/analyze";
+import { buildAnalyzeEnvelope, buildFixEnvelope, emitAgentsJson } from "./output/envelopes";
+import { exitCodeFromErrors } from "./output/exit";
+import { fixResultsIndicateFailure, toAgentsFixResults } from "./output/results";
+import type { AnalysisResult } from "../../engine/types/violations";
+import { ExitSuccess, ExitViolationsOrFixErrors } from "../../engine/rules/shared/exit-codes";
+import type { Reporter } from "../reporter";
 
 export interface AnalyzeReportOptions {
 	verbose?: boolean;
@@ -37,13 +29,13 @@ export function createHumanReporter() {
 		format: "human",
 		reportAnalyze(results, options = {}) {
 			const verbose = options.verbose ?? false;
-			const counts = countAnalysisResults(results);
+			const counts = countAnalysisSummary(results);
 
 			printFormattedResults(results, verbose);
 
 			printAnalysisSummary(counts);
 
-			return counts.violationCount > 0 ? ExitViolationsOrFixErrors : ExitSuccess;
+			return counts.violations > 0 ? ExitViolationsOrFixErrors : ExitSuccess;
 		},
 		reportFix(results, options = {}) {
 			outputFixResults(results, options.dryRun ?? false);

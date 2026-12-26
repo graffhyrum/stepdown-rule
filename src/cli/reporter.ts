@@ -1,8 +1,8 @@
-import type { CliErrorPayload } from "../../../cli/io/errors";
-import { createAgentsReporter, createHumanReporter, createJsonReporter } from "./reporters";
-import type { AnalysisResult } from "../../types/violations";
-import type { FixResult } from "../../types/fixes";
-import type { AnalyzeReportOptions, FixReportOptions } from "./reporters";
+import type { CliErrorPayload } from "./io/errors";
+import { createAgentsReporter, createHumanReporter, createJsonReporter } from "./io/reporters";
+import type { AnalysisResult } from "../engine/types/violations";
+import type { FixResult } from "../engine/types/fixes";
+import type { AnalyzeReportOptions, FixReportOptions } from "./io/reporters";
 
 type CliFormat = "human" | "json" | "agents";
 
@@ -48,9 +48,6 @@ export function resolveFormat(options: { json?: boolean; format?: string }) {
 
 export { createHumanReporter };
 
-export function readOwned_src_engine_rules_shared_reporter<T extends object, K extends keyof T>(
-	value: T,
-	key: K
-) {
+export function readOwned_src_cli_reporter<T extends object, K extends keyof T>(value: T, key: K) {
 	return value[key];
 }

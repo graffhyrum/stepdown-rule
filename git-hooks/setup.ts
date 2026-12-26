@@ -1,12 +1,11 @@
-import { statSync } from "node:fs";
 import { join } from "node:path";
 
 if (import.meta.main) {
-	process.exit(main());
+	process.exit(await main());
 }
 
-export function main(cwd = process.cwd()) {
-	if (!gitMetadataPresent(cwd)) return 0;
+export async function main(cwd = process.cwd()) {
+	if (!(await gitMetadataPresent(cwd))) return 0;
 
 	const set = Bun.spawnSync(["git", "config", "core.hooksPath", ".githooks"], {
 		cwd,
@@ -17,9 +16,9 @@ export function main(cwd = process.cwd()) {
 	return set.exitCode ?? 1;
 }
 
-function gitMetadataPresent(cwd: string) {
+async function gitMetadataPresent(cwd: string) {
 	try {
-		const info = statSync(join(cwd, ".git"));
+		const info = await Bun.file(join(cwd, ".git")).stat();
 
 		return info.isDirectory() || info.isFile();
 	} catch {
