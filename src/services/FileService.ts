@@ -4,6 +4,7 @@ import { resolve, sep } from "node:path";
 import { glob } from "glob";
 import { minimatch } from "minimatch";
 
+import { withAsyncSpan, withSpan, type ExecutionObserver } from "./instrumentation";
 import { parseContent as parseContentCommon, toPosixPath } from "./file-service-common";
 import type { FileServiceOptions, IFileService } from "./types";
 
@@ -11,38 +12,50 @@ const IGNORED_DIRS = ["node_modules", "dist", "coverage"];
 
 export class FileService implements IFileService {
 	private readonly ignore: string[];
+	private readonly observer: ExecutionObserver | undefined;
 
-	constructor(options: FileServiceOptions = {}) {
+	constructor(options: FileServiceOptions = {}, observer?: ExecutionObserver) {
 		this.ignore = readOwned_src_services_types(options, "ignore") ?? [];
+		this.observer = observer;
 	}
 
 	async resolveFiles(patterns: string[]) {
-		const expanded = await Promise.all(patterns.map(normalizePattern));
+		return await withAsyncSpan(this.observer, { name: "resolve_files" }, async () => {
+			const expanded = await Promise.all(patterns.map(normalizePattern));
 
-		const builtInIgnore = buildIgnore();
+			const builtInIgnore = buildIgnore();
 
-		const results = await Promise.all(
-			expanded.map((p) => glob(p, { ignore: builtInIgnore, windowsPathsNoEscape: true }))
-		);
+			const results = await Promise.all(
+				expanded.map((p) => glob(p, { ignore: builtInIgnore, windowsPathsNoEscape: true }))
+			);
 
-		const unique = [...new Set(results.flat().map(toPosixPath))].sort((a, b) => a.localeCompare(b));
+			const unique = [...new Set(results.flat().map(toPosixPath))].sort((a, b) =>
+				a.localeCompare(b)
+			);
 
-		// WARNING: glob ignore skips trees for relative patterns; the post-filter covers absolute Windows paths.
-		return applyIgnore(unique, [...builtInIgnore, ...this.ignore]);
+			// WARNING: glob ignore skips trees for relative patterns; the post-filter covers absolute Windows paths.
+			return applyIgnore(unique, [...builtInIgnore, ...this.ignore]);
+		});
 	}
 
 	async parseFile(filePath: string) {
 		const content = await this.readFile(filePath);
 
-		return parseContentCommon(content, filePath);
+		return this.parseContent(content, filePath);
 	}
 
 	parseContent(content: string, filePath: string) {
-		return parseContentCommon(content, filePath);
+		return withSpan(this.observer, { name: "parse_content" }, () =>
+			parseContentCommon(content, filePath)
+		);
 	}
 
 	async readFile(filePath: string) {
-		return await Bun.file(filePath).text();
+		return await withAsyncSpan(
+			this.observer,
+			{ name: "read_file" },
+			async () => await Bun.file(filePath).text()
+		);
 	}
 
 	async writeFile(filePath: string, content: string) {

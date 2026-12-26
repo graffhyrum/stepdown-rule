@@ -9,6 +9,7 @@ import type { IFileService } from "../services/types";
 import type { AnalysisResult } from "./types/violations";
 import type { Config } from "./types/config";
 import type { FixResult } from "./types/fixes";
+import { withAsyncSpan, type ExecutionObserver } from "../services/instrumentation";
 
 /** Run Pipeline in analyze mode. */
 export async function analyzeFiles(
@@ -45,6 +46,7 @@ export interface PipelineRunOptions {
 	fileService: IFileService;
 	registry?: RuleRegistry;
 	mode: PipelineMode;
+	observer?: ExecutionObserver;
 	resolvedFiles?: string[];
 	dryRun?: boolean;
 }
@@ -54,37 +56,49 @@ export interface PipelineRunOptions {
  */
 export const Pipeline = {
 	async run(options: PipelineRunOptions) {
-		const { patterns, fileService, registry, mode, resolvedFiles, dryRun = false } = options;
-		const { enabledRuleIds } = options.config;
+		return await withAsyncSpan(options.observer, { name: "pipeline.run" }, async () => {
+			const {
+				patterns,
+				fileService,
+				registry,
+				mode,
+				resolvedFiles,
+				dryRun = false,
+				observer
+			} = options;
 
-		const files = resolvedFiles ?? (await fileService.resolveFiles(patterns));
+			const { enabledRuleIds } = options.config;
 
-		const enabledRules = registry
-			? registry.getEnabled(enabledRuleIds)
-			: getEnabled(enabledRuleIds);
+			const files = resolvedFiles ?? (await fileService.resolveFiles(patterns));
 
-		const shouldFix = mode === "fix";
-		const analysisResults: AnalysisResult[] = [];
-		const fixResults: FixResult[] = [];
+			const enabledRules = registry
+				? registry.getEnabled(enabledRuleIds)
+				: getEnabled(enabledRuleIds);
 
-		// WARNING: Sequential writes preserve order and avoid partial multi-file writes on hard failures.
-		for (const filePath of files) {
-			const { analysisResult, fixResult } = await processOneFile({
-				filePath,
-				service: fileService,
-				enabledRules,
-				dryRun,
-				shouldFix
-			});
+			const shouldFix = mode === "fix";
+			const analysisResults: AnalysisResult[] = [];
+			const fixResults: FixResult[] = [];
 
-			analysisResults.push(analysisResult);
+			// WARNING: Sequential writes preserve order and avoid partial multi-file writes on hard failures.
+			for (const filePath of files) {
+				const { analysisResult, fixResult } = await processOneFile({
+					filePath,
+					service: fileService,
+					enabledRules,
+					dryRun,
+					shouldFix,
+					observer
+				});
 
-			if (shouldFix && fixResult) {
-				fixResults.push(fixResult);
+				analysisResults.push(analysisResult);
+
+				if (shouldFix && fixResult) {
+					fixResults.push(fixResult);
+				}
 			}
-		}
 
-		return { analysisResults, fixResults };
+			return { analysisResults, fixResults };
+		});
 	}
 };
 
@@ -94,12 +108,13 @@ async function processOneFile(params: {
 	enabledRules: ViolationRule[];
 	dryRun: boolean;
 	shouldFix: boolean;
+	observer?: ExecutionObserver;
 }) {
-	const { filePath, service, enabledRules, dryRun, shouldFix } = params;
+	const { filePath, service, enabledRules, dryRun, shouldFix, observer } = params;
 
 	const parsedFile = await service.parseFile(filePath);
 
-	const analysisResult = analyzeWithRules(parsedFile, enabledRules);
+	const analysisResult = analyzeWithRules(parsedFile, enabledRules, observer);
 
 	if (!shouldFix) {
 		return { analysisResult, fixResult: null };

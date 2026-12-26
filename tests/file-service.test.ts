@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { ExecutionObserver } from "../src/services/instrumentation";
 import { FileService } from "../src/services/FileService";
 
 function toPosixPath(p: string): string {
@@ -19,6 +20,32 @@ afterEach(() => {
 });
 
 describe("FileService.resolveFiles", () => {
+	test("observer reports spans while real file operations still run", async () => {
+		const source = "export const value = 1;";
+		await Bun.write(join(tmpDir, "app.ts"), source);
+		const spans: string[] = [];
+		const observer: ExecutionObserver = {
+			startSpan(span) {
+				spans.push(span.name);
+
+				return () => {};
+			}
+		};
+		const service = new FileService({}, observer);
+		const files = await service.resolveFiles([tmpDir]);
+		expect(files).toHaveLength(1);
+		const file = files[0];
+
+		if (!file) throw new Error("Expected FileService to resolve the test file");
+
+		const parsed = await service.parseFile(file);
+
+		expect(parsed.content).toBe(source);
+		expect(spans).toContain("resolve_files");
+		expect(spans).toContain("read_file");
+		expect(spans).toContain("parse_content");
+	});
+
 	test("absolute path input excludes node_modules and .d.ts", async () => {
 		await Bun.write(join(tmpDir, "app.ts"), "export const x = 1;");
 		await Bun.write(join(tmpDir, "types.d.ts"), "declare const y: number;");

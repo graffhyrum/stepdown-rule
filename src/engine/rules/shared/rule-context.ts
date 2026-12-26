@@ -1,6 +1,7 @@
 import type { ParsedFile } from "../../../services/types";
 import type { CallSite, FunctionInfo } from "../../types/functions";
 import type { NestedFunctionViolation, StepdownViolation } from "../../types/violations";
+import type { ExecutionObserver } from "../../../services/instrumentation";
 
 export type Violation = StepdownViolation | NestedFunctionViolation;
 
@@ -19,7 +20,7 @@ export interface RuleContext {
 
 export interface ViolationRule {
 	id: string;
-	analyze(ctx: RuleContext): Violation[];
+	analyze(ctx: RuleContext, observer?: ExecutionObserver): Violation[];
 	fix(ctx: RuleContext): string;
 }
 

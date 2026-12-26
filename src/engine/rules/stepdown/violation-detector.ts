@@ -1,11 +1,12 @@
 import { readOwned_src_engine_rules_shared_rule_context } from "../shared/rule-context";
 import { readOwned_src_engine_types } from "../../types/access";
 import { detectCircularDependencies as detectCycles } from "../../graph/algorithms";
+import { withSpan, type ExecutionObserver } from "../../../services/instrumentation";
 import type { CallSiteInfo, RuleContext } from "../shared/rule-context";
 import type { CallSite, FunctionInfo } from "../../types/functions";
 import type { StepdownViolation } from "../../types/violations";
 
-export function findStepdownViolations(ctx: RuleContext) {
+export function findStepdownViolations(ctx: RuleContext, observer?: ExecutionObserver) {
 	const functions = readOwned_src_engine_rules_shared_rule_context(ctx, "functions");
 	const callGraph = readOwned_src_engine_rules_shared_rule_context(ctx, "callGraph");
 	const moduleScopeCalls = readOwned_src_engine_rules_shared_rule_context(ctx, "moduleScopeCalls");
@@ -15,7 +16,9 @@ export function findStepdownViolations(ctx: RuleContext) {
 		...findModuleScopeViolations(functions, moduleScopeCalls)
 	];
 
-	const circular = detectCircularDependencies(functions, callGraph);
+	const circular = withSpan(observer, { name: "detect_circular_dependencies" }, () =>
+		detectCircularDependencies(functions, callGraph)
+	);
 
 	return filterOutCircularViolations(violations, circular);
 }

@@ -2,13 +2,14 @@ import { readOwned_src_services_types } from "../../../services/types";
 import { readOwned_src_engine_types } from "../../types/access";
 import { readOwned_src_engine_rules_shared_rule_context } from "../shared/rule-context";
 import type { RuleContext } from "../shared/rule-context";
+import type { ExecutionObserver } from "../../../services/instrumentation";
 import { reorderTopLevelOnly } from "./top-level-reorder";
 import { findStepdownViolations } from "./violation-detector";
 
 export const stepdownRule = {
 	id: "stepdown",
-	analyze(ctx: RuleContext) {
-		return findStepdownViolations(ctx);
+	analyze(ctx: RuleContext, observer?: ExecutionObserver) {
+		return findStepdownViolations(ctx, observer);
 	},
 	fix(ctx: RuleContext) {
 		const parsedFile = readOwned_src_engine_rules_shared_rule_context(ctx, "parsedFile");

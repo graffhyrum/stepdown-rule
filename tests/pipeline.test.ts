@@ -3,6 +3,7 @@ import { Pipeline } from "../src/engine/pipeline";
 import { registerDefaultRules } from "../src/engine/rules/shared/register-default-rules";
 import { clear, createRegistry } from "../src/engine/registry";
 import { InMemoryFileService } from "../src/services/InMemoryFileService";
+import type { ExecutionObserver } from "../src/services/instrumentation";
 import {
 	defaultConfig,
 	defaultRulesRegistry,
@@ -33,6 +34,35 @@ describe("Pipeline.run", () => {
 		expect(result.analysisResults[0]?.file).toBe(MEM_PATH);
 		expect(result.analysisResults[0]?.violations.length).toBeGreaterThan(0);
 		expect(result.fixResults).toEqual([]);
+	});
+
+	test("observer receives spans while real analysis results are preserved", async () => {
+		const service = new InMemoryFileService({ [MEM_PATH]: MEM_STEPDOWN });
+		const spans: string[] = [];
+		const observer: ExecutionObserver = {
+			startSpan(span) {
+				spans.push(span.name);
+
+				return () => spans.push(`${span.name}:end`);
+			}
+		};
+		const result = await Pipeline.run({
+			patterns: [MEM_PATH],
+			config: defaultConfig,
+			fileService: service,
+			registry: defaultRulesRegistry(),
+			mode: "analyze",
+			observer
+		});
+
+		expect(result.analysisResults[0]?.violations.length).toBeGreaterThan(0);
+		expect(spans).toContain("pipeline.run");
+		expect(spans).toContain("build_rule_context");
+		expect(spans).toContain("detect_circular_dependencies");
+		expect(spans).toContain("rule.analyze");
+		expect(spans.filter((span) => span.endsWith(":end"))).toHaveLength(
+			spans.filter((span) => !span.endsWith(":end")).length
+		);
 	});
 
 	test("an empty registry produces no violations even for violating source", async () => {
