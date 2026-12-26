@@ -1,40 +1,41 @@
 # INSTRUMENT — analyze_self_gate
 
 Run ID: `20261224T204439Z`
-Phase: 4 (INSTRUMENT) of `profiling-software-performance`. Measurement plumbing only; no optimization and no production behavior change.
+Phase: 4 (INSTRUMENT) of `profiling-software-performance`. The numeric capture below is archived from this run; the current profiler now uses explicit dependency injection and should be rerun before relying on its measurements.
 
 ## Env flag and gating
 
-`STEPDOWN_PROFILE=1` activates instrumentation. When unset or any other value, `profiling/preload.ts` is a no-op: it does not import `bun:test`, the sink, or any wrapper, and writes no files. No file under `src/`, `quality-gate/`, `git-hooks/`, `mutation-testing/`, `distribution/`, `tests/`, or `test-support/` was modified or added, so the 177-file self-gate set and golden stdout remain unchanged.
+`STEPDOWN_PROFILE=1` activates the profiling runner. Without it, `profiling/runner.ts` exits with an explanation and writes no files. The runner composes the existing CLI with the real `FileService`, analyzer, and rules plus an injected observer; it does not replace module exports. The normal CLI composition keeps its real defaults.
+
+Each run uses its UTC start timestamp as the run ID and writes under `tests/artifacts/perf/<run-id>` by default. Set `STEPDOWN_PROFILE_DIR` to choose another output directory.
 
 ## Profiling-only source modules
 
-All instrumentation code lives outside the seven self-gate roots and outside `package.json` `"files"` (not shipped):
+The runner and sink live outside the package payload. The small observer port is part of `src/`, but default CLI wiring does not create one, so ordinary execution has no profiling output or observer callbacks:
 
 | Path | Role |
 |---|---|
-| `profiling/preload.ts` | Bun `--preload` entry; gated on `STEPDOWN_PROFILE === "1"` |
-| `profiling/install.ts` | Captures original module exports, then wraps them via `bun:test` `mock.module` live bindings |
-| `profiling/profile-sink.ts` | Monotonic `Bun.nanoseconds()` spans, percentile summary, JSONL + Chrome `traceEvents` writers at process `exit` |
-| `profiling/sentinels-io.ts` | `_profile_resolve_files`, `_profile_read_file`, `_profile_parse_content` no-op sentinels + black-box sink |
-| `profiling/sentinels-analysis.ts` | `_profile_build_rule_context`, `_profile_rule_analyze`, `_profile_detect_circular_dependencies`, `_profile_pipeline_run` no-op sentinels |
+| `profiling/runner.ts` | CLI entry; composes the normal program with profiling dependencies |
+| `profiling/install.ts` | Provides an `ExecutionObserver` and constructs the real `FileService` with it |
+| `profiling/profile-sink.ts` | Monotonic `Bun.nanoseconds()` spans, percentile summary, JSONL + Chrome `traceEvents` writers; `runner.ts` awaits the final flush |
+| `src/services/instrumentation.ts` | Typed observer port; execution components report spans only when one is injected |
 
-Sentinel frames live in a separate module and mutate a module-level black-box value via `Bun.nanoseconds()` to discourage JSC inlining; each sentinel is called at the start of a `_profile_span_<stage>` wrapper that remains on the stack for the entire stage, giving CPU samplers a named frame per logical stage.
+The legacy `profiling/preload.ts` rejects `--preload` use so profiling cannot silently run without the injected dependencies.
 
 ## Deterministic spans
 
 | Span | Capture point | Expected count |
 |---|---|---:|
-| `pipeline.run` | wrapper around `Pipeline.run` in `src/engine/pipeline.ts` | 1 |
-| `resolve_files` | subclass override of `FileService.resolveFiles` | 1 |
-| `read_file` | subclass override of `FileService.readFile` (called by inherited `parseFile`) | 177 |
-| `parse_content` | wrapper around `parseContent` in `src/services/file-service-common.ts` | 177 |
-| `build_rule_context` | boundary span from `extractFunctions` entry to `callGraphToDependencyMap` exit — the three calls that constitute `buildRuleContext` in `src/engine/analyzer.ts` | 177 |
-| `rule.analyze:stepdown` | wrapper around `stepdownRule.analyze` | 177 |
-| `rule.analyze:nested` | wrapper around `nestedRule.analyze` | 177 |
-| `detect_circular_dependencies` | wrapper around `detectCircularDependencies` in `src/engine/graph/algorithms.ts` | 354 (177 from `analyzer.ts` + 177 from `stepdown/violation-detector.ts`) |
+| `pipeline.run` | injected observer around `Pipeline.run` in `src/engine/pipeline.ts` | 1 |
+| `resolve_files` | injected observer in the real `FileService.resolveFiles` | 1 |
+| `read_file` | injected observer in the real `FileService.readFile` | 177 |
+| `parse_content` | injected observer in the real `FileService.parseContent` | 177 |
+| `build_rule_context` | injected observer around `buildRuleContext` in `src/engine/analyzer.ts` | 177 |
+| `rule.analyze:stepdown` | injected observer around the real rule call in `src/engine/analyzer.ts` | 177 |
+| `rule.analyze:nested` | injected observer around the real rule call in `src/engine/analyzer.ts` | 177 |
+| `detect_circular_dependencies` | injected observer around both real call sites in `analyzer.ts` and `stepdown/violation-detector.ts` | 354 |
 
-`build_rule_context` is not directly mockable as an internal call inside `analyzeWithRules`, so its span is derived from exact entry/exit of its constituent exported calls; counts confirm 1:1 pairing with the 177 files. Spans are nested (`pipeline.run` encloses the others; `detect_circular_dependencies` called inside `rule.analyze:stepdown` is also counted), so `cumulative_us` across all rows is not wall time.
+`build_rule_context` is timed directly through the observer passed into the analyzer. Spans are nested (`pipeline.run` encloses the others; `detect_circular_dependencies` called inside `rule.analyze:stepdown` is also counted), so `cumulative_us` across all rows is not wall time.
 
 ## Artifacts written
 
@@ -49,10 +50,10 @@ Optional `STEPDOWN_PROFILE_DIR` overrides the output directory.
 From `/home/graff/projects/stepdown-rule`:
 
 ```shell
-STEPDOWN_PROFILE=1 bun --preload ./profiling/preload.ts src/cli.ts analyze "src/**/*.ts" "quality-gate/**/*.ts" "git-hooks/**/*.ts" "mutation-testing/**/*.ts" "distribution/**/*.ts" "tests/**/*.ts" "test-support/**/*.ts"
+STEPDOWN_PROFILE=1 bun profiling/runner.ts analyze "src/**/*.ts" "quality-gate/**/*.ts" "git-hooks/**/*.ts" "mutation-testing/**/*.ts" "distribution/**/*.ts" "tests/**/*.ts" "test-support/**/*.ts"
 ```
 
-Bun requires the `./` prefix on `--preload` for relative paths; `--preload profiling/preload.ts` fails with `preload not found`.
+This invokes the same CLI program directly, allowing the profile dependencies to be passed at the composition root without patching module exports.
 
 ## Span summary (final instrumented run)
 

@@ -1,6 +1,9 @@
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 
-const RUN_ID = "20261224T204439Z";
+const STARTED_ISO = new Date().toISOString();
+
+const RUN_ID = STARTED_ISO.replaceAll(/[-:.]/g, "");
 
 const OUTPUT_DIR =
 	process.env.STEPDOWN_PROFILE_DIR ??
@@ -9,8 +12,6 @@ const OUTPUT_DIR =
 const SCENARIO = "analyze_self_gate";
 
 const STARTED_NS = Bun.nanoseconds();
-
-const STARTED_ISO = new Date().toISOString();
 
 const PID = process.pid;
 
@@ -45,22 +46,10 @@ const spans: SpanEvent[] = [];
 
 const traceEvents: TraceEvent[] = [];
 
-let boundaryOpen: { name: string; startNs: number } | undefined;
-
 let flushed = false;
 
 export function beginSpan() {
 	return Bun.nanoseconds();
-}
-
-export function closeBoundarySpan(name: string) {
-	if (boundaryOpen?.name !== name) return;
-
-	const { startNs } = boundaryOpen;
-
-	boundaryOpen = undefined;
-
-	endSpan(name, startNs);
 }
 
 export function endSpan(name: string, startNs: number, variant?: string) {
@@ -82,15 +71,7 @@ export function endSpan(name: string, startNs: number, variant?: string) {
 	});
 }
 
-export function openBoundarySpan(name: string) {
-	boundaryOpen = { name, startNs: Bun.nanoseconds() };
-}
-
-export function installFlushHook() {
-	process.on("exit", flush);
-}
-
-async function flush() {
+export async function flushProfile() {
 	if (flushed) return;
 
 	flushed = true;
@@ -113,6 +94,8 @@ async function flush() {
 	const artifactsWritten = ["span_summary.json", "trace_events.json", "perf.profile.jsonl"];
 
 	const durationSec = (Bun.nanoseconds() - STARTED_NS) / 1e9;
+
+	await mkdir(OUTPUT_DIR, { recursive: true });
 
 	await Bun.write(join(OUTPUT_DIR, "span_summary.json"), `${JSON.stringify(rows, null, "\t")}\n`, {
 		createPath: false
@@ -192,7 +175,7 @@ function renderJsonl(
 			timestamp: STARTED_ISO,
 			pid: PID,
 			env_flag: "STEPDOWN_PROFILE=1",
-			instrumentation: "profiling/preload.ts"
+			instrumentation: "profiling/runner.ts"
 		}
 	];
 
