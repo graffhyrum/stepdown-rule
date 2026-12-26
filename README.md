@@ -3,7 +3,7 @@
 <img src="https://raw.githubusercontent.com/graffhyrum/stepdown-rule/main/docs/assets/banner.svg" alt="stepdown-rule" width="480" height="96">
 
 [![npm version](https://img.shields.io/npm/v/@graffhyrum/stepdown-rule)](https://www.npmjs.com/package/@graffhyrum/stepdown-rule)
-[![Bun 1.4.5](https://img.shields.io/badge/Bun-1.4.5-f9f1e1?logo=bun)](https://bun.sh)
+[![Bun 1.5.0](https://img.shields.io/badge/Bun-1.5.0-f9f1e1?logo=bun)](https://bun.sh)
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
 
 **A TypeScript AST analyzer that checks, and can reorder, your code so callers sit above callees.**
@@ -28,7 +28,7 @@ The stepdown rule asks a function to read top down. Put the high-level caller fi
 
 ## Install
 
-You need Bun 1.4.5 or later. The published CLI uses a Bun shebang.
+You need Bun 1.5.0 or later. The published CLI uses a Bun shebang.
 
 ```sh
 bun add -d @graffhyrum/stepdown-rule
