@@ -1,5 +1,11 @@
 # @graffhyrum/stepdown-rule
 
+## 1.1.2
+
+### Patch Changes
+
+- Fixed `doctor undo` to report an error when the requested run does not exist.
+
 ## 1.1.1
 
 ### Patch Changes
