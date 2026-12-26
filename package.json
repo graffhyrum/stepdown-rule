@@ -64,9 +64,9 @@
 		"version-packages": "changeset version"
 	},
 	"dependencies": {
-		"arktype": "^2.2.10",
+		"arktype": "^3.0.11",
 		"commander": "^15.1.0",
-		"glob": "^14.0.9",
+		"glob": "^15.0.14",
 		"minimatch": "^11.0.26",
 		"picocolors": "^1.1.1",
 		"typescript": "^6.0.3"
@@ -78,7 +78,7 @@
 		"@graffhyrum/file-selector": "^1.0.1",
 		"@graffhyrum/mutate4ts": "^3.2.2",
 		"@graffhyrum/rule-validator": "^2.4.0",
-		"@interfere/landmines": "^0.4.0",
+		"@interfere/landmines": "^0.5.0",
 		"@types/bun": "^1.5.0",
 		"@types/node": "^26.6.12"
 	},

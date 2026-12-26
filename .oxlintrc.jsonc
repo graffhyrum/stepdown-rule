@@ -17,6 +17,7 @@
 	"rules": {
 		"stepdown-rule/stepdown": "error",
 		"stepdown-rule/nested": "error",
+		"landmines/no-test-doubles": "error",
 		"landmines/package-scripts": [
 			"warn",
 			{
