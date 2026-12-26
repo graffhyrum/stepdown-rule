@@ -18,10 +18,16 @@ import { createReporter, type Reporter, resolveFormat } from "../../cli/reporter
 import { FileService } from "../../services/FileService";
 import type { Config } from "../../engine/types/config";
 import { DEFAULT_BASELINE_PATH } from "../baseline/io";
-import type { ContractInvocation, ContractRunOptions } from "../contract-runner";
+import type {
+	ContractInvocation,
+	ContractRunOptions,
+	ContractRunnerDependencies
+} from "../contract-runner";
 import { handleFatal } from "./contract-usage";
 import { normalizeBaselineKey } from "../scan/path-key";
 import { readPathLines, readRenamePairs } from "../scan/read-inputs";
+import type { IFileService } from "../../services/types";
+import type { ExecutionObserver } from "../../services/instrumentation";
 
 export type PreparedContract = {
 	command: "analyze" | "fix";
@@ -33,10 +39,14 @@ export type PreparedContract = {
 	baselinePath: string;
 	selection: FileSelection;
 	renamePairs: RenamePair[];
-	fileService: FileService;
+	fileService: IFileService;
+	observer?: ExecutionObserver;
 };
 
-export async function prepareContractRun(invocation: ContractInvocation) {
+export async function prepareContractRun(
+	invocation: ContractInvocation,
+	dependencies: ContractRunnerDependencies = {}
+) {
 	const { command, patterns, options } = invocation;
 	const reportJson = readOwned_src_file_contract_types(options, "report") === "json";
 
@@ -68,9 +78,11 @@ export async function prepareContractRun(invocation: ContractInvocation) {
 		return undefined;
 	}
 
-	const fileService = new FileService({
-		ignore: readOwned_src_cli_io_runners(built, "config").ignore
-	});
+	const fileServiceOptions = { ignore: readOwned_src_cli_io_runners(built, "config").ignore };
+
+	const fileService = dependencies.createFileService
+		? dependencies.createFileService(fileServiceOptions)
+		: new FileService(fileServiceOptions);
 
 	const loaded = await loadContractInputs(patterns, options, reportJson, fileService);
 
@@ -92,7 +104,8 @@ export async function prepareContractRun(invocation: ContractInvocation) {
 		baselinePath: readOwned_src_file_contract_types(options, "baseline") ?? DEFAULT_BASELINE_PATH,
 		selection: loaded.selection,
 		renamePairs: loaded.renamePairs,
-		fileService
+		fileService,
+		observer: dependencies.observer
 	};
 }
 
@@ -100,7 +113,7 @@ async function loadContractInputs(
 	patterns: string[],
 	options: ContractRunOptions,
 	reportJson: boolean,
-	fileService: FileService
+	fileService: IFileService
 ) {
 	const literalPaths = await readLiteralPaths(options, reportJson);
 

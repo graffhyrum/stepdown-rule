@@ -6,12 +6,14 @@ import type { FixResult } from "../../../engine/types/fixes";
 import { Pipeline } from "../../../engine/pipeline";
 import { FileService } from "../../../services/FileService";
 import type { IFileService } from "../../../services/types";
+import type { ExecutionObserver } from "../../../services/instrumentation";
 
 export async function runAnalyze(
 	patterns: string[],
 	config: Config,
 	fileService?: IFileService,
-	resolvedFiles?: string[]
+	resolvedFiles?: string[],
+	observer?: ExecutionObserver
 ) {
 	const service = fileService ?? new FileService({ ignore: config.ignore });
 
@@ -20,7 +22,8 @@ export async function runAnalyze(
 		config,
 		fileService: service,
 		mode: "analyze",
-		resolvedFiles
+		resolvedFiles,
+		observer
 	});
 
 	return analysisResults satisfies AnalysisResult[];

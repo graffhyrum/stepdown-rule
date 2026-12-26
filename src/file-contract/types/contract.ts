@@ -1,7 +1,15 @@
+import type { ExecutionObserver } from "../../services/instrumentation";
+import type { FileServiceOptions, IFileService } from "../../services/types";
+
 export type ContractInvocation = {
 	command: "analyze" | "fix";
 	patterns: string[];
 	options: ContractRunOptions;
+};
+
+export type ContractRunnerDependencies = {
+	createFileService?: (options: FileServiceOptions) => IFileService;
+	observer?: ExecutionObserver;
 };
 
 export type ContractRunOptions = {

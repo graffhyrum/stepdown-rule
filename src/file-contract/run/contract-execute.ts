@@ -111,12 +111,12 @@ async function reportKeysFor(
 }
 
 async function analyzeOrFix(prepared: PreparedContract, reportKeys: string[]) {
-	const { command, options, config, fileService, selection } = prepared;
+	const { command, options, config, fileService, selection, observer } = prepared;
 	const legacyPatterns = readOwned_src_file_contract_scan_selection(selection, "patterns");
 
 	if (command === "analyze") {
 		return {
-			analysisResults: await runAnalyze(legacyPatterns, config, fileService, reportKeys),
+			analysisResults: await runAnalyze(legacyPatterns, config, fileService, reportKeys, observer),
 			fixResults: undefined
 		};
 	}
@@ -127,7 +127,7 @@ async function analyzeOrFix(prepared: PreparedContract, reportKeys: string[]) {
 	});
 
 	return {
-		analysisResults: await runAnalyze(legacyPatterns, config, fileService, reportKeys),
+		analysisResults: await runAnalyze(legacyPatterns, config, fileService, reportKeys, observer),
 		fixResults
 	};
 }

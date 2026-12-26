@@ -11,8 +11,9 @@ import { dryRunOption } from "./dry-run";
 import { rulesOption } from "./options/config";
 import { formatOption, jsonOption, verboseOption } from "./options/output";
 import { addContractTargetingOptions, addSharedScanOptions } from "./options/register";
+import type { ContractRunnerDependencies } from "../file-contract/contract-runner";
 
-export function createProgram() {
+export function createProgram(dependencies: ContractRunnerDependencies = {}) {
 	const program = new Command();
 
 	program
@@ -42,11 +43,14 @@ export function createProgram() {
 
 	analyzeCommand.action(async (patterns: string[], options) => {
 		try {
-			await runContractCommand({
-				command: "analyze",
-				patterns,
-				options
-			});
+			await runContractCommand(
+				{
+					command: "analyze",
+					patterns,
+					options
+				},
+				dependencies
+			);
 		} catch (error) {
 			handleUnexpectedError(error, createReporter(resolveFormat(options)));
 		}
@@ -72,11 +76,14 @@ export function createProgram() {
 
 	fixCommand.action(async (patterns: string[], options) => {
 		try {
-			await runContractCommand({
-				command: "fix",
-				patterns,
-				options
-			});
+			await runContractCommand(
+				{
+					command: "fix",
+					patterns,
+					options
+				},
+				dependencies
+			);
 		} catch (error) {
 			handleUnexpectedError(error, createReporter(resolveFormat(options)));
 		}
